@@ -90,13 +90,14 @@ class WelcomeScreen extends StatelessWidget {
                         child: Container(
                           width: 160,
                           height: 160,
-                          padding: const EdgeInsets.all(32),
+                          padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(36),
                           ),
                           child: SvgPicture.asset(
                             'assets/images/sb-symb+wm.svg',
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ),
