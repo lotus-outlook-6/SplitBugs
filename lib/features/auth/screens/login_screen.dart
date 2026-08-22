@@ -1,108 +1,294 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final bool animateLogo;
+  const LoginScreen({super.key, this.animateLogo = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  late AnimationController _animationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    // Start form animations automatically
+    _animationController.forward();
+  }
+
   @override
   void dispose() {
+    _animationController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   void _login() {
-    // TODO: Implement actual login logic with Firebase
-    // For now, just route to main screen
     context.go('/main');
+  }
+
+  Widget _buildSocialIcon(IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: Colors.white, size: 28),
+    );
+  }
+
+  // Helper method for staggered slide-down animations
+  Widget _buildAnimatedFormElement(Widget child, int index) {
+    final startDelay = index * 0.1;
+    final animation = CurvedAnimation(
+      parent: _animationController,
+      curve: Interval(startDelay, 1.0, curve: Curves.easeOutBack),
+    );
+
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, -0.5),
+        end: Offset.zero,
+      ).animate(animation),
+      child: FadeTransition(
+        opacity: animation,
+        child: child,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.bug_report,
-                size: 64,
-                color: AppTheme.brandColor,
+      body: Stack(
+        children: [
+          // Background Gradient
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [
+                  Color(0xFF5B21B6),
+                  AppTheme.brandColor,
+                ],
               ),
-              const SizedBox(height: 24),
-              Text(
-                'Welcome back',
-                style: Theme.of(context).textTheme.displayMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Enter your details to access your account.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey[600],
+            ),
+          ),
+          
+          // Background Abstract Shapes
+          Positioned(
+            top: -100,
+            right: -50,
+            child: Transform.rotate(
+              angle: -0.5,
+              child: Container(
+                width: 150,
+                height: 400,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(100),
                 ),
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  hintText: 'Enter your email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _passwordController,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  hintText: 'Enter your password',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
-                obscureText: true,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _login,
-                child: const Text('Login'),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    "Don't have an account? ",
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  GestureDetector(
-                    onTap: () => context.go('/signup'),
-                    child: Text(
-                      'Sign up',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.brandColor,
-                        fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          // Animated Logo (Sliding up from behind)
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: widget.animateLogo ? 300.0 : 0.0, end: 0.0),
+              duration: const Duration(milliseconds: 1000),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) {
+                return Transform.translate(
+                  offset: Offset(0, value),
+                  child: child,
+                );
+              },
+              child: Align(
+                alignment: Alignment.center,
+                child: Hero(
+                  tag: 'auth_logo',
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox(
+                      width: 80,
+                      height: 80, // Constrain height to clip the wordmark
+                      child: ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: 0.65, // Only show top 65% of SVG
+                          child: SvgPicture.asset(
+                            'assets/images/logo-symbol.svg',
+                            width: 80,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
+
+          // Bottom White Card with Hero
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Hero(
+              tag: 'auth_background',
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  height: MediaQuery.of(context).size.height * 0.65, // slightly smaller than signup
+                  padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(40)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildAnimatedFormElement(
+                          Text(
+                            'Welcome Back',
+                            style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                              color: AppTheme.brandDeepColor,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          0,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildAnimatedFormElement(
+                          Text(
+                            'Login to your account',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          1,
+                        ),
+                        const SizedBox(height: 32),
+                        _buildAnimatedFormElement(
+                          TextField(
+                            controller: _emailController,
+                            decoration: const InputDecoration(
+                              labelText: 'Email',
+                              hintText: 'Enter your email',
+                              prefixIcon: Icon(Icons.email_outlined),
+                            ),
+                            keyboardType: TextInputType.emailAddress,
+                          ),
+                          2,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildAnimatedFormElement(
+                          TextField(
+                            controller: _passwordController,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                              hintText: 'Enter your password',
+                              prefixIcon: Icon(Icons.lock_outline),
+                            ),
+                            obscureText: true,
+                          ),
+                          3,
+                        ),
+                        const SizedBox(height: 32),
+                        _buildAnimatedFormElement(
+                          ElevatedButton(
+                            onPressed: _login,
+                            child: const Text('Login'),
+                          ),
+                          4,
+                        ),
+                        const SizedBox(height: 24),
+                        
+                        // Divider
+                        _buildAnimatedFormElement(
+                          Row(
+                            children: [
+                              const Expanded(child: Divider()),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                child: Text('or', style: TextStyle(color: Colors.grey[500])),
+                              ),
+                              const Expanded(child: Divider()),
+                            ],
+                          ),
+                          5,
+                        ),
+                        const SizedBox(height: 24),
+                        
+                        // Social Icons placeholder
+                        _buildAnimatedFormElement(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _buildSocialIcon(Icons.apple, Colors.black),
+                              const SizedBox(width: 24),
+                              _buildSocialIcon(Icons.g_mobiledata, const Color(0xFFEA4335)),
+                              const SizedBox(width: 24),
+                              _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
+                            ],
+                          ),
+                          6,
+                        ),
+                        
+                        const SizedBox(height: 24),
+                        _buildAnimatedFormElement(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                "Don't have an account? ",
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              GestureDetector(
+                                onTap: () => context.go('/signup'), // no extra here to skip logo slide
+                                child: Text(
+                                  'Sign up',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: AppTheme.brandColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          7,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
