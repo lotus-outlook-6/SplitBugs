@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/constants/google_logo.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
@@ -187,7 +189,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
 
             // Animated Logo (Sliding up from behind) - Hidden behind full screen card
             Positioned(
-              top: 60,
+              top: MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 > MediaQuery.of(context).padding.top ? 
+                   MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 : 
+                   MediaQuery.of(context).padding.top + 16,
               left: 0,
               right: 0,
               child: SlideTransition(
@@ -242,18 +246,17 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 tag: 'auth_background',
                 child: Material(
                   color: Colors.white,
-                  child: Container(
+                  child: SizedBox(
                     height: MediaQuery.of(context).size.height, // Full screen morph
-                    padding: EdgeInsets.only(
-                      left: 32.0, 
-                      right: 32.0, 
-                      top: MediaQuery.of(context).padding.top + 24.0, 
-                      bottom: 32.0,
-                    ),
                     // Removed decoration since Material provides the white background
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
-                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.only(
+                        left: 32.0, 
+                        right: 32.0, 
+                        top: MediaQuery.of(context).padding.top + 24.0, 
+                        bottom: 32.0,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -570,22 +573,34 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                           
                           // Google Sign Up Button
                           _buildAnimatedFormElement(
-                            OutlinedButton.icon(
-                              onPressed: () {},
-                              icon: const Icon(Icons.g_mobiledata, color: Color(0xFFEA4335), size: 32),
-                              label: const Text(
-                                'Google',
-                                style: TextStyle(
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
+                            SizedBox(
+                              width: double.infinity,
+                              height: 40, // Standard Google button height
+                              child: OutlinedButton(
+                                onPressed: () {},
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12), // Match app theme curve
+                                  ),
+                                  side: const BorderSide(color: Color(0xFF747775)),
                                 ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                side: BorderSide(color: Colors.grey[300]!),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SvgPicture.string(googleLogoSvg, width: 18, height: 18),
+                                    const SizedBox(width: 10), // Precise tight gap
+                                    Text(
+                                      'Sign up with Google',
+                                      style: GoogleFonts.roboto(
+                                        textStyle: const TextStyle(
+                                          color: Color(0xFF1F1F1F),
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 14, // Google uses 14px for 40px button
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
