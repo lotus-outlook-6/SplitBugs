@@ -59,8 +59,8 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
     final startDelay = index * 0.1;
     final animation = CurvedAnimation(
       parent: _animationController,
-      curve: Interval(startDelay, 1.0, curve: Curves.easeOutBack),
-      reverseCurve: Interval(0.0, 1.0 - startDelay, curve: Curves.easeIn),
+      curve: Interval(startDelay, 1.0, curve: Curves.easeOutCubic),
+      reverseCurve: Interval(0.0, 1.0 - startDelay, curve: Curves.easeInCubic),
     );
 
     return SlideTransition(
@@ -102,50 +102,69 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                   colors: [
-                    Color(0xFFF3E8FF), // Light purple
-                    Color(0xFFE0E7FF), // Light blue
+                    Color(0xFF5B21B6),
+                    AppTheme.brandColor,
                   ],
                 ),
               ),
             ),
+          
+          // Background Abstract Shapes
+          Positioned(
+            top: -100,
+            right: -50,
+            child: Transform.rotate(
+              angle: -0.5,
+              child: Container(
+                width: 150,
+                height: 400,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+              ),
+            ),
+          ),
 
-            // Animated Logo (Sliding up from behind)
-            Positioned(
-              top: 60,
-              left: 0,
-              right: 0,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: widget.animateLogo ? const Offset(0, 3.5) : Offset.zero,
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(
-                  parent: _animationController,
-                  curve: Curves.easeOutCubic,
-                  reverseCurve: Curves.easeInCubic,
-                )),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: Hero(
-                    tag: 'auth_logo',
-                    child: Container(
-                      padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 0),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
+          // Animated Logo (Sliding up from behind)
+          Positioned(
+            top: 60,
+            left: 0,
+            right: 0,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: widget.animateLogo ? const Offset(0, 3.5) : Offset.zero,
+                end: Offset.zero,
+              ).animate(CurvedAnimation(
+                parent: _animationController,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              )),
+              child: Align(
+                alignment: Alignment.center,
+                child: Container(
+                  width: 110,
+                  height: 110,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Transform.translate(
+                      offset: const Offset(0, 5), // Visually center the cropped logo
                       child: SizedBox(
-                        width: 80,
-                        height: 80, // Constrain height to clip the wordmark
+                        width: 60,
+                        height: 60, // Constrain height to clip the wordmark
                         child: ClipRect(
                           child: Align(
                             alignment: Alignment.topCenter,
-                            heightFactor: 0.65, // Only show top 65% of SVG
                             child: SvgPicture.asset(
                               'assets/images/logo-symbol.svg',
-                              width: 80,
+                              width: 60,
+                              fit: BoxFit.fitWidth,
                             ),
                           ),
                         ),
@@ -155,8 +174,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 ),
               ),
             ),
+          ),
 
-            // Bottom White Card with Hero
+          // Bottom White Card with Hero
             Align(
               alignment: Alignment.bottomCenter,
               child: Hero(
