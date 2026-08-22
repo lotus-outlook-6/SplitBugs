@@ -14,10 +14,39 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderStateMixin {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _dobController = TextEditingController();
+  final _contactController = TextEditingController();
   final _passwordController = TextEditingController();
 
   late AnimationController _animationController;
   bool _isPopping = false;
+  bool _obscurePassword = true;
+
+  // Password validation states
+  bool _hasMinLength = false;
+  bool _hasUpperAndLower = false;
+  bool _hasNumber = false;
+  bool _hasSpecialChar = false;
+
+  // Country code state
+  String _selectedCountryCode = '+91';
+
+  final List<Map<String, String>> _countries = [
+    {'name': 'Australia', 'code': '+61'},
+    {'name': 'Brazil', 'code': '+55'},
+    {'name': 'Canada', 'code': '+1'},
+    {'name': 'China', 'code': '+86'},
+    {'name': 'France', 'code': '+33'},
+    {'name': 'Germany', 'code': '+49'},
+    {'name': 'India', 'code': '+91'},
+    {'name': 'Italy', 'code': '+39'},
+    {'name': 'Japan', 'code': '+81'},
+    {'name': 'Mexico', 'code': '+52'},
+    {'name': 'Netherlands', 'code': '+31'},
+    {'name': 'New Zealand', 'code': '+64'},
+    {'name': 'United Kingdom', 'code': '+44'},
+    {'name': 'United States', 'code': '+1'},
+  ];
 
   @override
   void initState() {
@@ -28,6 +57,18 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
     );
     // Start form animations automatically
     _animationController.forward();
+
+    _passwordController.addListener(_validatePassword);
+  }
+
+  void _validatePassword() {
+    final pw = _passwordController.text;
+    setState(() {
+      _hasMinLength = pw.length >= 8;
+      _hasUpperAndLower = pw.contains(RegExp(r'[A-Z]')) && pw.contains(RegExp(r'[a-z]'));
+      _hasNumber = pw.contains(RegExp(r'[0-9]'));
+      _hasSpecialChar = pw.contains(RegExp(r'''[!@#\$&*~`%^()_\-+={\[}\]:;"'<,>.?/|\\ ]'''));
+    });
   }
 
   @override
@@ -35,6 +76,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
     _animationController.dispose();
     _nameController.dispose();
     _emailController.dispose();
+    _dobController.dispose();
+    _contactController.dispose();
+    _passwordController.removeListener(_validatePassword);
     _passwordController.dispose();
     super.dispose();
   }
@@ -43,20 +87,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
     context.go('/main');
   }
 
-  Widget _buildSocialIcon(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: Colors.white, size: 28),
-    );
-  }
-
   // Helper method for staggered slide-down animations
   Widget _buildAnimatedFormElement(Widget child, int index) {
-    final startDelay = index * 0.1;
+    final startDelay = index * 0.08;
     final animation = CurvedAnimation(
       parent: _animationController,
       curve: Interval(startDelay, 1.0, curve: Curves.easeOutCubic),
@@ -71,6 +104,29 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
       child: FadeTransition(
         opacity: animation,
         child: child,
+      ),
+    );
+  }
+
+  Widget _buildPasswordRequirement(String text, bool isMet) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6.0),
+      child: Row(
+        children: [
+          Icon(
+            isMet ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 16,
+            color: isMet ? AppTheme.successColor : Colors.grey[500],
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: isMet ? AppTheme.primaryTextColor : Colors.grey[600],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -111,60 +167,64 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 ),
               ),
             ),
-          
-          // Background Abstract Shapes
-          Positioned(
-            top: -100,
-            right: -50,
-            child: Transform.rotate(
-              angle: -0.5,
-              child: Container(
-                width: 150,
-                height: 400,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(100),
+            
+            // Background Abstract Shapes
+            Positioned(
+              top: -100,
+              right: -50,
+              child: Transform.rotate(
+                angle: -0.5,
+                child: Container(
+                  width: 150,
+                  height: 400,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
                 ),
               ),
             ),
-          ),
 
-          // Animated Logo (Sliding up from behind)
-          Positioned(
-            top: 60,
-            left: 0,
-            right: 0,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: widget.animateLogo ? const Offset(0, 3.5) : Offset.zero,
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: _animationController,
-                curve: Curves.easeOutCubic,
-                reverseCurve: Curves.easeInCubic,
-              )),
-              child: Align(
-                alignment: Alignment.center,
-                child: Container(
-                  width: 110,
-                  height: 110,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Transform.translate(
-                      offset: const Offset(0, 5), // Visually center the cropped logo
-                      child: SizedBox(
-                        width: 60,
-                        height: 60, // Constrain height to clip the wordmark
-                        child: ClipRect(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: SvgPicture.asset(
-                              'assets/images/logo-symbol.svg',
-                              width: 60,
-                              fit: BoxFit.fitWidth,
+            // Animated Logo (Sliding up from behind) - Hidden behind full screen card
+            Positioned(
+              top: 60,
+              left: 0,
+              right: 0,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: widget.animateLogo ? const Offset(0, 3.5) : Offset.zero,
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(
+                  parent: _animationController,
+                  curve: Curves.easeOutCubic,
+                  reverseCurve: Curves.easeInCubic,
+                )),
+                child: Align(
+                  alignment: Alignment.center,
+                  child: GestureDetector(
+                    onTap: () => context.go('/welcome'),
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Transform.translate(
+                          offset: const Offset(0, 5), // Visually center the cropped logo
+                          child: SizedBox(
+                            width: 60,
+                            height: 60, // Constrain height to clip the wordmark
+                            child: ClipRect(
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: SvgPicture.asset(
+                                  'assets/images/logo-symbol.svg',
+                                  width: 60,
+                                  fit: BoxFit.fitWidth,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -174,84 +234,321 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 ),
               ),
             ),
-          ),
 
-          // Bottom White Card with Hero
+            // Bottom White Card with Hero (Full Screen)
             Align(
               alignment: Alignment.bottomCenter,
               child: Hero(
                 tag: 'auth_background',
                 child: Material(
-                  color: Colors.transparent,
+                  color: Colors.white,
                   child: Container(
-                    height: MediaQuery.of(context).size.height * 0.75, // Take up 75% of screen
-                    padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(40)),
+                    height: MediaQuery.of(context).size.height, // Full screen morph
+                    padding: EdgeInsets.only(
+                      left: 32.0, 
+                      right: 32.0, 
+                      top: MediaQuery.of(context).padding.top + 24.0, 
+                      bottom: 32.0,
                     ),
+                    // Removed decoration since Material provides the white background
                     child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      clipBehavior: Clip.none,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _buildAnimatedFormElement(
-                            Text(
-                              'Create Account',
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: AppTheme.brandDeepColor,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 32,
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Transform.translate(
+                                offset: const Offset(-12, 0), // Pull it left so it visually aligns with the 32px padding margin
+                                child: IconButton(
+                                  icon: const Icon(Icons.arrow_back, color: Colors.black87),
+                                  onPressed: () => context.go('/welcome'),
+                                ),
                               ),
-                              textAlign: TextAlign.center,
                             ),
                             0,
                           ),
-                          const SizedBox(height: 32),
                           _buildAnimatedFormElement(
-                            TextField(
-                              controller: _nameController,
-                              decoration: const InputDecoration(
-                                labelText: 'Full Name',
-                                hintText: 'Enter your name',
-                                prefixIcon: Icon(Icons.person_outline),
-                              ),
-                              textCapitalization: TextCapitalization.words,
+                            Column(
+                              children: [
+                                Text(
+                                  'Create an account',
+                                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                    color: AppTheme.brandDeepColor,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Join SplitBugs to track expenses',
+                                  style: TextStyle(color: Colors.grey[600]),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                            0,
+                          ),
+                          const SizedBox(height: 24),
+                          
+                          // Name Field
+                          _buildAnimatedFormElement(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Name', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _nameController,
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. John Doe',
+                                  ),
+                                  textCapitalization: TextCapitalization.words,
+                                ),
+                              ],
                             ),
                             1,
                           ),
                           const SizedBox(height: 16),
+                          
+                          // Email Field
                           _buildAnimatedFormElement(
-                            TextField(
-                              controller: _emailController,
-                              decoration: const InputDecoration(
-                                labelText: 'Email',
-                                hintText: 'Enter your email',
-                                prefixIcon: Icon(Icons.email_outlined),
-                              ),
-                              keyboardType: TextInputType.emailAddress,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Email address', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _emailController,
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. johndoe@example.com',
+                                  ),
+                                  keyboardType: TextInputType.emailAddress,
+                                ),
+                              ],
                             ),
                             2,
                           ),
                           const SizedBox(height: 16),
+                          
+                          // Date of Birth Field
                           _buildAnimatedFormElement(
-                            TextField(
-                              controller: _passwordController,
-                              decoration: const InputDecoration(
-                                labelText: 'Password',
-                                hintText: 'Create a password',
-                                prefixIcon: Icon(Icons.lock_outline),
-                              ),
-                              obscureText: true,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Date of Birth', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _dobController,
+                                  decoration: InputDecoration(
+                                    hintText: 'dd/mm/yyyy',
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today_outlined, size: 20),
+                                      onPressed: () async {
+                                        final date = await showDatePicker(
+                                          context: context,
+                                          initialDate: DateTime.now(),
+                                          firstDate: DateTime(1900),
+                                          lastDate: DateTime.now(),
+                                        );
+                                        if (date != null) {
+                                          setState(() {
+                                            _dobController.text = "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                  readOnly: true, // Prevent manual typing since we have a picker
+                                  onTap: () async {
+                                    final date = await showDatePicker(
+                                      context: context,
+                                      initialDate: DateTime.now(),
+                                      firstDate: DateTime(1900),
+                                      lastDate: DateTime.now(),
+                                    );
+                                    if (date != null) {
+                                      setState(() {
+                                        _dobController.text = "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+                                      });
+                                    }
+                                  },
+                                  keyboardType: TextInputType.datetime,
+                                ),
+                              ],
                             ),
                             3,
                           ),
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 16),
+
+                          // Contact Number Field
+                          _buildAnimatedFormElement(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Contact Number', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _contactController,
+                                  decoration: InputDecoration(
+                                    prefixIcon: InkWell(
+                                      onTap: () {
+                                        showModalBottomSheet(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          backgroundColor: Colors.transparent,
+                                          builder: (context) {
+                                            String searchQuery = '';
+                                            return StatefulBuilder(
+                                              builder: (context, setModalState) {
+                                                final filteredCountries = _countries.where((c) {
+                                                  return c['name']!.toLowerCase().contains(searchQuery.toLowerCase()) ||
+                                                         c['code']!.contains(searchQuery);
+                                                }).toList();
+
+                                                return Container(
+                                                  height: MediaQuery.of(context).size.height * 0.75,
+                                                  decoration: const BoxDecoration(
+                                                    color: AppTheme.surfaceColor,
+                                                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                                                  ),
+                                                  child: Column(
+                                                    children: [
+                                                      Padding(
+                                                        padding: const EdgeInsets.all(16.0),
+                                                        child: Row(
+                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                          children: [
+                                                            const Text(
+                                                              'Select Country',
+                                                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                                            ),
+                                                            IconButton(
+                                                              icon: const Icon(Icons.close),
+                                                              onPressed: () => Navigator.pop(context),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      Padding(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                                        child: TextField(
+                                                          decoration: const InputDecoration(
+                                                            hintText: 'Search country...',
+                                                            prefixIcon: Icon(Icons.search),
+                                                          ),
+                                                          onChanged: (val) {
+                                                            setModalState(() {
+                                                              searchQuery = val;
+                                                            });
+                                                          },
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 16),
+                                                      Expanded(
+                                                        child: ListView.builder(
+                                                          itemCount: filteredCountries.length,
+                                                          itemBuilder: (context, index) {
+                                                            final country = filteredCountries[index];
+                                                            return ListTile(
+                                                              title: Text(country['name']!),
+                                                              trailing: Text(country['code']!, style: const TextStyle(color: Colors.grey)),
+                                                              onTap: () {
+                                                                setState(() => _selectedCountryCode = country['code']!);
+                                                                Navigator.pop(context);
+                                                              },
+                                                            );
+                                                          },
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            );
+                                          },
+                                        );
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(_selectedCountryCode, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                            const SizedBox(width: 4),
+                                            Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey[600]),
+                                            const SizedBox(width: 8),
+                                            Container(width: 1, height: 24, color: Colors.grey[300]),
+                                            const SizedBox(width: 8),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    hintText: 'XXXXXXXXXX',
+                                  ),
+                                  keyboardType: TextInputType.phone,
+                                ),
+                              ],
+                            ),
+                            4,
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Password Field
+                          _buildAnimatedFormElement(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Password', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: _passwordController,
+                                  decoration: InputDecoration(
+                                    hintText: '••••••••',
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                        size: 20,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscurePassword = !_obscurePassword;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  obscureText: _obscurePassword,
+                                ),
+                              ],
+                            ),
+                            5,
+                          ),
+                          const SizedBox(height: 12),
+                          
+                          // Password Requirements
+                          _buildAnimatedFormElement(
+                            Column(
+                              children: [
+                                _buildPasswordRequirement('At least 8 characters', _hasMinLength),
+                                _buildPasswordRequirement('1 uppercase & 1 lowercase', _hasUpperAndLower),
+                                _buildPasswordRequirement('1 number', _hasNumber),
+                                _buildPasswordRequirement('1 special character', _hasSpecialChar),
+                              ],
+                            ),
+                            6,
+                          ),
+                          
+                          const SizedBox(height: 24),
+                          
+                          // Sign Up Button
                           _buildAnimatedFormElement(
                             ElevatedButton(
                               onPressed: _signup,
-                              child: const Text('Sign Up'),
+                              child: const Text('Sign up'),
                             ),
-                            4,
+                            7,
                           ),
                           const SizedBox(height: 24),
                           
@@ -262,31 +559,42 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                 const Expanded(child: Divider()),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                                  child: Text('or', style: TextStyle(color: Colors.grey[500])),
+                                  child: Text('OR SIGN UP WITH', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
                                 ),
                                 const Expanded(child: Divider()),
                               ],
                             ),
-                            5,
+                            8,
                           ),
                           const SizedBox(height: 24),
                           
-                          // Social Icons placeholder
+                          // Google Sign Up Button
                           _buildAnimatedFormElement(
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _buildSocialIcon(Icons.apple, Colors.black),
-                                const SizedBox(width: 24),
-                                _buildSocialIcon(Icons.g_mobiledata, const Color(0xFFEA4335)),
-                                const SizedBox(width: 24),
-                                _buildSocialIcon(Icons.facebook, const Color(0xFF1877F2)),
-                              ],
+                            OutlinedButton.icon(
+                              onPressed: () {},
+                              icon: const Icon(Icons.g_mobiledata, color: Color(0xFFEA4335), size: 32),
+                              label: const Text(
+                                'Google',
+                                style: TextStyle(
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                side: BorderSide(color: Colors.grey[300]!),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
                             ),
-                            6,
+                            9,
                           ),
                           
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 32),
+                          
+                          // Login Link
                           _buildAnimatedFormElement(
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -296,9 +604,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 GestureDetector(
-                                  onTap: () => context.go('/login'), // no extra here to skip logo slide
+                                  onTap: () => context.go('/login'),
                                   child: Text(
-                                    'Login',
+                                    'Log in',
                                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                       color: AppTheme.brandColor,
                                       fontWeight: FontWeight.bold,
@@ -307,7 +615,7 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                 ),
                               ],
                             ),
-                            7,
+                            10,
                           ),
                         ],
                       ),

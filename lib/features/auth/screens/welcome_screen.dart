@@ -106,7 +106,7 @@ class WelcomeScreen extends StatelessWidget {
                   const Spacer(),
                   // Get Started Button
                   ElevatedButton(
-                    onPressed: () => context.go('/signup', extra: true),
+                    onPressed: () => context.go('/login', extra: true),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: AppTheme.brandColor,
@@ -115,16 +115,26 @@ class WelcomeScreen extends StatelessWidget {
                     child: const Text('Get Started'),
                   ),
                   const SizedBox(height: 16),
-                  // Login Link
+                  // Signup Link
                   GestureDetector(
-                    onTap: () => context.go('/login', extra: true),
-                    child: Text(
-                      'I already have an account',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white70,
-                        fontSize: 14,
+                    onTap: () => context.go('/signup', extra: true),
+                    child: Text.rich(
+                      TextSpan(
+                        text: "Don't have an account? ",
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Colors.white70,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'Sign up',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],

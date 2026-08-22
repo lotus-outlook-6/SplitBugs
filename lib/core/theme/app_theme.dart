@@ -31,19 +31,19 @@ class AppTheme {
         onSurface: primaryTextColor,
       ),
       scaffoldBackgroundColor: backgroundColor,
-      textTheme: GoogleFonts.dmSansTextTheme().copyWith(
-        displayLarge: GoogleFonts.dmSans(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme().copyWith(
+        displayLarge: GoogleFonts.plusJakartaSans(
           color: primaryTextColor,
           fontWeight: FontWeight.bold,
         ),
-        displayMedium: GoogleFonts.dmSans(
+        displayMedium: GoogleFonts.plusJakartaSans(
           color: primaryTextColor,
           fontWeight: FontWeight.bold,
         ),
-        bodyLarge: GoogleFonts.dmSans(
+        bodyLarge: GoogleFonts.plusJakartaSans(
           color: primaryTextColor,
         ),
-        bodyMedium: GoogleFonts.dmSans(
+        bodyMedium: GoogleFonts.plusJakartaSans(
           color: primaryTextColor,
         ),
       ),
@@ -53,10 +53,10 @@ class AppTheme {
           foregroundColor: onPrimaryColor,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          textStyle: GoogleFonts.dmSans(
+          textStyle: GoogleFonts.plusJakartaSans(
             fontWeight: FontWeight.w600,
             fontSize: 16,
           ),
@@ -65,21 +65,25 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceColor,
+        hintStyle: const TextStyle(
+          color: Color(0xFF9CA3AF), // Lighter gray for placeholders
+          fontWeight: FontWeight.w400,
+        ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: brandColor, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: dangerColor),
         ),
       ),
