@@ -24,7 +24,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          
+
           // Abstract background shapes (pill shapes)
           Positioned(
             top: -100,
@@ -35,7 +35,7 @@ class WelcomeScreen extends StatelessWidget {
                 width: 150,
                 height: 400,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(100),
                 ),
               ),
@@ -50,7 +50,7 @@ class WelcomeScreen extends StatelessWidget {
                 width: 150,
                 height: 400,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(100),
                 ),
               ),
@@ -65,7 +65,7 @@ class WelcomeScreen extends StatelessWidget {
                 width: 100,
                 height: 300,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(100),
                 ),
               ),
@@ -75,7 +75,10 @@ class WelcomeScreen extends StatelessWidget {
           // Main Content
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 48.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 32.0,
+                vertical: 48.0,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,9 +124,8 @@ class WelcomeScreen extends StatelessWidget {
                     child: Text.rich(
                       TextSpan(
                         text: "Don't have an account? ",
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.white70,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: Colors.white70),
                         children: [
                           TextSpan(
                             text: 'Sign up',

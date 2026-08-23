@@ -5,7 +5,7 @@ class AppTheme {
   // Brand Colors
   static const Color brandColor = Color(0xFF6366F1);
   static const Color brandDeepColor = Color(0xFF4F46E5);
-  
+
   // Neutral / Text Colors
   static const Color primaryTextColor = Color(0xFF171717);
   static const Color onPrimaryColor = Color(0xFFFFFFFF);
@@ -25,9 +25,7 @@ class AppTheme {
         onPrimary: onPrimaryColor,
         secondary: brandDeepColor,
         error: dangerColor,
-        background: backgroundColor,
         surface: surfaceColor,
-        onBackground: primaryTextColor,
         onSurface: primaryTextColor,
       ),
       scaffoldBackgroundColor: backgroundColor,
@@ -40,12 +38,8 @@ class AppTheme {
           color: primaryTextColor,
           fontWeight: FontWeight.bold,
         ),
-        bodyLarge: GoogleFonts.plusJakartaSans(
-          color: primaryTextColor,
-        ),
-        bodyMedium: GoogleFonts.plusJakartaSans(
-          color: primaryTextColor,
-        ),
+        bodyLarge: GoogleFonts.plusJakartaSans(color: primaryTextColor),
+        bodyMedium: GoogleFonts.plusJakartaSans(color: primaryTextColor),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -69,7 +63,10 @@ class AppTheme {
           color: Color(0xFF9CA3AF), // Lighter gray for placeholders
           fontWeight: FontWeight.w400,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE5E7EB)),

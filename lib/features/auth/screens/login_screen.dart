@@ -301,8 +301,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    SvgPicture.string(googleLogoSvg, width: 18, height: 18),
-                                    const SizedBox(width: 10), // Precise tight gap
+                                    Image.asset('assets/images/google-logo.png', width: 30, height: 30),
+                                    const SizedBox(width: 4), // Adjusted gap to compensate for the invisible padding in the PNG
                                     Text(
                                       'Sign in with Google',
                                       style: GoogleFonts.roboto(
