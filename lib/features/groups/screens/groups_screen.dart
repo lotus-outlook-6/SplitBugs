@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
@@ -31,8 +32,42 @@ class GroupsScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: const Center(
-        child: Text('Groups will appear here.'),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'You are all settled up!',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1F1F1F),
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 24),
+            DashedBorderContainer(
+              color: Colors.grey.withOpacity(0.4),
+              strokeWidth: 1.5,
+              borderRadius: 16.0,
+              dashPattern: const [6.0, 4.0],
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+              child: const Center(
+                child: Text(
+                  'No groups yet. Create one to get started!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF6B7280), // Gray-500
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {},
