@@ -47,38 +47,61 @@ class _MainScreenState extends State<MainScreen> {
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             border: Border(
-              top: BorderSide(color: Colors.grey.withOpacity(0.2)),
+              top: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
             ),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final tabWidth = constraints.maxWidth / 3;
-              final pillWidth = tabWidth * 0.85; // Pill slightly smaller than the tab space
-              
+              final pillWidth =
+                  tabWidth * 0.85; // Pill slightly smaller than the tab space
+
               return Stack(
                 children: [
                   // The Sliding Pill Background
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOut,
-                    left: (_currentIndex * tabWidth) + (tabWidth - pillWidth) / 2,
+                    left:
+                        (_currentIndex * tabWidth) + (tabWidth - pillWidth) / 2,
                     top: 6,
                     bottom: 6,
                     width: pillWidth,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: AppTheme.brandColor.withOpacity(0.12),
+                        color: AppTheme.brandColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: AppTheme.brandColor.withOpacity(0.3), width: 1),
+                        border: Border.all(
+                          color: AppTheme.brandColor.withValues(alpha: 0.3),
+                          width: 1,
+                        ),
                       ),
                     ),
                   ),
                   // The Interactive Navigation Items
                   Row(
                     children: [
-                      _buildNavItem(0, 'Groups', Icons.group_outlined, Icons.group, tabWidth),
-                      _buildNavItem(1, 'Activity', Icons.receipt_long_outlined, Icons.receipt_long, tabWidth),
-                      _buildNavItem(2, 'Settings', Icons.settings_outlined, Icons.settings, tabWidth),
+                      _buildNavItem(
+                        0,
+                        'Groups',
+                        Icons.group_outlined,
+                        Icons.group,
+                        tabWidth,
+                      ),
+                      _buildNavItem(
+                        1,
+                        'Activity',
+                        Icons.receipt_long_outlined,
+                        Icons.receipt_long,
+                        tabWidth,
+                      ),
+                      _buildNavItem(
+                        2,
+                        'Settings',
+                        Icons.settings_outlined,
+                        Icons.settings,
+                        tabWidth,
+                      ),
                     ],
                   ),
                 ],
@@ -90,7 +113,13 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, String label, IconData icon, IconData activeIcon, double width) {
+  Widget _buildNavItem(
+    int index,
+    String label,
+    IconData icon,
+    IconData activeIcon,
+    double width,
+  ) {
     final isSelected = _currentIndex == index;
     final color = isSelected ? AppTheme.brandColor : Colors.grey;
 
@@ -106,26 +135,26 @@ class _MainScreenState extends State<MainScreen> {
               });
             },
             borderRadius: BorderRadius.circular(100),
-            splashColor: AppTheme.brandColor.withOpacity(0.1),
-            highlightColor: Colors.grey.withOpacity(0.15), // Grey highlight as requested
+            splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
+            highlightColor: Colors.grey.withValues(
+              alpha: 0.15,
+            ), // Grey highlight as requested
             child: SizedBox(
               width: width * 0.85,
               height: 52, // Exact hitbox height
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    isSelected ? activeIcon : icon,
-                    color: color,
-                    size: 24,
-                  ),
+                  Icon(isSelected ? activeIcon : icon, color: color, size: 24),
                   const SizedBox(height: 2),
                   Text(
                     label,
                     style: TextStyle(
                       color: color,
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                     ),
                   ),
                 ],

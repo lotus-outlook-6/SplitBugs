@@ -13,10 +13,11 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  
+
   late AnimationController _animationController;
   bool _isPopping = false;
 
@@ -60,10 +61,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         begin: const Offset(0, -0.5), // slide from slightly above
         end: Offset.zero,
       ).animate(animation),
-      child: FadeTransition(
-        opacity: animation,
-        child: child,
-      ),
+      child: FadeTransition(opacity: animation, child: child),
     );
   }
 
@@ -73,11 +71,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       canPop: _isPopping,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        
+
         if (widget.animateLogo) {
           await _animationController.reverse();
         }
-        
+
         if (context.mounted) {
           setState(() {
             _isPopping = true;
@@ -105,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 ),
               ),
             ),
-            
+
             // Background Abstract Shapes
             Positioned(
               top: -100,
@@ -116,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   width: 150,
                   height: 400,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -125,9 +123,14 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
             // Animated Logo (Premium morph-in)
             Positioned(
-              top: MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 > MediaQuery.of(context).padding.top ? 
-                   MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 : 
-                   MediaQuery.of(context).padding.top + 16,
+              top:
+                  MediaQuery.of(context).padding.top +
+                          (MediaQuery.of(context).size.height * 0.22 - 110) /
+                              2 >
+                      MediaQuery.of(context).padding.top
+                  ? MediaQuery.of(context).padding.top +
+                        (MediaQuery.of(context).size.height * 0.22 - 110) / 2
+                  : MediaQuery.of(context).padding.top + 16,
               left: 0,
               right: 0,
               child: FadeTransition(
@@ -136,21 +139,29 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                   curve: const Interval(0.0, 0.8, curve: Curves.easeOut),
                 ),
                 child: ScaleTransition(
-                  scale: Tween<double>(
-                    begin: widget.animateLogo ? 0.8 : 1.0,
-                    end: 1.0,
-                  ).animate(CurvedAnimation(
-                    parent: _animationController,
-                    curve: Curves.easeOutBack,
-                  )),
+                  scale:
+                      Tween<double>(
+                        begin: widget.animateLogo ? 0.8 : 1.0,
+                        end: 1.0,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: _animationController,
+                          curve: Curves.easeOutBack,
+                        ),
+                      ),
                   child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: widget.animateLogo ? const Offset(0, 0.3) : Offset.zero,
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: _animationController,
-                      curve: Curves.easeOutCubic,
-                    )),
+                    position:
+                        Tween<Offset>(
+                          begin: widget.animateLogo
+                              ? const Offset(0, 0.3)
+                              : Offset.zero,
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: _animationController,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
                     child: Align(
                       alignment: Alignment.center,
                       child: GestureDetector(
@@ -164,10 +175,14 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                           ),
                           child: Center(
                             child: Transform.translate(
-                              offset: const Offset(0, 5), // Visually center the cropped logo
+                              offset: const Offset(
+                                0,
+                                5,
+                              ), // Visually center the cropped logo
                               child: SizedBox(
                                 width: 60,
-                                height: 60, // Constrain height to clip the wordmark
+                                height:
+                                    60, // Constrain height to clip the wordmark
                                 child: ClipRect(
                                   child: Align(
                                     alignment: Alignment.topCenter,
@@ -196,11 +211,18 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 tag: 'auth_background',
                 child: Material(
                   color: Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(40),
+                  ),
                   child: SizedBox(
-                    height: MediaQuery.of(context).size.height * 0.78, // Same as create account
+                    height:
+                        MediaQuery.of(context).size.height *
+                        0.78, // Same as create account
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 32.0,
+                        vertical: 40.0,
+                      ),
                       physics: const BouncingScrollPhysics(),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,10 +230,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                           _buildAnimatedFormElement(
                             Text(
                               'Welcome Back',
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: AppTheme.brandDeepColor,
-                                fontWeight: FontWeight.w800,
-                              ),
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: AppTheme.brandDeepColor,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                               textAlign: TextAlign.center,
                             ),
                             0,
@@ -229,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             1,
                           ),
                           const SizedBox(height: 48),
-                          
+
                           // Email Field
                           _buildAnimatedFormElement(
                             TextField(
@@ -243,7 +266,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             2,
                           ),
                           const SizedBox(height: 16),
-                          
+
                           // Password Field
                           _buildAnimatedFormElement(
                             TextField(
@@ -257,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             3,
                           ),
                           const SizedBox(height: 32),
-                          
+
                           // Login Button
                           _buildAnimatedFormElement(
                             ElevatedButton(
@@ -267,15 +290,23 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             4,
                           ),
                           const SizedBox(height: 24),
-                          
+
                           // Divider
                           _buildAnimatedFormElement(
                             Row(
                               children: [
                                 const Expanded(child: Divider()),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                                  child: Text('OR LOGIN WITH', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0,
+                                  ),
+                                  child: Text(
+                                    'OR LOGIN WITH',
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
                                 const Expanded(child: Divider()),
                               ],
@@ -283,7 +314,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             5,
                           ),
                           const SizedBox(height: 24),
-                          
+
                           // Google Login Button
                           _buildAnimatedFormElement(
                             SizedBox(
@@ -292,16 +323,26 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                               child: OutlinedButton(
                                 onPressed: () {},
                                 style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12), // Match app theme curve
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
                                   ),
-                                  side: const BorderSide(color: Color(0xFF747775)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      12,
+                                    ), // Match app theme curve
+                                  ),
+                                  side: const BorderSide(
+                                    color: Color(0xFF747775),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Image.asset('assets/images/google-logo.png', width: 30, height: 30),
+                                    Image.asset(
+                                      'assets/images/google-logo.png',
+                                      width: 30,
+                                      height: 30,
+                                    ),
                                     const SizedBox(width: 4), // Adjusted gap to compensate for the invisible padding in the PNG
                                     Text(
                                       'Sign in with Google',
@@ -319,9 +360,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                             ),
                             6,
                           ),
-                          
+
                           const SizedBox(height: 32),
-                          
+
                           // Sign Up Link
                           _buildAnimatedFormElement(
                             Row(
@@ -335,10 +376,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                   onTap: () => context.go('/signup'),
                                   child: Text(
                                     'Sign up',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: AppTheme.brandColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppTheme.brandColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                   ),
                                 ),
                               ],

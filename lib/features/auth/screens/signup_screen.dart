@@ -13,7 +13,8 @@ class SignupScreen extends StatefulWidget {
   State<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderStateMixin {
+class _SignupScreenState extends State<SignupScreen>
+    with SingleTickerProviderStateMixin {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _dobController = TextEditingController();
@@ -67,9 +68,12 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
     final pw = _passwordController.text;
     setState(() {
       _hasMinLength = pw.length >= 8;
-      _hasUpperAndLower = pw.contains(RegExp(r'[A-Z]')) && pw.contains(RegExp(r'[a-z]'));
+      _hasUpperAndLower =
+          pw.contains(RegExp(r'[A-Z]')) && pw.contains(RegExp(r'[a-z]'));
       _hasNumber = pw.contains(RegExp(r'[0-9]'));
-      _hasSpecialChar = pw.contains(RegExp(r'''[!@#\$&*~`%^()_\-+={\[}\]:;"'<,>.?/|\\ ]'''));
+      _hasSpecialChar = pw.contains(
+        RegExp(r'''[!@#\$&*~`%^()_\-+={\[}\]:;"'<,>.?/|\\ ]'''),
+      );
     });
   }
 
@@ -103,10 +107,7 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
         begin: const Offset(0, -0.5),
         end: Offset.zero,
       ).animate(animation),
-      child: FadeTransition(
-        opacity: animation,
-        child: child,
-      ),
+      child: FadeTransition(opacity: animation, child: child),
     );
   }
 
@@ -162,14 +163,11 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 gradient: LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: [
-                    Color(0xFF5B21B6),
-                    AppTheme.brandColor,
-                  ],
+                  colors: [Color(0xFF5B21B6), AppTheme.brandColor],
                 ),
               ),
             ),
-            
+
             // Background Abstract Shapes
             Positioned(
               top: -100,
@@ -180,7 +178,7 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                   width: 150,
                   height: 400,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -189,20 +187,30 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
 
             // Animated Logo (Sliding up from behind) - Hidden behind full screen card
             Positioned(
-              top: MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 > MediaQuery.of(context).padding.top ? 
-                   MediaQuery.of(context).padding.top + (MediaQuery.of(context).size.height * 0.22 - 110) / 2 : 
-                   MediaQuery.of(context).padding.top + 16,
+              top:
+                  MediaQuery.of(context).padding.top +
+                          (MediaQuery.of(context).size.height * 0.22 - 110) /
+                              2 >
+                      MediaQuery.of(context).padding.top
+                  ? MediaQuery.of(context).padding.top +
+                        (MediaQuery.of(context).size.height * 0.22 - 110) / 2
+                  : MediaQuery.of(context).padding.top + 16,
               left: 0,
               right: 0,
               child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: widget.animateLogo ? const Offset(0, 3.5) : Offset.zero,
-                  end: Offset.zero,
-                ).animate(CurvedAnimation(
-                  parent: _animationController,
-                  curve: Curves.easeOutCubic,
-                  reverseCurve: Curves.easeInCubic,
-                )),
+                position:
+                    Tween<Offset>(
+                      begin: widget.animateLogo
+                          ? const Offset(0, 3.5)
+                          : Offset.zero,
+                      end: Offset.zero,
+                    ).animate(
+                      CurvedAnimation(
+                        parent: _animationController,
+                        curve: Curves.easeOutCubic,
+                        reverseCurve: Curves.easeInCubic,
+                      ),
+                    ),
                 child: Align(
                   alignment: Alignment.center,
                   child: GestureDetector(
@@ -216,7 +224,10 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                       ),
                       child: Center(
                         child: Transform.translate(
-                          offset: const Offset(0, 5), // Visually center the cropped logo
+                          offset: const Offset(
+                            0,
+                            5,
+                          ), // Visually center the cropped logo
                           child: SizedBox(
                             width: 60,
                             height: 60, // Constrain height to clip the wordmark
@@ -247,14 +258,16 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                 child: Material(
                   color: Colors.white,
                   child: SizedBox(
-                    height: MediaQuery.of(context).size.height, // Full screen morph
+                    height: MediaQuery.of(context)
+                        .size
+                        .height, // Full screen morph
                     // Removed decoration since Material provides the white background
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       padding: EdgeInsets.only(
-                        left: 32.0, 
-                        right: 32.0, 
-                        top: MediaQuery.of(context).padding.top + 24.0, 
+                        left: 32.0,
+                        right: 32.0,
+                        top: MediaQuery.of(context).padding.top + 24.0,
                         bottom: 32.0,
                       ),
                       child: Column(
@@ -266,7 +279,10 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                               child: Transform.translate(
                                 offset: const Offset(-12, 0), // Pull it left so it visually aligns with the 32px padding margin
                                 child: IconButton(
-                                  icon: const Icon(Icons.arrow_back, color: Colors.black87),
+                                  icon: const Icon(
+                                    Icons.arrow_back,
+                                    color: Colors.black87,
+                                  ),
                                   onPressed: () => context.go('/welcome'),
                                 ),
                               ),
@@ -278,10 +294,13 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                               children: [
                                 Text(
                                   'Create an account',
-                                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                    color: AppTheme.brandDeepColor,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(
+                                        color: AppTheme.brandDeepColor,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 4),
@@ -295,13 +314,16 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             0,
                           ),
                           const SizedBox(height: 24),
-                          
+
                           // Name Field
                           _buildAnimatedFormElement(
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Name', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const Text(
+                                  'Name',
+                                  style: TextStyle(fontWeight: FontWeight.w500),
+                                ),
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _nameController,
@@ -315,13 +337,16 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             1,
                           ),
                           const SizedBox(height: 16),
-                          
+
                           // Email Field
                           _buildAnimatedFormElement(
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Email address', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const Text(
+                                  'Email address',
+                                  style: TextStyle(fontWeight: FontWeight.w500),
+                                ),
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _emailController,
@@ -335,20 +360,26 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             2,
                           ),
                           const SizedBox(height: 16),
-                          
+
                           // Date of Birth Field
                           _buildAnimatedFormElement(
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Date of Birth', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const Text(
+                                  'Date of Birth',
+                                  style: TextStyle(fontWeight: FontWeight.w500),
+                                ),
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _dobController,
                                   decoration: InputDecoration(
                                     hintText: 'dd/mm/yyyy',
                                     suffixIcon: IconButton(
-                                      icon: const Icon(Icons.calendar_today_outlined, size: 20),
+                                      icon: const Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 20,
+                                      ),
                                       onPressed: () async {
                                         final date = await showDatePicker(
                                           context: context,
@@ -358,7 +389,8 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                         );
                                         if (date != null) {
                                           setState(() {
-                                            _dobController.text = "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+                                            _dobController.text =
+                                                "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
                                           });
                                         }
                                       },
@@ -374,7 +406,8 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                     );
                                     if (date != null) {
                                       setState(() {
-                                        _dobController.text = "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+                                        _dobController.text =
+                                            "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
                                       });
                                     }
                                   },
@@ -391,7 +424,10 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Contact Number', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const Text(
+                                  'Contact Number',
+                                  style: TextStyle(fontWeight: FontWeight.w500),
+                                ),
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _contactController,
@@ -406,42 +442,81 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                             String searchQuery = '';
                                             return StatefulBuilder(
                                               builder: (context, setModalState) {
-                                                final filteredCountries = _countries.where((c) {
-                                                  return c['name']!.toLowerCase().contains(searchQuery.toLowerCase()) ||
-                                                         c['code']!.contains(searchQuery);
-                                                }).toList();
+                                                final filteredCountries =
+                                                    _countries.where((c) {
+                                                      return c['name']!
+                                                              .toLowerCase()
+                                                              .contains(
+                                                                searchQuery
+                                                                    .toLowerCase(),
+                                                              ) ||
+                                                          c['code']!.contains(
+                                                            searchQuery,
+                                                          );
+                                                    }).toList();
 
                                                 return Container(
-                                                  height: MediaQuery.of(context).size.height * 0.75,
+                                                  height:
+                                                      MediaQuery.of(context)
+                                                          .size
+                                                          .height *
+                                                      0.75,
                                                   decoration: const BoxDecoration(
-                                                    color: AppTheme.surfaceColor,
-                                                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                                                    color:
+                                                        AppTheme.surfaceColor,
+                                                    borderRadius:
+                                                        BorderRadius.vertical(
+                                                          top: Radius.circular(
+                                                            24,
+                                                          ),
+                                                        ),
                                                   ),
                                                   child: Column(
                                                     children: [
                                                       Padding(
-                                                        padding: const EdgeInsets.all(16.0),
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              16.0,
+                                                            ),
                                                         child: Row(
-                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .spaceBetween,
                                                           children: [
                                                             const Text(
                                                               'Select Country',
-                                                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                                              style: TextStyle(
+                                                                fontSize: 18,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
                                                             ),
                                                             IconButton(
-                                                              icon: const Icon(Icons.close),
-                                                              onPressed: () => Navigator.pop(context),
+                                                              icon: const Icon(
+                                                                Icons.close,
+                                                              ),
+                                                              onPressed: () =>
+                                                                  Navigator.pop(
+                                                                    context,
+                                                                  ),
                                                             ),
                                                           ],
                                                         ),
                                                       ),
                                                       Padding(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 16.0,
+                                                            ),
                                                         child: TextField(
-                                                          decoration: const InputDecoration(
-                                                            hintText: 'Search country...',
-                                                            prefixIcon: Icon(Icons.search),
-                                                          ),
+                                                          decoration:
+                                                              const InputDecoration(
+                                                                hintText: 'Search country...',
+                                                                prefixIcon: Icon(
+                                                                  Icons.search,
+                                                                ),
+                                                              ),
                                                           onChanged: (val) {
                                                             setModalState(() {
                                                               searchQuery = val;
@@ -449,18 +524,36 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                                           },
                                                         ),
                                                       ),
-                                                      const SizedBox(height: 16),
+                                                      const SizedBox(
+                                                        height: 16,
+                                                      ),
                                                       Expanded(
                                                         child: ListView.builder(
-                                                          itemCount: filteredCountries.length,
+                                                          itemCount:
+                                                              filteredCountries
+                                                                  .length,
                                                           itemBuilder: (context, index) {
-                                                            final country = filteredCountries[index];
+                                                            final country =
+                                                                filteredCountries[index];
                                                             return ListTile(
-                                                              title: Text(country['name']!),
-                                                              trailing: Text(country['code']!, style: const TextStyle(color: Colors.grey)),
+                                                              title: Text(
+                                                                country['name']!,
+                                                              ),
+                                                              trailing: Text(
+                                                                country['code']!,
+                                                                style: const TextStyle(
+                                                                  color: Colors
+                                                                      .grey,
+                                                                ),
+                                                              ),
                                                               onTap: () {
-                                                                setState(() => _selectedCountryCode = country['code']!);
-                                                                Navigator.pop(context);
+                                                                setState(
+                                                                  () => _selectedCountryCode =
+                                                                      country['code']!,
+                                                                );
+                                                                Navigator.pop(
+                                                                  context,
+                                                                );
                                                               },
                                                             );
                                                           },
@@ -475,15 +568,30 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                         );
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12.0,
+                                        ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(_selectedCountryCode, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                            Text(
+                                              _selectedCountryCode,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
                                             const SizedBox(width: 4),
-                                            Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey[600]),
+                                            Icon(
+                                              Icons.keyboard_arrow_down,
+                                              size: 16,
+                                              color: Colors.grey[600],
+                                            ),
                                             const SizedBox(width: 8),
-                                            Container(width: 1, height: 24, color: Colors.grey[300]),
+                                            Container(
+                                              width: 1,
+                                              height: 24,
+                                              color: Colors.grey[300],
+                                            ),
                                             const SizedBox(width: 8),
                                           ],
                                         ),
@@ -504,7 +612,10 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Password', style: TextStyle(fontWeight: FontWeight.w500)),
+                                const Text(
+                                  'Password',
+                                  style: TextStyle(fontWeight: FontWeight.w500),
+                                ),
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _passwordController,
@@ -512,7 +623,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                     hintText: '••••••••',
                                     suffixIcon: IconButton(
                                       icon: Icon(
-                                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                        _obscurePassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
                                         size: 20,
                                       ),
                                       onPressed: () {
@@ -529,22 +642,34 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             5,
                           ),
                           const SizedBox(height: 12),
-                          
+
                           // Password Requirements
                           _buildAnimatedFormElement(
                             Column(
                               children: [
-                                _buildPasswordRequirement('At least 8 characters', _hasMinLength),
-                                _buildPasswordRequirement('1 uppercase & 1 lowercase', _hasUpperAndLower),
-                                _buildPasswordRequirement('1 number', _hasNumber),
-                                _buildPasswordRequirement('1 special character', _hasSpecialChar),
+                                _buildPasswordRequirement(
+                                  'At least 8 characters',
+                                  _hasMinLength,
+                                ),
+                                _buildPasswordRequirement(
+                                  '1 uppercase & 1 lowercase',
+                                  _hasUpperAndLower,
+                                ),
+                                _buildPasswordRequirement(
+                                  '1 number',
+                                  _hasNumber,
+                                ),
+                                _buildPasswordRequirement(
+                                  '1 special character',
+                                  _hasSpecialChar,
+                                ),
                               ],
                             ),
                             6,
                           ),
-                          
+
                           const SizedBox(height: 24),
-                          
+
                           // Sign Up Button
                           _buildAnimatedFormElement(
                             ElevatedButton(
@@ -554,15 +679,23 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             7,
                           ),
                           const SizedBox(height: 24),
-                          
+
                           // Divider
                           _buildAnimatedFormElement(
                             Row(
                               children: [
                                 const Expanded(child: Divider()),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                                  child: Text('OR SIGN UP WITH', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0,
+                                  ),
+                                  child: Text(
+                                    'OR SIGN UP WITH',
+                                    style: TextStyle(
+                                      color: Colors.grey[500],
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
                                 const Expanded(child: Divider()),
                               ],
@@ -570,7 +703,7 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             8,
                           ),
                           const SizedBox(height: 24),
-                          
+
                           // Google Sign Up Button
                           _buildAnimatedFormElement(
                             SizedBox(
@@ -579,16 +712,26 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                               child: OutlinedButton(
                                 onPressed: () {},
                                 style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12), // Match app theme curve
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
                                   ),
-                                  side: const BorderSide(color: Color(0xFF747775)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      12,
+                                    ), // Match app theme curve
+                                  ),
+                                  side: const BorderSide(
+                                    color: Color(0xFF747775),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Image.asset('assets/images/google-logo.png', width: 30, height: 30),
+                                    Image.asset(
+                                      'assets/images/google-logo.png',
+                                      width: 30,
+                                      height: 30,
+                                    ),
                                     const SizedBox(width: 4), // Adjusted gap to compensate for the invisible padding in the PNG
                                     Text(
                                       'Sign up with Google',
@@ -606,9 +749,9 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                             ),
                             9,
                           ),
-                          
+
                           const SizedBox(height: 32),
-                          
+
                           // Login Link
                           _buildAnimatedFormElement(
                             Row(
@@ -622,10 +765,13 @@ class _SignupScreenState extends State<SignupScreen> with SingleTickerProviderSt
                                   onTap: () => context.go('/login'),
                                   child: Text(
                                     'Log in',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: AppTheme.brandColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppTheme.brandColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                   ),
                                 ),
                               ],

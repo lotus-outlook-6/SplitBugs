@@ -24,7 +24,7 @@ class SettingsScreen extends StatelessWidget {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
             height: 1.0,
           ),
         ),
@@ -32,9 +32,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         children: [
           const ListTile(
-            leading: CircleAvatar(
-              child: Icon(Icons.person),
-            ),
+            leading: CircleAvatar(child: Icon(Icons.person)),
             title: Text('John Doe'),
             subtitle: Text('john.doe@example.com'),
           ),
