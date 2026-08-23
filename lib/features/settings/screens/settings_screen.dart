@@ -7,8 +7,27 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Settings'),
+        centerTitle: false,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        titleSpacing: 24, // Matches the standard padding
+        title: const Text(
+          'Account Settings',
+          style: TextStyle(
+            color: Color(0xFF1F1F1F),
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1.0),
+          child: Container(
+            color: Colors.grey.withOpacity(0.2),
+            height: 1.0,
+          ),
+        ),
       ),
       body: ListView(
         children: [
