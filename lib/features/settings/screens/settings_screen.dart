@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
@@ -592,7 +593,7 @@ class _SecuritySettingsViewState extends State<SecuritySettingsView> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  icon: const Icon(Icons.download_outlined, size: 20),
+                  icon: const Icon(Icons.file_download_outlined, size: 20),
                   label: const Text('Go to Data Export', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF1F1F1F),
@@ -609,12 +610,12 @@ class _SecuritySettingsViewState extends State<SecuritySettingsView> {
 
         // Danger Zone Card
         _buildCard(
-          borderColor: Colors.red.withValues(alpha: 0.3),
-          backgroundColor: Colors.red.withValues(alpha: 0.02),
+          borderColor: const Color(0xFFEF4444).withValues(alpha: 0.3),
+          backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.02),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Danger Zone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.red)),
+              const Text('Danger Zone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
               const SizedBox(height: 4),
               Text(
                 'Permanently delete your user profile and database records. This action cannot be undone and next login will be treated as a brand new account.', 
@@ -624,10 +625,10 @@ class _SecuritySettingsViewState extends State<SecuritySettingsView> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.delete_outline, size: 20),
+                  icon: const Icon(CupertinoIcons.delete, size: 20),
                   label: const Text('Delete Account & Data', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
+                    backgroundColor: const Color(0xFFEF4444),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
