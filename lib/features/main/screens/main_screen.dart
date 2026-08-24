@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
+import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -44,6 +45,30 @@ class _MainScreenState extends State<MainScreen> {
           );
         },
         child: _screens[_currentIndex],
+      ),
+      floatingActionButton: AnimatedScale(
+        scale: _currentIndex == 2 ? 0.0 : 1.0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+        child: FloatingActionButton(
+          onPressed: () {},
+          backgroundColor: Theme.of(context).primaryColor,
+          child: TweenAnimationBuilder<double>(
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeInOutBack,
+            tween: Tween<double>(
+              begin: _currentIndex == 0 ? 1.0 : 0.0,
+              end: _currentIndex == 0 ? 1.0 : 0.0,
+            ),
+            builder: (context, value, child) {
+              return CustomChecklistIcon(
+                size: 24.0,
+                color: Colors.white,
+                progress: value,
+              );
+            },
+          ),
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
