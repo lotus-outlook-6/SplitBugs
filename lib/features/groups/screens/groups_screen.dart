@@ -9,26 +9,6 @@ class GroupsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        centerTitle: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        titleSpacing: 24, // Matches the standard padding
-        title: SvgPicture.asset('assets/images/logo-symbol.svg', height: 22),
-        actions: [
-          _buildActionIcon(Icons.search),
-          const SizedBox(width: 12),
-          _buildActionIcon(Icons.notifications_none),
-          const SizedBox(width: 24),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(
-            color: Colors.grey.withValues(alpha: 0.2),
-            height: 1.0,
-          ),
-        ),
-      ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(

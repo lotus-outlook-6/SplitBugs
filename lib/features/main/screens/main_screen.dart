@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:animations/animations.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
@@ -13,6 +15,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+  bool _reverse = false;
 
   final List<Widget> _screens = [
     const GroupsScreen(key: ValueKey('Groups')),
@@ -23,20 +26,21 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        switchInCurve: Curves.easeInOut,
-        switchOutCurve: Curves.easeInOut,
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.02, 0),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: _buildAppBar(),
+      body: PageTransitionSwitcher(
+        duration: const Duration(milliseconds: 500),
+        reverse: _reverse,
+        transitionBuilder: (
+          Widget child,
+          Animation<double> primaryAnimation,
+          Animation<double> secondaryAnimation,
+        ) {
+          return FadeThroughTransition(
+            animation: primaryAnimation,
+            secondaryAnimation: secondaryAnimation,
+            fillColor: Theme.of(context).scaffoldBackgroundColor,
+            child: child,
           );
         },
         child: _screens[_currentIndex],
@@ -130,15 +134,15 @@ class _MainScreenState extends State<MainScreen> {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
+              if (_currentIndex == index) return;
               setState(() {
+                _reverse = index < _currentIndex;
                 _currentIndex = index;
               });
             },
             borderRadius: BorderRadius.circular(100),
-            splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
-            highlightColor: Colors.grey.withValues(
-              alpha: 0.15,
-            ), // Grey highlight as requested
+            splashColor: AppTheme.brandColor.withOpacity(0.1),
+            highlightColor: Colors.grey.withOpacity(0.15),
             child: SizedBox(
               width: width * 0.85,
               height: 52, // Exact hitbox height
@@ -152,9 +156,7 @@ class _MainScreenState extends State<MainScreen> {
                     style: TextStyle(
                       color: color,
                       fontSize: 12,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -162,6 +164,113 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    Widget title;
+    List<Widget> actions;
+
+    switch (_currentIndex) {
+      case 0:
+        title = SvgPicture.asset('assets/images/logo-symbol.svg', height: 22, key: const ValueKey('groups_title'));
+        actions = [
+          _buildActionIcon(Icons.search),
+          const SizedBox(width: 12),
+          _buildActionIcon(Icons.notifications_none),
+          const SizedBox(width: 24),
+        ];
+        break;
+      case 1:
+        title = const Text('Activity', key: ValueKey('activity_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+        actions = [
+          _buildActionIcon(Icons.search),
+          const SizedBox(width: 24),
+        ];
+        break;
+      case 2:
+      default:
+        title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+        actions = [
+          const SizedBox(width: 24),
+        ];
+        break;
+    }
+
+    return AppBar(
+      centerTitle: false,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      elevation: 0,
+      titleSpacing: 24,
+      title: PageTransitionSwitcher(
+        duration: const Duration(milliseconds: 400),
+        reverse: _reverse,
+        transitionBuilder: (child, primary, secondary) {
+          return SharedAxisTransition(
+            animation: primary,
+            secondaryAnimation: secondary,
+            transitionType: SharedAxisTransitionType.horizontal,
+            fillColor: Colors.transparent,
+            child: child,
+          );
+        },
+        layoutBuilder: (List<Widget> entries) {
+          return Stack(
+            alignment: Alignment.centerLeft,
+            children: entries,
+          );
+        },
+        child: title,
+      ),
+      actions: [
+        PageTransitionSwitcher(
+          duration: const Duration(milliseconds: 400),
+          reverse: _reverse,
+          transitionBuilder: (child, primary, secondary) {
+            return SharedAxisTransition(
+              animation: primary,
+              secondaryAnimation: secondary,
+              transitionType: SharedAxisTransitionType.horizontal,
+              fillColor: Colors.transparent,
+              child: child,
+            );
+          },
+          layoutBuilder: (List<Widget> entries) {
+            return Stack(
+              alignment: Alignment.centerRight,
+              children: entries,
+            );
+          },
+          child: Row(
+            key: ValueKey('actions_$_currentIndex'),
+            mainAxisSize: MainAxisSize.min,
+            children: actions,
+          ),
+        ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1.0),
+        child: Container(
+          color: Colors.grey.withOpacity(0.2),
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionIcon(IconData icon) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+      ),
+      child: IconButton(
+        icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),
+        onPressed: () {},
+        splashRadius: 22,
       ),
     );
   }
