@@ -3,7 +3,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
-import 'package:splitsbug_app/core/constants/google_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool animateLogo;

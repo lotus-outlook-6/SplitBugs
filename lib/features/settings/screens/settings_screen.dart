@@ -70,7 +70,7 @@ class SettingsScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(100),
-                      side: BorderSide(color: Colors.grey.withOpacity(0.4), width: 1), // Stronger border
+                      side: BorderSide(color: Colors.grey.withValues(alpha: 0.4), width: 1), // Stronger border
                     ),
                   ),
                   child: const Text(
@@ -87,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
               Divider(
                 height: 1,
                 thickness: 1,
-                color: Colors.grey.withOpacity(0.2),
+                color: Colors.grey.withValues(alpha: 0.2),
               ),
             ],
           ),
@@ -119,7 +119,7 @@ class SettingsScreen extends StatelessWidget {
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              side: BorderSide(color: Colors.grey.withOpacity(0.3)), 
+              side: BorderSide(color: Colors.grey.withValues(alpha: 0.3)), 
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -193,7 +193,7 @@ class SettingsScreen extends StatelessWidget {
   Widget _buildSettingsGroup(List<Widget> tiles) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.withOpacity(0.2)),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -209,7 +209,7 @@ class SettingsScreen extends StatelessWidget {
                 Divider(
                   height: 1,
                   thickness: 1,
-                  color: Colors.grey.withOpacity(0.2),
+                  color: Colors.grey.withValues(alpha: 0.2),
                 ),
             ],
           );
@@ -221,7 +221,7 @@ class SettingsScreen extends StatelessWidget {
   Widget _buildSettingsTile(IconData icon, String title) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: const Color(0xFF1F1F1F).withOpacity(0.7), size: 24),
+      leading: Icon(icon, color: const Color(0xFF1F1F1F).withValues(alpha: 0.7), size: 24),
       title: Text(
         title,
         style: const TextStyle(
@@ -230,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
           color: Color(0xFF1F1F1F),
         ),
       ),
-      trailing: Icon(Icons.chevron_right, color: Colors.grey.withOpacity(0.5), size: 20),
+      trailing: Icon(Icons.chevron_right, color: Colors.grey.withValues(alpha: 0.5), size: 20),
       onTap: () {}, // Intentionally empty as requested
     );
   }

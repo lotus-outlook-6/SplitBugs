@@ -28,7 +28,7 @@ class ActivityScreen extends StatelessWidget {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
             height: 1.0,
           ),
         ),
@@ -39,7 +39,7 @@ class ActivityScreen extends StatelessWidget {
           children: [
             const SizedBox(height: 16), // A little spacing below the app bar
             DashedBorderContainer(
-              color: Colors.grey.withOpacity(0.4),
+              color: Colors.grey.withValues(alpha: 0.4),
               strokeWidth: 1.5,
               borderRadius: 16.0,
               dashPattern: const [6.0, 4.0],
@@ -69,7 +69,7 @@ class ActivityScreen extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
       ),
       child: IconButton(
         icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),
