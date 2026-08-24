@@ -6,6 +6,7 @@ import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
+import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -17,6 +18,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
   bool _reverse = false;
+  bool _isSearching = false;
 
   final List<Widget> _screens = [
     const GroupsScreen(key: ValueKey('Groups')),
@@ -201,35 +203,32 @@ class _MainScreenState extends State<MainScreen> {
       case 0:
         title = SvgPicture.asset('assets/images/logo-symbol.svg', height: 22, key: const ValueKey('groups_title'));
         actions = [
-          _buildActionIcon(Icons.search),
+          _buildActionIcon(Icons.search, onPressed: () { setState(() => _isSearching = true); }),
           const SizedBox(width: 12),
           _buildActionIcon(Icons.notifications_none),
-          const SizedBox(width: 24),
         ];
         break;
       case 1:
         title = const Text('Activity', key: ValueKey('activity_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
         actions = [
-          _buildActionIcon(Icons.search),
-          const SizedBox(width: 24),
+          _buildActionIcon(Icons.search, onPressed: () { setState(() => _isSearching = true); }),
         ];
         break;
       case 2:
       default:
         title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
-        actions = [
-          const SizedBox(width: 24),
-        ];
+        actions = [];
         break;
     }
 
     return AppBar(
+      automaticallyImplyLeading: false, // Prevents default back button spacing issues
       centerTitle: false,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
-      titleSpacing: 24,
+      titleSpacing: 0, // We handle all padding internally for flawless animation
       title: PageTransitionSwitcher(
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 350),
         reverse: _reverse,
         transitionBuilder: (child, primary, secondary) {
           return SharedAxisTransition(
@@ -246,34 +245,33 @@ class _MainScreenState extends State<MainScreen> {
             children: entries,
           );
         },
-        child: title,
+        child: _isSearching
+            ? Padding(
+                key: const ValueKey('searchBar'),
+                padding: const EdgeInsets.only(left: 16, right: 16),
+                child: AnimatedSearchBar(
+                  onCancel: () {
+                    setState(() => _isSearching = false);
+                  },
+                ),
+              )
+            : Padding(
+                key: ValueKey('normalAppBar_$_currentIndex'),
+                padding: const EdgeInsets.only(left: 24, right: 24),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: title,
+                      ),
+                    ),
+                    ...actions,
+                  ],
+                ),
+              ),
       ),
-      actions: [
-        PageTransitionSwitcher(
-          duration: const Duration(milliseconds: 400),
-          reverse: _reverse,
-          transitionBuilder: (child, primary, secondary) {
-            return SharedAxisTransition(
-              animation: primary,
-              secondaryAnimation: secondary,
-              transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: Colors.transparent,
-              child: child,
-            );
-          },
-          layoutBuilder: (List<Widget> entries) {
-            return Stack(
-              alignment: Alignment.centerRight,
-              children: entries,
-            );
-          },
-          child: Row(
-            key: ValueKey('actions_$_currentIndex'),
-            mainAxisSize: MainAxisSize.min,
-            children: actions,
-          ),
-        ),
-      ],
+      actions: const [], // We moved actions into the title Row for unified, full-width animation
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(
@@ -284,7 +282,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildActionIcon(IconData icon) {
+  Widget _buildActionIcon(IconData icon, {VoidCallback? onPressed}) {
     return Container(
       width: 44,
       height: 44,
@@ -294,7 +292,7 @@ class _MainScreenState extends State<MainScreen> {
       ),
       child: IconButton(
         icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),
-        onPressed: () {},
+        onPressed: onPressed ?? () {},
         splashRadius: 22,
       ),
     );
