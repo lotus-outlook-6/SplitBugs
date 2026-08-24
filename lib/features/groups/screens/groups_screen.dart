@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 
 class GroupsScreen extends StatelessWidget {

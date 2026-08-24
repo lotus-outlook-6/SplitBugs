@@ -14,61 +14,93 @@ class SettingsScreen extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const CircleAvatar(
-                radius: 40, // Reverted to normal size
-                backgroundColor: AppTheme.brandColor,
-                child: Icon(Icons.person, color: Colors.white, size: 40), 
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: AppTheme.brandColor.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'John Doe',
-                style: TextStyle(
-                  fontSize: 24, // Reverted to normal size
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1F1F1F),
-                  letterSpacing: -0.5,
+              child: const Center(
+                child: Text(
+                  'JD',
+                  style: TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.brandColor,
+                    letterSpacing: -1.0,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'john.doe@example.com',
-                style: TextStyle(
-                  fontSize: 14, // Reverted to normal size
-                  color: Colors.grey.shade500,
-                ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'John Doe',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1F1F1F),
+                letterSpacing: -1.0,
+                height: 1.2,
               ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonal(
-                  onPressed: () {},
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.grey.shade100, // Light grey background to make it visible
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'john.doe@example.com',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {},
+                style: ButtonStyle(
+                  padding: WidgetStateProperty.all(
+                    const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  shape: WidgetStateProperty.all(
+                    RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(100),
-                      side: BorderSide(color: Colors.grey.withValues(alpha: 0.4), width: 1), // Stronger border
                     ),
                   ),
-                  child: const Text(
-                    'Edit Profile',
-                    style: TextStyle(
-                      color: Color(0xFF1F1F1F),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600, // Bolder text
-                    ),
+                  side: WidgetStateProperty.all(
+                    BorderSide(color: Colors.grey.withValues(alpha: 0.3)),
+                  ),
+                  overlayColor: WidgetStateProperty.resolveWith<Color?>(
+                    (Set<WidgetState> states) {
+                      if (states.contains(WidgetState.hovered)) {
+                        return Colors.grey.withValues(alpha: 0.15); // Turns grey on hover
+                      }
+                      if (states.contains(WidgetState.pressed)) {
+                        return Colors.grey.withValues(alpha: 0.25);
+                      }
+                      return null; // Defer to the widget's default.
+                    },
+                  ),
+                ),
+                child: const Text(
+                  'Edit Profile',
+                  style: TextStyle(
+                    color: Color(0xFF1F1F1F),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: Colors.grey.withValues(alpha: 0.2),
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
+            ),
+            const SizedBox(height: 32),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: Colors.grey.withValues(alpha: 0.15),
+            ),
+          ],
+        ),
+        const SizedBox(height: 32),
 
           // Preferences Section
           _buildSectionHeader('PREFERENCES'),
@@ -94,17 +126,31 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () {
               context.go('/login');
             },
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              side: BorderSide(color: Colors.grey.withValues(alpha: 0.3)), 
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+            style: ButtonStyle(
+              padding: WidgetStateProperty.all(const EdgeInsets.symmetric(vertical: 16)),
+              shape: WidgetStateProperty.all(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              side: WidgetStateProperty.resolveWith<BorderSide>((states) {
+                if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
+                  return BorderSide(color: Colors.red.withValues(alpha: 0.3));
+                }
+                return BorderSide(color: Colors.grey.withValues(alpha: 0.3));
+              }),
+              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                if (states.contains(WidgetState.hovered)) {
+                  return Colors.red.withValues(alpha: 0.08);
+                }
+                if (states.contains(WidgetState.pressed)) {
+                  return Colors.red.withValues(alpha: 0.15);
+                }
+                return null;
+              }),
+              foregroundColor: WidgetStateProperty.all(Colors.red),
             ),
             child: const Text(
               'Log out',
               style: TextStyle(
-                color: Colors.red,
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
               ),

@@ -166,8 +166,8 @@ class _MainScreenState extends State<MainScreen> {
               });
             },
             borderRadius: BorderRadius.circular(100),
-            splashColor: AppTheme.brandColor.withOpacity(0.1),
-            highlightColor: Colors.grey.withOpacity(0.15),
+            splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
+            highlightColor: Colors.grey.withValues(alpha: 0.15),
             child: SizedBox(
               width: width * 0.85,
               height: 52, // Exact hitbox height
@@ -277,7 +277,7 @@ class _MainScreenState extends State<MainScreen> {
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(
-          color: Colors.grey.withOpacity(0.2),
+          color: Colors.grey.withValues(alpha: 0.2),
           height: 1.0,
         ),
       ),
@@ -290,7 +290,7 @@ class _MainScreenState extends State<MainScreen> {
       height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
       ),
       child: IconButton(
         icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),

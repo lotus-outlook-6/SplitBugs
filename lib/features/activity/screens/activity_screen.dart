@@ -25,7 +25,7 @@ class ActivityScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           DashedBorderContainer(
-            color: Colors.grey.withOpacity(0.4),
+            color: Colors.grey.withValues(alpha: 0.4),
             strokeWidth: 1.5,
             borderRadius: 16.0,
             dashPattern: const [6.0, 4.0],
