@@ -19,12 +19,27 @@ class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
   bool _reverse = false;
   bool _isSearching = false;
+  String? _settingsSubPage;
 
-  final List<Widget> _screens = [
-    const GroupsScreen(key: ValueKey('Groups')),
-    const ActivityScreen(key: ValueKey('Activity')),
-    const SettingsScreen(key: ValueKey('Settings')),
-  ];
+  late final List<Widget> _screens;
+
+  @override
+  void initState() {
+    super.initState();
+    _screens = [
+      const GroupsScreen(key: ValueKey('Groups')),
+      const ActivityScreen(key: ValueKey('Activity')),
+      SettingsScreen(
+        key: const ValueKey('Settings'),
+        onOpenSubPage: (pageName) {
+          setState(() {
+            _reverse = false;
+            _settingsSubPage = pageName;
+          });
+        },
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +61,12 @@ class _MainScreenState extends State<MainScreen> {
             child: child,
           );
         },
-        child: _screens[_currentIndex],
+        child: _currentIndex == 2 && _settingsSubPage != null
+            ? SettingsSubScreen(
+                key: ValueKey('SettingsSub_$_settingsSubPage'),
+                title: _settingsSubPage!,
+              )
+            : _screens[_currentIndex],
       ),
       floatingActionButton: AnimatedScale(
         scale: _currentIndex == 2 ? 0.0 : 1.0,
@@ -161,7 +181,16 @@ class _MainScreenState extends State<MainScreen> {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
-              if (_currentIndex == index) return;
+              if (_currentIndex == index) {
+                // If tapping the settings tab while in a sub-page, pop it
+                if (index == 2 && _settingsSubPage != null) {
+                  setState(() {
+                    _reverse = true;
+                    _settingsSubPage = null;
+                  });
+                }
+                return;
+              }
               setState(() {
                 _reverse = index < _currentIndex;
                 _currentIndex = index;
@@ -216,8 +245,44 @@ class _MainScreenState extends State<MainScreen> {
         break;
       case 2:
       default:
-        title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
-        actions = [];
+        if (_settingsSubPage != null) {
+          title = Row(
+            key: ValueKey('subpage_title_$_settingsSubPage'),
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.05),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                  onPressed: () {
+                    setState(() {
+                      _reverse = true;
+                      _settingsSubPage = null;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                _settingsSubPage!,
+                style: const TextStyle(
+                  color: Color(0xFF1F1F1F),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          );
+          actions = [];
+        } else {
+          title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+          actions = [];
+        }
         break;
     }
 
@@ -256,7 +321,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               )
             : Padding(
-                key: ValueKey('normalAppBar_$_currentIndex'),
+                key: ValueKey('normalAppBar_${_currentIndex}_${_settingsSubPage ?? "main"}'),
                 padding: const EdgeInsets.only(left: 24, right: 24),
                 child: Row(
                   children: [

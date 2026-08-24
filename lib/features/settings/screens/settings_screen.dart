@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  final ValueChanged<String>? onOpenSubPage;
+
+  const SettingsScreen({super.key, this.onOpenSubPage});
 
   @override
   Widget build(BuildContext context) {
@@ -106,9 +108,9 @@ class SettingsScreen extends StatelessWidget {
           _buildSectionHeader('PREFERENCES'),
           const SizedBox(height: 12),
           _buildSettingsGroup([
-            _buildSettingsTile(Icons.notifications_outlined, 'Notification settings'),
-            _buildSettingsTile(Icons.lock_outline, 'Security'),
-            _buildSettingsTile(Icons.palette_outlined, 'Appearance'),
+            _buildSettingsTile(context, Icons.notifications_outlined, 'Notification settings'),
+            _buildSettingsTile(context, Icons.lock_outline, 'Security'),
+            _buildSettingsTile(context, Icons.palette_outlined, 'Appearance'),
           ]),
           const SizedBox(height: 32),
 
@@ -116,8 +118,8 @@ class SettingsScreen extends StatelessWidget {
           _buildSectionHeader('FEEDBACK & SUPPORT'),
           const SizedBox(height: 12),
           _buildSettingsGroup([
-            _buildSettingsTile(Icons.star_outline, 'Rate SplitBugs'),
-            _buildSettingsTile(Icons.help_outline, 'Contact Support'),
+            _buildSettingsTile(context, Icons.star_outline, 'Rate SplitBugs', isNavigable: false),
+            _buildSettingsTile(context, Icons.help_outline, 'Contact Support'),
           ]),
           const SizedBox(height: 32),
 
@@ -240,7 +242,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSettingsTile(IconData icon, String title) {
+  Widget _buildSettingsTile(BuildContext context, IconData icon, String title, {bool isNavigable = true}) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: Icon(icon, color: const Color(0xFF1F1F1F).withValues(alpha: 0.7), size: 24),
@@ -253,7 +255,27 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       trailing: Icon(Icons.chevron_right, color: Colors.grey.withValues(alpha: 0.5), size: 20),
-      onTap: () {}, // Intentionally empty as requested
+      onTap: () {
+        if (isNavigable && onOpenSubPage != null) {
+          onOpenSubPage!(title);
+        }
+      },
+    );
+  }
+}
+
+class SettingsSubScreen extends StatelessWidget {
+  final String title;
+
+  const SettingsSubScreen({super.key, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      child: const Center(
+        child: SizedBox(), // Empty body as requested
+      ),
     );
   }
 }
