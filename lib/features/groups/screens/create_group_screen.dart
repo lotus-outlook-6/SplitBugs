@@ -19,7 +19,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   bool _isTripDatesEnabled = false;
   DateTime? _startDate;
   DateTime? _endDate;
-  final List<String> _members = ['Epic Foyer (You)'];
+  final List<String> _members = ['John Doe (You)'];
   String _selectedCurrency = 'INR (₹)';
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
@@ -196,7 +196,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 ),
                 child: Center(
                   child: _groupName.isEmpty
-                      ? Icon(Icons.photo_camera_back_outlined, color: Colors.grey.shade400, size: 28)
+                      ? Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 28)
                       : Text(
                           _groupName.trim().toUpperCase()[0],
                           style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
@@ -231,7 +231,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         const SizedBox(height: 12),
         Row(
           children: [
-            _buildTypeToggle('Trip', Icons.flight_takeoff, const Color(0xFF2E65F3)),
+            _buildTypeToggle('Trip', Icons.airplanemode_active, const Color(0xFF2E65F3)),
             _buildTypeToggle('Home', Icons.home_outlined, const Color(0xFF65A30D)),
             _buildTypeToggle('Couple', Icons.favorite_border, const Color(0xFFDB2777)),
             _buildTypeToggle('Other', Icons.list, const Color(0xFFEA580C)),
@@ -244,14 +244,18 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('Add trip dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
-            CupertinoSwitch(
+            Switch(
               value: _isTripDatesEnabled,
-              activeColor: const Color(0xFF6366F1),
               onChanged: (value) {
                 setState(() {
                   _isTripDatesEnabled = value;
                 });
               },
+              activeThumbColor: Colors.white,
+              activeTrackColor: AppTheme.brandColor,
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: Colors.grey.withValues(alpha: 0.3),
+              trackOutlineColor: MaterialStateProperty.all(Colors.transparent),
             ),
           ],
         ),

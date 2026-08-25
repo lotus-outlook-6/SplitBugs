@@ -21,6 +21,7 @@ class _MainScreenState extends State<MainScreen> {
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
+  bool _hideFab = false;
   String? _settingsSubPage;
 
   late final List<Widget> _screens;
@@ -54,12 +55,31 @@ class _MainScreenState extends State<MainScreen> {
       }
       return;
     }
+    final wasCreatingGroup = _isCreatingGroup;
     setState(() {
       _reverse = index < _currentIndex;
       _currentIndex = index;
       _isSearching = false;
       _isCreatingGroup = false; // Always close create group on tab switch
+      
+      if (!wasCreatingGroup) {
+        _hideFab = (index == 2);
+      }
     });
+
+    if (wasCreatingGroup && index == 2) {
+      Future.delayed(const Duration(milliseconds: 550), () {
+        if (mounted && _currentIndex == 2) {
+          setState(() {
+            _hideFab = true;
+          });
+        }
+      });
+    } else if (wasCreatingGroup && index != 2) {
+      setState(() {
+        _hideFab = false;
+      });
+    }
   }
 
   @override
@@ -110,7 +130,7 @@ class _MainScreenState extends State<MainScreen> {
                 width: _isCreatingGroup ? constraints.maxWidth : 56,
                 height: _isCreatingGroup ? constraints.maxHeight : 56,
                 child: AnimatedScale(
-                  scale: _currentIndex == 2 ? 0.0 : 1.0,
+                  scale: _hideFab ? 0.0 : 1.0,
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeInOut,
                   child: AnimatedContainer(
@@ -144,25 +164,31 @@ class _MainScreenState extends State<MainScreen> {
                                       color: Colors.transparent,
                                       child: InkWell(
                                         onTap: () {
-                                          setState(() {
-                                            _isCreatingGroup = true;
-                                          });
+                                          if (_currentIndex == 0) {
+                                            setState(() {
+                                              _isCreatingGroup = true;
+                                            });
+                                          }
                                         },
                                         child: Center(
-                                          child: TweenAnimationBuilder<double>(
-                                            duration: const Duration(milliseconds: 350),
-                                            curve: Curves.easeInOutBack,
-                                            tween: Tween<double>(
-                                              begin: _currentIndex == 0 ? 1.0 : 0.0,
-                                              end: _currentIndex == 0 ? 1.0 : 0.0,
+                                          child: AnimatedOpacity(
+                                            opacity: _currentIndex == 2 ? 0.0 : 1.0,
+                                            duration: const Duration(milliseconds: 200),
+                                            child: TweenAnimationBuilder<double>(
+                                              duration: const Duration(milliseconds: 350),
+                                              curve: Curves.easeInOutBack,
+                                              tween: Tween<double>(
+                                                begin: _currentIndex == 0 ? 1.0 : 0.0,
+                                                end: _currentIndex == 0 ? 1.0 : 0.0,
+                                              ),
+                                              builder: (context, value, child) {
+                                                return CustomChecklistIcon(
+                                                  size: 24.0,
+                                                  color: Colors.white,
+                                                  progress: value,
+                                                );
+                                              },
                                             ),
-                                            builder: (context, value, child) {
-                                              return CustomChecklistIcon(
-                                                size: 24.0,
-                                                color: Colors.white,
-                                                progress: value,
-                                              );
-                                            },
                                           ),
                                         ),
                                       ),
@@ -263,22 +289,7 @@ class _MainScreenState extends State<MainScreen> {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: () {
-              if (_currentIndex == index) {
-                // If tapping the settings tab while in a sub-page, pop it
-                if (index == 2 && _settingsSubPage != null) {
-                  setState(() {
-                    _reverse = true;
-                    _settingsSubPage = null;
-                  });
-                }
-                return;
-              }
-              setState(() {
-                _reverse = index < _currentIndex;
-                _currentIndex = index;
-              });
-            },
+            onTap: () => _onItemTapped(index),
             borderRadius: BorderRadius.circular(100),
             splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
             highlightColor: Colors.grey.withValues(alpha: 0.15),
