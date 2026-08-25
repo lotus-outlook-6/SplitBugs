@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
 
@@ -19,6 +20,7 @@ class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
   bool _reverse = false;
   bool _isSearching = false;
+  bool _isCreatingGroup = false;
   String? _settingsSubPage;
 
   late final List<Widget> _screens;
@@ -41,57 +43,138 @@ class _MainScreenState extends State<MainScreen> {
     ];
   }
 
+  void _onItemTapped(int index) {
+    if (_currentIndex == index) {
+      // If tapping the settings tab while in a sub-page, pop it
+      if (index == 2 && _settingsSubPage != null) {
+        setState(() {
+          _reverse = true;
+          _settingsSubPage = null;
+        });
+      }
+      return;
+    }
+    setState(() {
+      _reverse = index < _currentIndex;
+      _currentIndex = index;
+      _isSearching = false;
+      _isCreatingGroup = false; // Always close create group on tab switch
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: _buildAppBar(),
-      body: PageTransitionSwitcher(
-        duration: const Duration(milliseconds: 500),
-        reverse: _reverse,
-        transitionBuilder: (
-          Widget child,
-          Animation<double> primaryAnimation,
-          Animation<double> secondaryAnimation,
-        ) {
-          return FadeThroughTransition(
-            animation: primaryAnimation,
-            secondaryAnimation: secondaryAnimation,
-            fillColor: Theme.of(context).scaffoldBackgroundColor,
-            child: child,
-          );
-        },
-        child: _currentIndex == 2 && _settingsSubPage != null
-            ? SettingsSubScreen(
-                key: ValueKey('SettingsSub_$_settingsSubPage'),
-                title: _settingsSubPage!,
-              )
-            : _screens[_currentIndex],
-      ),
-      floatingActionButton: AnimatedScale(
-        scale: _currentIndex == 2 ? 0.0 : 1.0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        child: FloatingActionButton(
-          onPressed: () {},
-          backgroundColor: Theme.of(context).primaryColor,
-          child: TweenAnimationBuilder<double>(
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeInOutBack,
-            tween: Tween<double>(
-              begin: _currentIndex == 0 ? 1.0 : 0.0,
-              end: _currentIndex == 0 ? 1.0 : 0.0,
-            ),
-            builder: (context, value, child) {
-              return CustomChecklistIcon(
-                size: 24.0,
-                color: Colors.white,
-                progress: value,
-              );
-            },
-          ),
-        ),
-      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              // 1. Underlying Page with Transition
+              PageTransitionSwitcher(
+                duration: const Duration(milliseconds: 400),
+                reverse: _reverse,
+                transitionBuilder: (
+                  Widget child,
+                  Animation<double> primaryAnimation,
+                  Animation<double> secondaryAnimation,
+                ) {
+                  return FadeThroughTransition(
+                    animation: primaryAnimation,
+                    secondaryAnimation: secondaryAnimation,
+                    fillColor: Colors.transparent, // Prevents slight tint color during transitions
+                    child: child,
+                  );
+                },
+                child: _currentIndex == 2 && _settingsSubPage != null
+                    ? SettingsSubScreen(
+                        key: ValueKey('SettingsSub_$_settingsSubPage'),
+                        title: _settingsSubPage!,
+                      )
+                    : _screens[_currentIndex], // The key is handled within _screens list
+              ),
+
+              // 2. White background block during morph
+              if (_isCreatingGroup)
+                Positioned.fill(
+                  child: Container(color: Colors.white), // Ensures background is solid during morph
+                ),
+
+              // 3. Morphing FAB -> Screen
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 550),
+                curve: Curves.easeInOutCubic,
+                right: _isCreatingGroup ? 0 : 16,
+                bottom: _isCreatingGroup ? 0 : 16,
+                width: _isCreatingGroup ? constraints.maxWidth : 56,
+                height: _isCreatingGroup ? constraints.maxHeight : 56,
+                child: AnimatedScale(
+                  scale: _currentIndex == 2 ? 0.0 : 1.0,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 550),
+                    curve: Curves.easeInOutCubic,
+                    decoration: BoxDecoration(
+                              color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
+                              borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
+                              boxShadow: _isCreatingGroup
+                                  ? []
+                                  : [
+                                      BoxShadow(
+                                        color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      )
+                                    ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              child: _isCreatingGroup
+                                  ? CreateGroupScreen(
+                                      onClose: () {
+                                        setState(() {
+                                          _isCreatingGroup = false;
+                                        });
+                                      },
+                                    )
+                                  : Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _isCreatingGroup = true;
+                                          });
+                                        },
+                                        child: Center(
+                                          child: TweenAnimationBuilder<double>(
+                                            duration: const Duration(milliseconds: 350),
+                                            curve: Curves.easeInOutBack,
+                                            tween: Tween<double>(
+                                              begin: _currentIndex == 0 ? 1.0 : 0.0,
+                                              end: _currentIndex == 0 ? 1.0 : 0.0,
+                                            ),
+                                            builder: (context, value, child) {
+                                              return CustomChecklistIcon(
+                                                size: 24.0,
+                                                color: Colors.white,
+                                                progress: value,
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
       bottomNavigationBar: SafeArea(
         child: Container(
           height: 64, // Exact height for tight framing
