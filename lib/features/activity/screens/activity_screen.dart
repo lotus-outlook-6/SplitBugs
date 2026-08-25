@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
-import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 
 class ActivityScreen extends StatelessWidget {
   const ActivityScreen({super.key});

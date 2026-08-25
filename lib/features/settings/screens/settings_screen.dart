@@ -421,7 +421,7 @@ class _NotificationSettingsViewState extends State<NotificationSettingsView> {
               Switch(
                 value: value,
                 onChanged: onChanged,
-                activeColor: Colors.white,
+                activeThumbColor: Colors.white,
                 activeTrackColor: AppTheme.brandColor,
                 inactiveThumbColor: Colors.white,
                 inactiveTrackColor: Colors.grey.withValues(alpha: 0.3),
@@ -572,7 +572,7 @@ class _SecuritySettingsViewState extends State<SecuritySettingsView> {
               Switch(
                 value: _pinLock,
                 onChanged: (v) => setState(() => _pinLock = v),
-                activeColor: Colors.white,
+                activeThumbColor: Colors.white,
                 activeTrackColor: AppTheme.brandColor,
                 inactiveThumbColor: Colors.white,
                 inactiveTrackColor: Colors.grey.withValues(alpha: 0.3),
