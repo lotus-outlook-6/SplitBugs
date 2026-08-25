@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -10,63 +12,103 @@ class CreateGroupScreen extends StatefulWidget {
   State<CreateGroupScreen> createState() => _CreateGroupScreenState();
 }
 
-class _CreateGroupScreenState extends State<CreateGroupScreen> {
+class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerProviderStateMixin {
   final TextEditingController _groupNameController = TextEditingController();
   
   // State variables
   String _groupName = '';
   String _selectedType = 'Trip';
   bool _isTripDatesEnabled = false;
-  DateTime? _startDate;
+  DateTime? _startDate = DateTime.now();
   DateTime? _endDate;
+  final TextEditingController _startDateController = TextEditingController(text: 'Today');
+  final TextEditingController _endDateController = TextEditingController();
   final List<String> _members = ['John Doe (You)'];
   String _selectedCurrency = 'INR (₹)';
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
-  // Colors for dynamic avatar
-  final List<Color> _avatarColors = [
-    Colors.red.shade400,
-    Colors.pink.shade400,
-    Colors.purple.shade400,
-    Colors.deepPurple.shade400,
-    Colors.indigo.shade400,
-    Colors.blue.shade400,
-    Colors.lightBlue.shade400,
-    Colors.cyan.shade400,
-    Colors.teal.shade400,
-    Colors.green.shade400,
-    Colors.lightGreen.shade400,
-    Colors.orange.shade400,
-    Colors.deepOrange.shade400,
-    Colors.brown.shade400,
-    Colors.blueGrey.shade400,
+  static final List<Color> _googleColors = [
+    const Color(0xFF1A73E8), // Google Blue
+    const Color(0xFFD93025), // Google Red
+    const Color(0xFFF9AB00), // Google Yellow / Amber
+    const Color(0xFF1E8E3E), // Google Green
+    const Color(0xFF9334E6), // Google Purple
+    const Color(0xFFE52592), // Google Pink
+    const Color(0xFF12B5CB), // Google Teal / Cyan
+    const Color(0xFFE8710A), // Google Orange
+    const Color(0xFF5C6BC0), // Google Indigo
+    const Color(0xFF00897B), // Deep Teal
+    const Color(0xFF8E24AA), // Deep Purple
+    const Color(0xFFD81B60), // Magenta
+    const Color(0xFF0288D1), // Light Blue
+    const Color(0xFF43A047), // Material Green
+    const Color(0xFFFB8C00), // Material Orange
   ];
+
+  Color _avatarColor = Colors.grey.shade100;
+  final Random _random = Random();
+
+  late AnimationController _animationController;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
+    // Delay slightly to let the initial morph transition expand
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted) {
+        _animationController.forward();
+      }
+    });
+
     _groupNameController.addListener(() {
+      final text = _groupNameController.text;
       setState(() {
-        _groupName = _groupNameController.text;
+        final wasEmpty = _groupName.trim().isEmpty;
+        _groupName = text;
+        if (text.trim().isEmpty) {
+          _avatarColor = Colors.grey.shade100;
+        } else if (wasEmpty) {
+          // Only pick a random Google color when typing the first letter
+          final available = _googleColors.where((c) => c != _avatarColor).toList();
+          _avatarColor = available[_random.nextInt(available.length)];
+        }
       });
     });
   }
 
   @override
   void dispose() {
+    _animationController.dispose();
     _groupNameController.dispose();
+    _startDateController.dispose();
+    _endDateController.dispose();
     super.dispose();
   }
 
-  // Helper to get random color based on string
-  Color _getAvatarColor(String name) {
-    if (name.isEmpty) return Colors.grey.shade100;
-    final int index = name.trim().toUpperCase().codeUnitAt(0) % _avatarColors.length;
-    return _avatarColors[index];
+  Widget _buildStaggeredItem(int index, Widget child) {
+    final start = (index * 0.1).clamp(0.0, 1.0);
+    final end = (start + 0.4).clamp(0.0, 1.0);
+    final animation = CurvedAnimation(
+      parent: _animationController,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0.0, 0.2), end: Offset.zero).animate(animation),
+        child: child,
+      ),
+    );
   }
 
   Future<void> _selectDate(BuildContext context, bool isStart) async {
-    final initialDate = isStart ? (_startDate ?? DateTime.now()) : (_endDate ?? _startDate ?? DateTime.now());
+    final now = DateTime.now();
+    final initialDate = isStart ? (_startDate ?? now) : (_endDate ?? _startDate ?? now);
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
@@ -86,22 +128,36 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       },
     );
     if (picked != null) {
+      final isPickedToday = picked.year == now.year && picked.month == now.month && picked.day == now.day;
+      final formatted = isPickedToday ? 'Today' : '${picked.day}/${picked.month}/${picked.year}';
+
       setState(() {
         if (isStart) {
           _startDate = picked;
+          _startDateController.text = formatted;
           if (_endDate != null && picked.isAfter(_endDate!)) {
             _endDate = picked; // ensure end date isn't before start date
+            final isEndToday = _endDate!.year == now.year && _endDate!.month == now.month && _endDate!.day == now.day;
+            _endDateController.text = isEndToday ? 'Today' : "${_endDate!.day}/${_endDate!.month}/${_endDate!.year}";
           }
         } else {
           _endDate = picked;
+          _endDateController.text = formatted;
         }
       });
     }
   }
 
   // Build Type Toggle Button
-  Widget _buildTypeToggle(String type, IconData icon, Color activeColor) {
+  Widget _buildTypeToggle(
+    String type, {
+    IconData? icon,
+    Widget Function(Color color)? customIconBuilder,
+    required Color activeColor,
+  }) {
     final bool isSelected = _selectedType == type;
+    final Color iconColor = isSelected ? Colors.white : Colors.grey.shade600;
+
     return Expanded(
       child: GestureDetector(
         onTap: () {
@@ -124,10 +180,18 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                color: isSelected ? Colors.white : Colors.grey.shade600,
-                size: 28,
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: Center(
+                  child: customIconBuilder != null
+                      ? customIconBuilder(iconColor)
+                      : Icon(
+                          icon,
+                          color: iconColor,
+                          size: 28,
+                        ),
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -181,66 +245,113 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             padding: const EdgeInsets.all(24),
             children: [
         // Group Name Section
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            // Avatar Box
+        _buildStaggeredItem(
+          0,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Avatar Box
               AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: 64,
-                height: 64,
+                duration: const Duration(milliseconds: 250),
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
-                  color: _getAvatarColor(_groupName),
-                  borderRadius: BorderRadius.circular(16),
-                  border: _groupName.isEmpty ? Border.all(color: Colors.grey.withValues(alpha: 0.3), style: BorderStyle.solid) : null,
+                  color: _avatarColor,
+                  borderRadius: BorderRadius.circular(14),
+                  border: _groupName.trim().isEmpty
+                      ? Border.all(color: Colors.grey.withValues(alpha: 0.25), width: 1.5)
+                      : null,
                 ),
                 child: Center(
-                  child: _groupName.isEmpty
+                  child: _groupName.trim().isEmpty
                       ? Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 28)
                       : Text(
                           _groupName.trim().toUpperCase()[0],
-                          style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
                         ),
                 ),
               ),
-            const SizedBox(width: 16),
-            // Name Input
-            Expanded(
-              child: TextField(
-                controller: _groupNameController,
-                style: const TextStyle(fontSize: 18),
-                decoration: const InputDecoration(
-                  labelText: 'Group name',
-                  labelStyle: TextStyle(color: Colors.black),
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
-                  ),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF6366F1), width: 1.5),
+              const SizedBox(width: 16),
+              // Name Input Box
+              Expanded(
+                child: SizedBox(
+                  height: 56,
+                  child: TextField(
+                    controller: _groupNameController,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      hintText: 'Group name',
+                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 28),
 
         // Type Section
-        const Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            _buildTypeToggle('Trip', Icons.airplanemode_active, const Color(0xFF2E65F3)),
-            _buildTypeToggle('Home', Icons.home_outlined, const Color(0xFF65A30D)),
-            _buildTypeToggle('Couple', Icons.favorite_border, const Color(0xFFDB2777)),
-            _buildTypeToggle('Other', Icons.list, const Color(0xFFEA580C)),
+        _buildStaggeredItem(
+          1,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _buildTypeToggle(
+                    'Trip',
+                    customIconBuilder: (color) => HollowAirplaneIcon(
+                      color: color,
+                      size: 26,
+                      strokeWidth: 2.2,
+                    ),
+                    activeColor: const Color(0xFF2E65F3),
+                  ),
+                  _buildTypeToggle(
+                    'Home',
+                    icon: Icons.home_outlined,
+                    activeColor: const Color(0xFF65A30D),
+                  ),
+                  _buildTypeToggle(
+                    'Couple',
+                    icon: Icons.favorite_border,
+                    activeColor: const Color(0xFFDB2777),
+                  ),
+                  _buildTypeToggle(
+                    'Other',
+                    icon: Icons.list,
+                    activeColor: const Color(0xFFEA580C),
+                  ),
+                ],
+              ),
           ],
+        ),
         ),
         const SizedBox(height: 32),
 
         // Add Trip Dates Section
-        Row(
+        _buildStaggeredItem(
+          2,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('Add trip dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
@@ -265,85 +376,123 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
         ),
         
-        // Expandable Date Fields
-        AnimatedSize(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          child: _isTripDatesEnabled
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => _selectDate(context, true),
-                          child: IgnorePointer( // Prevents keyboard while allowing onTap
-                            child: TextField(
-                              controller: TextEditingController(
-                                text: _startDate != null ? "${_startDate!.day}/${_startDate!.month}/${_startDate!.year}" : '',
-                              ),
-                              readOnly: true,
-                              decoration: InputDecoration(
-                                labelText: 'Start',
-                                labelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
-                                hintText: 'Today',
-                                hintStyle: TextStyle(color: Colors.grey.shade400),
-                                floatingLabelBehavior: FloatingLabelBehavior.always,
-                                suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade500, size: 20),
-                                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade200)),
-                                focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.brandColor)),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => _selectDate(context, false),
-                          child: IgnorePointer(
-                            child: TextField(
-                              controller: TextEditingController(
-                                text: _endDate != null ? "${_endDate!.day}/${_endDate!.month}/${_endDate!.year}" : '',
-                              ),
-                              readOnly: true,
-                              decoration: InputDecoration(
-                                labelText: 'End',
-                                labelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w500),
-                                hintText: 'dd/mm/yyyy',
-                                hintStyle: TextStyle(color: Colors.grey.shade400),
-                                floatingLabelBehavior: FloatingLabelBehavior.always,
-                                suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade500, size: 20),
-                                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade200)),
-                                focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AppTheme.brandColor)),
-                                isDense: true,
+        // Expandable Date Fields (Slides down smoothly from behind the top text)
+        ClipRect(
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: _isTripDatesEnabled
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 52,
+                              child: InkWell(
+                                onTap: () => _selectDate(context, true),
+                                borderRadius: BorderRadius.circular(12),
+                                child: IgnorePointer(
+                                  child: TextField(
+                                    controller: _startDateController,
+                                    readOnly: true,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                                    decoration: InputDecoration(
+                                      labelText: 'Start',
+                                      labelStyle: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w500),
+                                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade600, size: 18),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: SizedBox(
+                              height: 52,
+                              child: InkWell(
+                                onTap: () => _selectDate(context, false),
+                                borderRadius: BorderRadius.circular(12),
+                                child: IgnorePointer(
+                                  child: TextField(
+                                    controller: _endDateController,
+                                    readOnly: true,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                                    decoration: InputDecoration(
+                                      labelText: 'End',
+                                      labelStyle: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w500),
+                                      hintText: 'dd/mm/yyyy',
+                                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade600, size: 18),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity, height: 0),
+          ),
+        ),
+            ],
+          ),
         ),
         const SizedBox(height: 32),
 
-        // Group Members Section
-        const Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: TextFormField(
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    hintText: 'Add a person by name...',
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                    border: OutlineInputBorder(
+        // Group members Section
+        _buildStaggeredItem(
+          3,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: TextFormField(
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                          hintText: 'Add a person by name...',
+                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                          border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
                     ),
@@ -394,11 +543,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             );
           }).toList(),
         ),
+            ],
+          ),
+        ),
         const SizedBox(height: 32),
 
-        const Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
+        // Currency Section
+        _buildStaggeredItem(
+          4,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
           value: _selectedCurrency,
           icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black, size: 20),
           decoration: InputDecoration(
@@ -430,10 +588,14 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             }
           },
         ),
+            ],
+          ),
+        ),
         const SizedBox(height: 40),
+            ],
+          ),
+        ),
       ],
-    ),
-    ),
-    ]);
+    );
   }
 }
