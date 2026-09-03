@@ -25,6 +25,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   final TextEditingController _endDateController = TextEditingController();
   final List<String> _members = ['John Doe (You)'];
   String _selectedCurrency = 'INR (₹)';
+  bool _isCurrencyDropdownOpen = false;
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
   static final List<Color> _googleColors = [
@@ -47,6 +48,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
 
   Color _avatarColor = Colors.grey.shade100;
   final Random _random = Random();
+  final LayerLink _currencyLayerLink = LayerLink();
 
   late AnimationController _animationController;
 
@@ -239,11 +241,15 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
             ],
           ),
         ),
-        // Scrollable Body
+        // Non-scrollable Body
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
+              ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(24),
+                children: [
         // Group Name Section
         _buildStaggeredItem(
           0,
@@ -556,46 +562,135 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
             children: [
               const Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-          value: _selectedCurrency,
-          icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black, size: 20),
-          decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppTheme.brandColor),
-            ),
-          ),
-          items: _currencies.map((String currency) {
-            return DropdownMenuItem<String>(
-              value: currency,
-              child: Text(currency, style: const TextStyle(fontSize: 14)),
-            );
-          }).toList(),
-          onChanged: (String? newValue) {
-            if (newValue != null) {
-              setState(() {
-                _selectedCurrency = newValue;
-              });
-            }
-          },
-        ),
+              CompositedTransformTarget(
+                link: _currencyLayerLink,
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _isCurrencyDropdownOpen = !_isCurrencyDropdownOpen;
+                    });
+                  },
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(
+                        color: _isCurrencyDropdownOpen ? AppTheme.brandColor : Colors.grey.withValues(alpha: 0.2),
+                        width: _isCurrencyDropdownOpen ? 1.5 : 1,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _selectedCurrency,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                        ),
+                        AnimatedRotation(
+                          turns: _isCurrencyDropdownOpen ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOutCubic,
+                          child: const Icon(Icons.keyboard_arrow_down, color: Colors.black, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 40),
             ],
           ),
-        ),
-      ],
-    );
+          CompositedTransformFollower(
+            link: _currencyLayerLink,
+            targetAnchor: Alignment.topCenter,
+            followerAnchor: Alignment.bottomCenter,
+            showWhenUnlinked: false,
+            child: SizedBox(
+              width: MediaQuery.of(context).size.width - 48, // Match padding of ListView (24 on each side)
+              child: IgnorePointer(
+                ignoring: !_isCurrencyDropdownOpen,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: 0.0,
+                    end: _isCurrencyDropdownOpen ? 1.0 : 0.0,
+                  ),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOutCubic,
+                  builder: (context, value, child) {
+                    return Opacity(
+                      opacity: value,
+                      child: ClipRect(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          heightFactor: value,
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 12,
+                          offset: const Offset(0, -4),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: _currencies.map((currency) {
+                          final isSelected = _selectedCurrency == currency;
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _selectedCurrency = currency;
+                                  _isCurrencyDropdownOpen = false;
+                                });
+                              },
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? AppTheme.brandColor.withValues(alpha: 0.05) : Colors.transparent,
+                                ),
+                                child: Text(
+                                  currency,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                    color: isSelected ? AppTheme.brandColor : const Color(0xFF1F1F1F),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ],
+);
   }
 }
