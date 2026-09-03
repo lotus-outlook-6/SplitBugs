@@ -117,6 +117,12 @@ class _MainScreenState extends State<MainScreen> {
                             _settingsSubPages.add(pageName);
                           });
                         },
+                        onCloseSubPage: () {
+                          setState(() {
+                            _reverse = true;
+                            _settingsSubPages.removeLast();
+                          });
+                        },
                       )
                     : _screens[_currentIndex], // The key is handled within _screens list
               ),

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
 
+import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
+
 class SettingsScreen extends StatelessWidget {
   final ValueChanged<String>? onOpenSubPage;
 
@@ -26,14 +28,10 @@ class SettingsScreen extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: Text(
-                  'JD',
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.brandColor,
-                    letterSpacing: -1.0,
-                  ),
+                child: Icon(
+                  Icons.person,
+                  size: 48,
+                  color: AppTheme.brandColor,
                 ),
               ),
             ),
@@ -61,7 +59,9 @@ class SettingsScreen extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: () {},
+                onPressed: () {
+                  onOpenSubPage?.call('Edit Profile');
+                },
                 style: ButtonStyle(
                   padding: WidgetStateProperty.all(
                     const EdgeInsets.symmetric(vertical: 14),
@@ -287,8 +287,14 @@ class SettingsScreen extends StatelessWidget {
 class SettingsSubScreen extends StatelessWidget {
   final String title;
   final ValueChanged<String>? onOpenSubPage;
+  final VoidCallback? onCloseSubPage;
 
-  const SettingsSubScreen({super.key, required this.title, this.onOpenSubPage});
+  const SettingsSubScreen({
+    super.key,
+    required this.title,
+    this.onOpenSubPage,
+    this.onCloseSubPage,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +309,8 @@ class SettingsSubScreen extends StatelessWidget {
       content = const ContactSupportSettingsView();
     } else if (title == 'Export Account Data') {
       content = const ExportDataScreen();
+    } else if (title == 'Edit Profile') {
+      content = EditProfileScreen(onClose: onCloseSubPage);
     } else {
       content = const Center(child: SizedBox());
     }
