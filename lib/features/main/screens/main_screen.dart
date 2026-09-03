@@ -22,7 +22,7 @@ class _MainScreenState extends State<MainScreen> {
   bool _isSearching = false;
   bool _isCreatingGroup = false;
   bool _hideFab = false;
-  String? _settingsSubPage;
+  List<String> _settingsSubPages = [];
 
   late final List<Widget> _screens;
 
@@ -37,7 +37,7 @@ class _MainScreenState extends State<MainScreen> {
         onOpenSubPage: (pageName) {
           setState(() {
             _reverse = false;
-            _settingsSubPage = pageName;
+            _settingsSubPages.add(pageName);
           });
         },
       ),
@@ -47,10 +47,10 @@ class _MainScreenState extends State<MainScreen> {
   void _onItemTapped(int index) {
     if (_currentIndex == index) {
       // If tapping the settings tab while in a sub-page, pop it
-      if (index == 2 && _settingsSubPage != null) {
+      if (index == 2 && _settingsSubPages.isNotEmpty) {
         setState(() {
           _reverse = true;
-          _settingsSubPage = null;
+          _settingsSubPages.clear();
         });
       }
       return;
@@ -107,10 +107,16 @@ class _MainScreenState extends State<MainScreen> {
                     child: child,
                   );
                 },
-                child: _currentIndex == 2 && _settingsSubPage != null
+                child: _currentIndex == 2 && _settingsSubPages.isNotEmpty
                     ? SettingsSubScreen(
-                        key: ValueKey('SettingsSub_$_settingsSubPage'),
-                        title: _settingsSubPage!,
+                        key: ValueKey('SettingsSub_${_settingsSubPages.last}'),
+                        title: _settingsSubPages.last,
+                        onOpenSubPage: (pageName) {
+                          setState(() {
+                            _reverse = false;
+                            _settingsSubPages.add(pageName);
+                          });
+                        },
                       )
                     : _screens[_currentIndex], // The key is handled within _screens list
               ),
@@ -339,13 +345,12 @@ class _MainScreenState extends State<MainScreen> {
         break;
       case 2:
       default:
-        if (_settingsSubPage != null) {
+        if (_settingsSubPages.isNotEmpty) {
           title = Row(
-            key: ValueKey('subpage_title_$_settingsSubPage'),
+            key: ValueKey('subpage_title_${_settingsSubPages.last}'),
             children: [
               Container(
-                width: 44,
-                height: 44,
+                margin: const EdgeInsets.only(right: 4),
                 decoration: BoxDecoration(
                   color: Colors.grey.withValues(alpha: 0.05),
                   shape: BoxShape.circle,
@@ -356,14 +361,14 @@ class _MainScreenState extends State<MainScreen> {
                   onPressed: () {
                     setState(() {
                       _reverse = true;
-                      _settingsSubPage = null;
+                      _settingsSubPages.removeLast();
                     });
                   },
                 ),
               ),
               const SizedBox(width: 12),
               Text(
-                _settingsSubPage!,
+                _settingsSubPages.last,
                 style: const TextStyle(
                   color: Color(0xFF1F1F1F),
                   fontSize: 20,
@@ -415,7 +420,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               )
             : Padding(
-                key: ValueKey('normalAppBar_${_currentIndex}_${_settingsSubPage ?? "main"}'),
+                key: ValueKey('normalAppBar_${_currentIndex}_${_settingsSubPages.isNotEmpty ? _settingsSubPages.last : "main"}'),
                 padding: const EdgeInsets.only(left: 24, right: 24),
                 child: Row(
                   children: [

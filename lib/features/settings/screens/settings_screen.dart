@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final ValueChanged<String>? onOpenSubPage;
@@ -285,8 +286,9 @@ class SettingsScreen extends StatelessWidget {
 
 class SettingsSubScreen extends StatelessWidget {
   final String title;
+  final ValueChanged<String>? onOpenSubPage;
 
-  const SettingsSubScreen({super.key, required this.title});
+  const SettingsSubScreen({super.key, required this.title, this.onOpenSubPage});
 
   @override
   Widget build(BuildContext context) {
@@ -294,11 +296,13 @@ class SettingsSubScreen extends StatelessWidget {
     if (title == 'Notification settings') {
       content = const NotificationSettingsView();
     } else if (title == 'Security') {
-      content = const SecuritySettingsView();
+      content = SecuritySettingsView(onOpenSubPage: onOpenSubPage);
     } else if (title == 'Appearance') {
       content = const AppearanceSettingsView();
     } else if (title == 'Contact Support') {
       content = const ContactSupportSettingsView();
+    } else if (title == 'Export Account Data') {
+      content = const ExportDataScreen();
     } else {
       content = const Center(child: SizedBox());
     }
@@ -444,7 +448,8 @@ class _NotificationSettingsViewState extends State<NotificationSettingsView> {
 }
 
 class SecuritySettingsView extends StatefulWidget {
-  const SecuritySettingsView({super.key});
+  final ValueChanged<String>? onOpenSubPage;
+  const SecuritySettingsView({super.key, this.onOpenSubPage});
 
   @override
   State<SecuritySettingsView> createState() => _SecuritySettingsViewState();
@@ -605,7 +610,9 @@ class _SecuritySettingsViewState extends State<SecuritySettingsView> {
                     side: BorderSide(color: Colors.grey.withValues(alpha: 0.3)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    widget.onOpenSubPage?.call('Export Account Data');
+                  },
                 ),
               ),
             ],
