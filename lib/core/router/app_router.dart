@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/auth/screens/welcome_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/login_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/signup_screen.dart';
+import 'package:splitsbug_app/features/auth/screens/app_lock_screen.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 CustomTransitionPage buildPageWithDefaultTransition<T>({
@@ -60,6 +61,15 @@ final appRouter = GoRouter(
       path: '/main',
       name: 'main',
       builder: (context, state) => const MainScreen(),
+    ),
+    GoRoute(
+      path: '/app-lock',
+      name: 'app_lock',
+      pageBuilder: (context, state) => buildPageWithDefaultTransition(
+        context: context,
+        state: state,
+        child: const AppLockScreen(),
+      ),
     ),
   ],
 );
