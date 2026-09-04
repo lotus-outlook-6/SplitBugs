@@ -92,8 +92,9 @@ class _MainScreenState extends State<MainScreen> {
           return Stack(
             children: [
               // 1. Underlying Page with Transition
-              PageTransitionSwitcher(
-                duration: const Duration(milliseconds: 400),
+              Positioned.fill(
+                child: PageTransitionSwitcher(
+                  duration: const Duration(milliseconds: 400),
                 reverse: _reverse,
                 transitionBuilder: (
                   Widget child,
@@ -125,6 +126,7 @@ class _MainScreenState extends State<MainScreen> {
                         },
                       )
                     : _screens[_currentIndex], // The key is handled within _screens list
+                ),
               ),
 
               // 2. White background block during morph
