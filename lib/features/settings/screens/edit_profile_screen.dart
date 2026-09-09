@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:go_router/go_router.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final VoidCallback? onClose;
@@ -151,7 +152,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9FAFB),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        titleSpacing: 24,
+        title: Row(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(
+                color: Colors.grey.withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                onPressed: () {
+                  context.pop();
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'Edit Profile',
+              style: TextStyle(
+                color: Color(0xFF1F1F1F),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1.0),
+          child: Container(
+            color: Colors.grey.withValues(alpha: 0.2),
+            height: 1.0,
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -268,9 +311,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         content: Text(hasChanges ? 'Profile updated successfully' : 'No changes to save'),
                         duration: const Duration(seconds: 2),
                       ),
-                    ).closed.then((_) {
+                      ).closed.then((_) {
                       if (hasChanges && mounted) {
-                        widget.onClose?.call();
+                        context.pop();
                       }
                     });
                   },
@@ -288,6 +331,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

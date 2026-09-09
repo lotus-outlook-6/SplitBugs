@@ -89,7 +89,7 @@ class _SignupScreenState extends State<SignupScreen>
   }
 
   void _signup() {
-    context.go('/main');
+    context.go('/groups');
   }
 
   // Helper method for staggered slide-down animations

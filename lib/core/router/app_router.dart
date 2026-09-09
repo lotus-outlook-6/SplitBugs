@@ -5,7 +5,16 @@ import 'package:splitsbug_app/features/auth/screens/login_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/signup_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/app_lock_screen.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
-
+import 'package:animations/animations.dart';
+import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/notifications_settings_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/security_settings_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/appearance_settings_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/contact_support_screen.dart';
+import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 CustomTransitionPage buildPageWithDefaultTransition<T>({
   required BuildContext context,
   required GoRouterState state,
@@ -21,7 +30,30 @@ CustomTransitionPage buildPageWithDefaultTransition<T>({
   );
 }
 
+CustomTransitionPage buildSharedAxisTransitionPage<T>({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 400),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return SharedAxisTransition(
+        animation: animation,
+        secondaryAnimation: secondaryAnimation,
+        transitionType: SharedAxisTransitionType.horizontal,
+        child: child,
+      );
+    },
+  );
+}
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final appRouter = GoRouter(
+  navigatorKey: _rootNavigatorKey,
   initialLocation: '/welcome',
   routes: [
     GoRoute(
@@ -32,6 +64,104 @@ final appRouter = GoRouter(
         state: state,
         child: const WelcomeScreen(),
       ),
+    ),
+    StatefulShellRoute(
+      navigatorContainerBuilder: (context, navigationShell, children) {
+        return MainScreen(
+          navigationShell: navigationShell,
+          children: children,
+        );
+      },
+      builder: (context, state, navigationShell) {
+        return navigationShell;
+      },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/groups',
+              name: 'groups',
+              builder: (context, state) => const GroupsScreen(key: ValueKey('Groups')),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/activity',
+              name: 'activity',
+              builder: (context, state) => const ActivityScreen(key: ValueKey('Activity')),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/settings',
+              name: 'settings',
+              builder: (context, state) => const SettingsScreen(key: ValueKey('Settings')),
+              routes: [
+                GoRoute(
+                  path: 'edit-profile',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: const EditProfileScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: 'notifications',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: const NotificationSettingsScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: 'security',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: const SecuritySettingsScreen(),
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'export-data',
+                      parentNavigatorKey: _rootNavigatorKey,
+                      pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                        context: context,
+                        state: state,
+                        child: const ExportDataScreen(),
+                      ),
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'appearance',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: const AppearanceSettingsScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: 'contact-support',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: const ContactSupportScreen(),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(
       path: '/login',
@@ -57,11 +187,7 @@ final appRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
-      path: '/main',
-      name: 'main',
-      builder: (context, state) => const MainScreen(),
-    ),
+
     GoRoute(
       path: '/app-lock',
       name: 'app_lock',
@@ -71,5 +197,6 @@ final appRouter = GoRouter(
         child: const AppLockScreen(),
       ),
     ),
+
   ],
 );

@@ -32,7 +32,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       } else {
         _focusNodes[index].unfocus();
         // 4th digit entered - directly navigate to main screen for now
-        context.go('/main');
+        context.go('/groups');
       }
     } else {
       if (index > 0) {

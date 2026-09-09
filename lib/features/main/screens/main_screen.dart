@@ -8,57 +8,40 @@ import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
+import 'package:go_router/go_router.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final StatefulNavigationShell navigationShell;
+  final List<Widget> children;
+
+  const MainScreen({
+    super.key,
+    required this.navigationShell,
+    required this.children,
+  });
 
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
   bool _hideFab = false;
-  List<String> _settingsSubPages = [];
-
-  late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
-    _screens = [
-      const GroupsScreen(key: ValueKey('Groups')),
-      const ActivityScreen(key: ValueKey('Activity')),
-      SettingsScreen(
-        key: const ValueKey('Settings'),
-        onOpenSubPage: (pageName) {
-          setState(() {
-            _reverse = false;
-            _settingsSubPages.add(pageName);
-          });
-        },
-      ),
-    ];
   }
 
   void _onItemTapped(int index) {
-    if (_currentIndex == index) {
-      // If tapping the settings tab while in a sub-page, pop it
-      if (index == 2 && _settingsSubPages.isNotEmpty) {
-        setState(() {
-          _reverse = true;
-          _settingsSubPages.clear();
-        });
-      }
+    if (widget.navigationShell.currentIndex == index) {
       return;
     }
     final wasCreatingGroup = _isCreatingGroup;
     setState(() {
-      _reverse = index < _currentIndex;
-      _currentIndex = index;
+      _reverse = index < widget.navigationShell.currentIndex;
       _isSearching = false;
       _isCreatingGroup = false; // Always close create group on tab switch
       
@@ -67,9 +50,14 @@ class _MainScreenState extends State<MainScreen> {
       }
     });
 
+    widget.navigationShell.goBranch(
+      index,
+      initialLocation: index == widget.navigationShell.currentIndex,
+    );
+
     if (wasCreatingGroup && index == 2) {
       Future.delayed(const Duration(milliseconds: 550), () {
-        if (mounted && _currentIndex == 2) {
+        if (mounted && widget.navigationShell.currentIndex == 2) {
           setState(() {
             _hideFab = true;
           });
@@ -108,24 +96,7 @@ class _MainScreenState extends State<MainScreen> {
                     child: child,
                   );
                 },
-                child: _currentIndex == 2 && _settingsSubPages.isNotEmpty
-                    ? SettingsSubScreen(
-                        key: ValueKey('SettingsSub_${_settingsSubPages.last}'),
-                        title: _settingsSubPages.last,
-                        onOpenSubPage: (pageName) {
-                          setState(() {
-                            _reverse = false;
-                            _settingsSubPages.add(pageName);
-                          });
-                        },
-                        onCloseSubPage: () {
-                          setState(() {
-                            _reverse = true;
-                            _settingsSubPages.removeLast();
-                          });
-                        },
-                      )
-                    : _screens[_currentIndex], // The key is handled within _screens list
+                child: widget.children[widget.navigationShell.currentIndex],
                 ),
               ),
 
@@ -178,7 +149,7 @@ class _MainScreenState extends State<MainScreen> {
                                       color: Colors.transparent,
                                       child: InkWell(
                                         onTap: () {
-                                          if (_currentIndex == 0) {
+                                          if (widget.navigationShell.currentIndex == 0) {
                                             setState(() {
                                               _isCreatingGroup = true;
                                             });
@@ -186,14 +157,14 @@ class _MainScreenState extends State<MainScreen> {
                                         },
                                         child: Center(
                                           child: AnimatedOpacity(
-                                            opacity: _currentIndex == 2 ? 0.0 : 1.0,
+                                            opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
                                             duration: const Duration(milliseconds: 200),
                                             child: TweenAnimationBuilder<double>(
                                               duration: const Duration(milliseconds: 350),
                                               curve: Curves.easeInOutBack,
                                               tween: Tween<double>(
-                                                begin: _currentIndex == 0 ? 1.0 : 0.0,
-                                                end: _currentIndex == 0 ? 1.0 : 0.0,
+                                                begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                                end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
                                               ),
                                               builder: (context, value, child) {
                                                 return CustomChecklistIcon(
@@ -237,7 +208,7 @@ class _MainScreenState extends State<MainScreen> {
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeInOut,
                     left:
-                        (_currentIndex * tabWidth) + (tabWidth - pillWidth) / 2,
+                        (widget.navigationShell.currentIndex * tabWidth) + (tabWidth - pillWidth) / 2,
                     top: 6,
                     bottom: 6,
                     width: pillWidth,
@@ -294,7 +265,7 @@ class _MainScreenState extends State<MainScreen> {
     IconData activeIcon,
     double width,
   ) {
-    final isSelected = _currentIndex == index;
+    final isSelected = widget.navigationShell.currentIndex == index;
     final color = isSelected ? AppTheme.brandColor : Colors.grey;
 
     return SizedBox(
@@ -336,7 +307,7 @@ class _MainScreenState extends State<MainScreen> {
     Widget title;
     List<Widget> actions;
 
-    switch (_currentIndex) {
+    switch (widget.navigationShell.currentIndex) {
       case 0:
         title = SvgPicture.asset('assets/images/logo-symbol.svg', height: 22, key: const ValueKey('groups_title'));
         actions = [
@@ -353,43 +324,8 @@ class _MainScreenState extends State<MainScreen> {
         break;
       case 2:
       default:
-        if (_settingsSubPages.isNotEmpty) {
-          title = Row(
-            key: ValueKey('subpage_title_${_settingsSubPages.last}'),
-            children: [
-              Container(
-                margin: const EdgeInsets.only(right: 4),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.05),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
-                  onPressed: () {
-                    setState(() {
-                      _reverse = true;
-                      _settingsSubPages.removeLast();
-                    });
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                _settingsSubPages.last,
-                style: const TextStyle(
-                  color: Color(0xFF1F1F1F),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          );
-          actions = [];
-        } else {
-          title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
-          actions = [];
-        }
+        title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+        actions = [];
         break;
     }
 
@@ -428,7 +364,7 @@ class _MainScreenState extends State<MainScreen> {
                 ),
               )
             : Padding(
-                key: ValueKey('normalAppBar_${_currentIndex}_${_settingsSubPages.isNotEmpty ? _settingsSubPages.last : "main"}'),
+                key: ValueKey('normalAppBar_${widget.navigationShell.currentIndex}_main'),
                 padding: const EdgeInsets.only(left: 24, right: 24),
                 child: Row(
                   children: [

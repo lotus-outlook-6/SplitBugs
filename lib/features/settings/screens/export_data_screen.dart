@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:go_router/go_router.dart';
 
 class ExportDataScreen extends StatefulWidget {
   const ExportDataScreen({super.key});
@@ -61,7 +62,49 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9FAFB),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        titleSpacing: 24,
+        title: Row(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(right: 4),
+              decoration: BoxDecoration(
+                color: Colors.grey.withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                onPressed: () {
+                  context.pop();
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'Export Account Data',
+              style: TextStyle(
+                color: Color(0xFF1F1F1F),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1.0),
+          child: Container(
+            color: Colors.grey.withValues(alpha: 0.2),
+            height: 1.0,
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
@@ -224,6 +267,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
             const SizedBox(height: 40),
           ],
         ),
+      ),
     );
   }
 }

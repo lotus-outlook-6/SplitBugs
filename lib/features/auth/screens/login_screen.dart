@@ -41,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _login() {
     // Add real login logic here
-    context.go('/main');
+    context.go('/groups');
   }
 
   // Helper method for staggered slide-down animations
