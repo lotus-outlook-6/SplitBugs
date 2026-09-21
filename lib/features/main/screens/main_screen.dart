@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
-import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
-import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
-import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
@@ -150,121 +147,114 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                       child: _buildAppBar(),
                     ),
                     Expanded(
-                    child: Stack(
-                      children: [
-                        // 1. Underlying Page with Transition
-                        Positioned.fill(
-                          child: PageTransitionSwitcher(
-                            duration: const Duration(milliseconds: 400),
-                            reverse: _reverse,
-                            transitionBuilder: (
-                              Widget child,
-                              Animation<double> primaryAnimation,
-                              Animation<double> secondaryAnimation,
-                            ) {
-                              return FadeThroughTransition(
-                                animation: primaryAnimation,
-                                secondaryAnimation: secondaryAnimation,
-                                fillColor: Colors.transparent, // Prevents slight tint color during transitions
-                                child: child,
-                              );
-                            },
-                            child: widget.children[widget.navigationShell.currentIndex],
-                          ),
-                        ),
+                      child: PageTransitionSwitcher(
+                        duration: const Duration(milliseconds: 400),
+                        reverse: _reverse,
+                        transitionBuilder: (
+                          Widget child,
+                          Animation<double> primaryAnimation,
+                          Animation<double> secondaryAnimation,
+                        ) {
+                          return FadeThroughTransition(
+                            animation: primaryAnimation,
+                            secondaryAnimation: secondaryAnimation,
+                            fillColor: Colors.transparent, // Prevents slight tint color during transitions
+                            child: child,
+                          );
+                        },
+                        child: widget.children[widget.navigationShell.currentIndex],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
-                        // 2. White background block during morph
-                        if (_isCreatingGroup)
-                          Positioned.fill(
-                            child: const IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(color: Colors.white),
-                              ),
-                            ),
-                          ),
-
-                        // 3. Morphing FAB -> Screen
-                        AnimatedPositioned(
-                          duration: const Duration(milliseconds: 550),
-                          curve: Curves.easeInOutCubic,
-                          right: _isCreatingGroup ? 0 : 16,
-                          bottom: _isCreatingGroup ? 0 : 16,
-                          width: _isCreatingGroup ? constraints.maxWidth : 56,
-                          height: _isCreatingGroup ? constraints.maxHeight : 56, // This is fine since it's just bounds
-                          child: AnimatedScale(
-                            scale: _hideFab ? 0.0 : 1.0,
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeInOut,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 550),
-                              curve: Curves.easeInOutCubic,
-                              decoration: BoxDecoration(
-                                color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
-                                boxShadow: _isCreatingGroup
-                                    ? []
-                                    : [
-                                        BoxShadow(
-                                          color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        )
-                                      ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 250),
-                                child: _isCreatingGroup
-                                    ? CreateGroupScreen(
-                                        onClose: () {
-                                          setState(() {
-                                            _isCreatingGroup = false;
-                                          });
-                                        },
-                                      )
-                                    : Material(
-                                        color: Colors.transparent,
-                                        child: InkWell(
-                                          onTap: () {
-                                            if (widget.navigationShell.currentIndex == 0) {
-                                              setState(() {
-                                                _isCreatingGroup = true;
-                                              });
-                                            }
-                                          },
-                                          child: Center(
-                                            child: AnimatedOpacity(
-                                              opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
-                                              duration: const Duration(milliseconds: 200),
-                                              child: TweenAnimationBuilder<double>(
-                                                duration: const Duration(milliseconds: 350),
-                                                curve: Curves.easeInOutBack,
-                                                tween: Tween<double>(
-                                                  begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
-                                                  end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
-                                                ),
-                                                builder: (context, value, child) {
-                                                  return CustomChecklistIcon(
-                                                    size: 24.0,
-                                                    color: Colors.white,
-                                                    progress: value,
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+              // 2. White background block during morph
+              if (_isCreatingGroup)
+                Positioned.fill(
+                  child: const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: Colors.white),
                     ),
                   ),
-                ],
+                ),
+
+              // 3. Morphing FAB -> Screen
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 550),
+                curve: Curves.easeInOutCubic,
+                right: _isCreatingGroup ? 0 : 16,
+                bottom: _isCreatingGroup ? 0 : 16,
+                width: _isCreatingGroup ? constraints.maxWidth : 56,
+                height: _isCreatingGroup ? constraints.maxHeight : 56,
+                child: AnimatedScale(
+                  scale: _hideFab ? 0.0 : 1.0,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 550),
+                    curve: Curves.easeInOutCubic,
+                    decoration: BoxDecoration(
+                      color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
+                      borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
+                      boxShadow: _isCreatingGroup
+                          ? []
+                          : [
+                              BoxShadow(
+                                color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              )
+                            ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: _isCreatingGroup
+                          ? CreateGroupScreen(
+                              onClose: () {
+                                setState(() {
+                                  _isCreatingGroup = false;
+                                });
+                              },
+                            )
+                          : Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () {
+                                  if (widget.navigationShell.currentIndex == 0) {
+                                    setState(() {
+                                      _isCreatingGroup = true;
+                                    });
+                                  }
+                                },
+                                child: Center(
+                                  child: AnimatedOpacity(
+                                    opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
+                                    duration: const Duration(milliseconds: 200),
+                                    child: TweenAnimationBuilder<double>(
+                                      duration: const Duration(milliseconds: 350),
+                                      curve: Curves.easeInOutBack,
+                                      tween: Tween<double>(
+                                        begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                        end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                      ),
+                                      builder: (context, value, child) {
+                                        return CustomChecklistIcon(
+                                          size: 24.0,
+                                          color: Colors.white,
+                                          progress: value,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
               ),
-            ),
               
               // Notifications Panel Overlay
               if (_showNotificationsPanel)

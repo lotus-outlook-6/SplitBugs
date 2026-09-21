@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 
@@ -213,7 +212,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Container(
+      color: Colors.white,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
       children: [
         // Custom Header
         Container(
@@ -691,6 +694,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       ),
     ),
   ],
+),
+),
 );
   }
 }
