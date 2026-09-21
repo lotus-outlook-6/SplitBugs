@@ -8,6 +8,7 @@ import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
+import 'package:splitsbug_app/features/notifications/screens/notifications_screen.dart';
 import 'package:go_router/go_router.dart';
 
 class MainScreen extends StatefulWidget {
@@ -24,26 +25,73 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
   bool _hideFab = false;
+  bool _isNotificationsOpen = false;
+  bool _showNotificationsPanel = false;
+
+  late final AnimationController _notifController;
+  late final Animation<Offset> _notifSlideAnimation;
 
   @override
   void initState() {
     super.initState();
+    _notifController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    _notifSlideAnimation = Tween<Offset>(
+      begin: const Offset(0, -1), // starts fully above the screen
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _notifController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ));
+    _notifController.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) {
+        setState(() {
+          _showNotificationsPanel = false;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifController.dispose();
+    super.dispose();
   }
 
   void _onItemTapped(int index) {
     if (widget.navigationShell.currentIndex == index) {
       return;
     }
+
+    // Auto-close notifications panel with animation if it's open
+    if (_isNotificationsOpen) {
+      _isNotificationsOpen = false;
+      _notifController.reverse();
+      // Small delay to let animation start before switching tabs
+      Future.delayed(const Duration(milliseconds: 100), () {
+        if (!mounted) return;
+        _switchTab(index);
+      });
+      return;
+    }
+
+    _switchTab(index);
+  }
+
+  void _switchTab(int index) {
     final wasCreatingGroup = _isCreatingGroup;
     setState(() {
       _reverse = index < widget.navigationShell.currentIndex;
       _isSearching = false;
-      _isCreatingGroup = false; // Always close create group on tab switch
+      _isCreatingGroup = false;
       
       if (!wasCreatingGroup) {
         _hideFab = (index == 2);
@@ -74,118 +122,168 @@ class _MainScreenState extends State<MainScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: _buildAppBar(),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return Stack(
-            children: [
-              // 1. Underlying Page with Transition
+      body: PopScope(
+        canPop: !_isNotificationsOpen && !_isCreatingGroup,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (_isNotificationsOpen) {
+            _isNotificationsOpen = false;
+            _notifController.reverse();
+          } else if (_isCreatingGroup) {
+            setState(() {
+              _isCreatingGroup = false;
+            });
+          }
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+              // Main content (AppBar + Tab content)
               Positioned.fill(
-                child: PageTransitionSwitcher(
-                  duration: const Duration(milliseconds: 400),
-                reverse: _reverse,
-                transitionBuilder: (
-                  Widget child,
-                  Animation<double> primaryAnimation,
-                  Animation<double> secondaryAnimation,
-                ) {
-                  return FadeThroughTransition(
-                    animation: primaryAnimation,
-                    secondaryAnimation: secondaryAnimation,
-                    fillColor: Colors.transparent, // Prevents slight tint color during transitions
-                    child: child,
-                  );
-                },
-                child: widget.children[widget.navigationShell.currentIndex],
-                ),
-              ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SafeArea(
+                      bottom: false,
+                      child: _buildAppBar(),
+                    ),
+                    Expanded(
+                    child: Stack(
+                      children: [
+                        // 1. Underlying Page with Transition
+                        Positioned.fill(
+                          child: PageTransitionSwitcher(
+                            duration: const Duration(milliseconds: 400),
+                            reverse: _reverse,
+                            transitionBuilder: (
+                              Widget child,
+                              Animation<double> primaryAnimation,
+                              Animation<double> secondaryAnimation,
+                            ) {
+                              return FadeThroughTransition(
+                                animation: primaryAnimation,
+                                secondaryAnimation: secondaryAnimation,
+                                fillColor: Colors.transparent, // Prevents slight tint color during transitions
+                                child: child,
+                              );
+                            },
+                            child: widget.children[widget.navigationShell.currentIndex],
+                          ),
+                        ),
 
-              // 2. White background block during morph
-              if (_isCreatingGroup)
-                Positioned.fill(
-                  child: Container(color: Colors.white), // Ensures background is solid during morph
-                ),
-
-              // 3. Morphing FAB -> Screen
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 550),
-                curve: Curves.easeInOutCubic,
-                right: _isCreatingGroup ? 0 : 16,
-                bottom: _isCreatingGroup ? 0 : 16,
-                width: _isCreatingGroup ? constraints.maxWidth : 56,
-                height: _isCreatingGroup ? constraints.maxHeight : 56,
-                child: AnimatedScale(
-                  scale: _hideFab ? 0.0 : 1.0,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 550),
-                    curve: Curves.easeInOutCubic,
-                    decoration: BoxDecoration(
-                              color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
-                              borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
-                              boxShadow: _isCreatingGroup
-                                  ? []
-                                  : [
-                                      BoxShadow(
-                                        color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      )
-                                    ],
+                        // 2. White background block during morph
+                        if (_isCreatingGroup)
+                          Positioned.fill(
+                            child: const IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(color: Colors.white),
+                              ),
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 250),
-                              child: _isCreatingGroup
-                                  ? CreateGroupScreen(
-                                      onClose: () {
-                                        setState(() {
-                                          _isCreatingGroup = false;
-                                        });
-                                      },
-                                    )
-                                  : Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        onTap: () {
-                                          if (widget.navigationShell.currentIndex == 0) {
-                                            setState(() {
-                                              _isCreatingGroup = true;
-                                            });
-                                          }
+                          ),
+
+                        // 3. Morphing FAB -> Screen
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 550),
+                          curve: Curves.easeInOutCubic,
+                          right: _isCreatingGroup ? 0 : 16,
+                          bottom: _isCreatingGroup ? 0 : 16,
+                          width: _isCreatingGroup ? constraints.maxWidth : 56,
+                          height: _isCreatingGroup ? constraints.maxHeight : 56, // This is fine since it's just bounds
+                          child: AnimatedScale(
+                            scale: _hideFab ? 0.0 : 1.0,
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeInOut,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 550),
+                              curve: Curves.easeInOutCubic,
+                              decoration: BoxDecoration(
+                                color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
+                                borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
+                                boxShadow: _isCreatingGroup
+                                    ? []
+                                    : [
+                                        BoxShadow(
+                                          color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        )
+                                      ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                child: _isCreatingGroup
+                                    ? CreateGroupScreen(
+                                        onClose: () {
+                                          setState(() {
+                                            _isCreatingGroup = false;
+                                          });
                                         },
-                                        child: Center(
-                                          child: AnimatedOpacity(
-                                            opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
-                                            duration: const Duration(milliseconds: 200),
-                                            child: TweenAnimationBuilder<double>(
-                                              duration: const Duration(milliseconds: 350),
-                                              curve: Curves.easeInOutBack,
-                                              tween: Tween<double>(
-                                                begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
-                                                end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                      )
+                                    : Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          onTap: () {
+                                            if (widget.navigationShell.currentIndex == 0) {
+                                              setState(() {
+                                                _isCreatingGroup = true;
+                                              });
+                                            }
+                                          },
+                                          child: Center(
+                                            child: AnimatedOpacity(
+                                              opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
+                                              duration: const Duration(milliseconds: 200),
+                                              child: TweenAnimationBuilder<double>(
+                                                duration: const Duration(milliseconds: 350),
+                                                curve: Curves.easeInOutBack,
+                                                tween: Tween<double>(
+                                                  begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                                  end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                                ),
+                                                builder: (context, value, child) {
+                                                  return CustomChecklistIcon(
+                                                    size: 24.0,
+                                                    color: Colors.white,
+                                                    progress: value,
+                                                  );
+                                                },
                                               ),
-                                              builder: (context, value, child) {
-                                                return CustomChecklistIcon(
-                                                  size: 24.0,
-                                                  color: Colors.white,
-                                                  progress: value,
-                                                );
-                                              },
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    ),
+                  ),
+                ],
               ),
+            ),
+              
+              // Notifications Panel Overlay
+              if (_showNotificationsPanel)
+                Positioned.fill(
+                  child: SlideTransition(
+                    position: _notifSlideAnimation,
+                    child: NotificationsScreen(
+                      onClose: () {
+                        _isNotificationsOpen = false;
+                        _notifController.reverse();
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+        ),
+      ),
       bottomNavigationBar: SafeArea(
         child: Container(
           height: 64, // Exact height for tight framing
@@ -303,7 +401,7 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
+  Widget _buildAppBar() {
     Widget title;
     List<Widget> actions;
 
@@ -313,7 +411,17 @@ class _MainScreenState extends State<MainScreen> {
         actions = [
           _buildActionIcon(Icons.search, onPressed: () { setState(() => _isSearching = true); }),
           const SizedBox(width: 12),
-          _buildActionIcon(Icons.notifications_none),
+          _buildActionIcon(
+            Icons.notifications_none,
+            onPressed: () {
+              debugPrint('🔔 NOTIFICATION BELL TAPPED');
+              setState(() {
+                _isNotificationsOpen = true;
+                _showNotificationsPanel = true;
+              });
+              _notifController.forward();
+            },
+          ),
         ];
         break;
       case 1:
@@ -329,63 +437,63 @@ class _MainScreenState extends State<MainScreen> {
         break;
     }
 
-    return AppBar(
-      automaticallyImplyLeading: false, // Prevents default back button spacing issues
-      centerTitle: false,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 0,
-      titleSpacing: 0, // We handle all padding internally for flawless animation
-      title: PageTransitionSwitcher(
-        duration: const Duration(milliseconds: 350),
-        reverse: _reverse,
-        transitionBuilder: (child, primary, secondary) {
-          return SharedAxisTransition(
-            animation: primary,
-            secondaryAnimation: secondary,
-            transitionType: SharedAxisTransitionType.horizontal,
-            fillColor: Colors.transparent,
-            child: child,
-          );
-        },
-        layoutBuilder: (List<Widget> entries) {
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: entries,
-          );
-        },
-        child: _isSearching
-            ? Padding(
-                key: const ValueKey('searchBar'),
-                padding: const EdgeInsets.only(left: 16, right: 16),
-                child: AnimatedSearchBar(
-                  onCancel: () {
-                    setState(() => _isSearching = false);
-                  },
-                ),
-              )
-            : Padding(
-                key: ValueKey('normalAppBar_${widget.navigationShell.currentIndex}_main'),
-                padding: const EdgeInsets.only(left: 24, right: 24),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: title,
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 56.0, // Standard AppBar height
+            child: PageTransitionSwitcher(
+              duration: const Duration(milliseconds: 350),
+              reverse: _reverse,
+              transitionBuilder: (child, primary, secondary) {
+                return SharedAxisTransition(
+                  animation: primary,
+                  secondaryAnimation: secondary,
+                  transitionType: SharedAxisTransitionType.horizontal,
+                  fillColor: Colors.transparent,
+                  child: child,
+                );
+              },
+              layoutBuilder: (List<Widget> entries) {
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: entries,
+                );
+              },
+              child: _isSearching
+                  ? Padding(
+                      key: const ValueKey('searchBar'),
+                      padding: const EdgeInsets.only(left: 16, right: 16),
+                      child: AnimatedSearchBar(
+                        onCancel: () {
+                          setState(() => _isSearching = false);
+                        },
+                      ),
+                    )
+                  : Padding(
+                      key: ValueKey('normalAppBar_${widget.navigationShell.currentIndex}_main'),
+                      padding: const EdgeInsets.only(left: 24, right: 24),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: title,
+                            ),
+                          ),
+                          ...actions,
+                        ],
                       ),
                     ),
-                    ...actions,
-                  ],
-                ),
-              ),
-      ),
-      actions: const [], // We moved actions into the title Row for unified, full-width animation
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: Colors.grey.withValues(alpha: 0.2),
-          height: 1.0,
-        ),
+            ),
+          ),
+          Container(
+            color: Colors.grey.withValues(alpha: 0.2),
+            height: 1.0,
+          ),
+        ],
       ),
     );
   }

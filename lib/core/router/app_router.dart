@@ -15,6 +15,7 @@ import 'package:splitsbug_app/features/settings/screens/contact_support_screen.d
 import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
+
 CustomTransitionPage buildPageWithDefaultTransition<T>({
   required BuildContext context,
   required GoRouterState state,
@@ -197,6 +198,5 @@ final appRouter = GoRouter(
         child: const AppLockScreen(),
       ),
     ),
-
   ],
 );

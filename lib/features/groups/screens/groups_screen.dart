@@ -48,19 +48,4 @@ class GroupsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionIcon(IconData icon) {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
-      ),
-      child: IconButton(
-        icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),
-        onPressed: () {},
-        splashRadius: 22,
-      ),
-    );
-  }
 }
