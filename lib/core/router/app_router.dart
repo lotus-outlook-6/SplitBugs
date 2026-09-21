@@ -14,6 +14,8 @@ import 'package:splitsbug_app/features/settings/screens/appearance_settings_scre
 import 'package:splitsbug_app/features/settings/screens/contact_support_screen.dart';
 import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 
 CustomTransitionPage buildPageWithDefaultTransition<T>({
@@ -83,6 +85,32 @@ final appRouter = GoRouter(
               path: '/groups',
               name: 'groups',
               builder: (context, state) => const GroupsScreen(key: ValueKey('Groups')),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                    context: context,
+                    state: state,
+                    child: GroupDetailsScreen(
+                      groupId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'settings',
+                      parentNavigatorKey: _rootNavigatorKey,
+                      pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                        context: context,
+                        state: state,
+                        child: GroupSettingsScreen(
+                          groupId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),

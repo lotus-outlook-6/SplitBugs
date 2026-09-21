@@ -1,7 +1,10 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -22,7 +25,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   DateTime? _endDate;
   final TextEditingController _startDateController = TextEditingController(text: 'Today');
   final TextEditingController _endDateController = TextEditingController();
+  final TextEditingController _memberController = TextEditingController();
+  final FocusNode _memberFocusNode = FocusNode();
+  final ScrollController _membersScrollController = ScrollController();
   final List<String> _members = ['John Doe (You)'];
+
   String _selectedCurrency = 'INR (₹)';
   bool _isCurrencyDropdownOpen = false;
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
@@ -87,6 +94,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     _groupNameController.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
+    _memberController.dispose();
+    _memberFocusNode.dispose();
+    _membersScrollController.dispose();
     super.dispose();
   }
 
@@ -210,6 +220,59 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     );
   }
 
+  void _addMember() {
+    final text = _memberController.text.trim();
+    if (text.isNotEmpty && !_members.contains(text)) {
+      setState(() {
+        _members.add(text);
+        _memberController.clear();
+      });
+      _memberFocusNode.requestFocus();
+      
+      // Scroll to end
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_membersScrollController.hasClients) {
+          _membersScrollController.animateTo(
+            _membersScrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
+
+  void _removeMember(String member) {
+    if (member == 'John Doe (You)' || member.endsWith('(You)')) return;
+    setState(() {
+      _members.remove(member);
+    });
+  }
+
+  void _saveGroup() {
+    if (_groupName.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a group name')),
+      );
+      return;
+    }
+    
+    final newGroup = GroupModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: _groupName.trim(),
+      type: _selectedType,
+      currency: _selectedCurrency,
+      members: _members,
+      createdAt: DateTime.now(),
+      startDate: _isTripDatesEnabled ? _startDate : null,
+      endDate: _isTripDatesEnabled ? _endDate : null,
+    );
+
+    context.read<GroupsProvider>().addGroup(newGroup);
+    widget.onClose();
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -238,7 +301,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                 style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.w600),
               ),
               TextButton(
-                onPressed: widget.onClose,
+                onPressed: _saveGroup,
                 child: const Text('Done', style: TextStyle(color: Colors.black, fontSize: 16, fontWeight: FontWeight.w500)),
               ),
             ],
@@ -496,7 +559,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                   Expanded(
                     child: SizedBox(
                       height: 48,
-                      child: TextFormField(
+                      child: TextField(
+                        controller: _memberController,
+                        focusNode: _memberFocusNode,
+                        onSubmitted: (_) => _addMember(),
+                        textInputAction: TextInputAction.done,
                         decoration: InputDecoration(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                           hintText: 'Add a person by name...',
@@ -518,39 +585,72 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
               ),
             ),
             const SizedBox(width: 12),
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                borderRadius: BorderRadius.circular(8),
-                color: Colors.grey.shade50,
-              ),
-              child: const Center(
-                child: Text('Add', style: TextStyle(fontWeight: FontWeight.w500)),
+            GestureDetector(
+              onTap: _addMember,
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.grey.shade50,
+                ),
+                child: const Center(
+                  child: Text('Add', style: TextStyle(fontWeight: FontWeight.w500)),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        // Member Chips
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _members.map((member) {
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: const Color(0xFF6366F1), width: 1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                member,
-                style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w500),
-              ),
-            );
-          }).toList(),
+        // Member Chips (Horizontal Scroll)
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            controller: _membersScrollController,
+            scrollDirection: Axis.horizontal,
+            itemCount: _members.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final member = _members[index];
+              final isMe = member == 'John Doe (You)' || member.endsWith('(You)');
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isMe ? const Color(0xFF1F1F1F) : Colors.white,
+                  border: isMe ? null : Border.all(color: Colors.grey.shade300, width: 1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      member,
+                      style: TextStyle(
+                        color: isMe ? Colors.white : Colors.black87, 
+                        fontSize: 13, 
+                        fontWeight: FontWeight.w500
+                      ),
+                    ),
+                    if (!isMe) ...[
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () => _removeMember(member),
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade200,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close, size: 12, color: Colors.black54),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
         ),
             ],
           ),
