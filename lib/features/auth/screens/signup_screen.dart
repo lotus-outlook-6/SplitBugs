@@ -813,7 +813,6 @@ class _SignupScreenState extends State<SignupScreen>
                                     ),
                                   ),
                                   obscureText: _obscurePassword,
-                                  autofillHints: const [AutofillHints.newPassword],
                                 ),
                               ],
                             ),

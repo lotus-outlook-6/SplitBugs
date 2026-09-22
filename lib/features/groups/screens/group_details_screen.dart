@@ -350,7 +350,7 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCommentsCard() {
+  Widget _buildCommentsCard(Color groupColor) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -406,6 +406,7 @@ class GroupDetailsScreen extends StatelessWidget {
                       decoration: InputDecoration(
                         hintText: 'Add a comment...',
                         hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -415,11 +416,11 @@ class GroupDetailsScreen extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.all(4),
                     padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFC4C4C4),
+                    decoration: BoxDecoration(
+                      color: groupColor,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.near_me_outlined, color: Colors.white, size: 18),
+                    child: const Icon(Icons.send_rounded, color: Colors.white, size: 16),
                   ),
                 ],
               ),
@@ -507,7 +508,7 @@ class GroupDetailsScreen extends StatelessWidget {
                       _buildActionButtons(context, group),
                       _buildBalancesCard(),
                       const SizedBox(height: 16),
-                      _buildCommentsCard(),
+                      _buildCommentsCard(groupColor),
                       const SizedBox(height: 16),
                       _buildActivityCard(),
                       const SizedBox(height: 32),

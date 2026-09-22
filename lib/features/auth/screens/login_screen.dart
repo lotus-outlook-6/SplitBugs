@@ -317,7 +317,6 @@ class _LoginScreenState extends State<LoginScreen>
                           _buildAnimatedFormElement(
                             TextField(
                               controller: _passwordController,
-                              autofillHints: const [AutofillHints.password],
                               decoration: const InputDecoration(
                                 hintText: 'Password',
                                 prefixIcon: Icon(Icons.lock_outline),
