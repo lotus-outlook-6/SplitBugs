@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -19,6 +20,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String _userName = 'John Doe';
   String _userEmail = 'john.doe@example.com';
+  String _pfpBase64 = '';
+  String _themeColor = '';
 
   @override
   void initState() {
@@ -29,11 +32,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadUserProfile() async {
     final name = StorageService.getString('user_name');
     final email = StorageService.getString('user_email');
+    final pfpBase64 = StorageService.getString('user_pfp_base64');
+    final themeColor = StorageService.getString('user_pfp_color');
     
     if (mounted) {
       setState(() {
         if (name != null && name.isNotEmpty) _userName = name;
         if (email != null && email.isNotEmpty) _userEmail = email;
+        if (pfpBase64 != null) _pfpBase64 = pfpBase64;
+        if (themeColor != null) _themeColor = themeColor;
       });
     }
   }
@@ -47,20 +54,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: AppTheme.brandColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.person,
-                  size: 48,
-                  color: AppTheme.brandColor,
-                ),
-              ),
+            UserAvatar(
+              radius: 48,
+              name: _userName,
+              base64Image: _pfpBase64,
+              themeColorHex: _themeColor,
             ),
             const SizedBox(height: 16),
             Text(

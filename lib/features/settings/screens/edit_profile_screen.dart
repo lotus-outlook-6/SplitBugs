@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:math';
+import 'package:image_picker/image_picker.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
@@ -21,6 +25,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _initialDob = '';
   String _phonePrefix = '+91';
 
+  String _pfpBase64 = '';
+  String _themeColor = '';
+  String _initialPfpBase64 = '';
+  String _initialThemeColor = '';
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +50,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       number = parts.length > 1 ? parts.sublist(1).join(' ') : '';
     }
 
+    final pfpBase64 = StorageService.getString('user_pfp_base64') ?? '';
+    final themeColor = StorageService.getString('user_pfp_color') ?? '';
+
     if (mounted) {
       setState(() {
         _firstNameController.text = name;
@@ -50,6 +62,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _phonePrefix = prefix;
         _initialFirstName = name;
         _initialDob = dob;
+        _pfpBase64 = pfpBase64;
+        _themeColor = themeColor;
+        _initialPfpBase64 = pfpBase64;
+        _initialThemeColor = themeColor;
       });
     }
   }
@@ -122,6 +138,44 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (e) {
       return false;
     }
+  }
+
+
+
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    if (image == null) return;
+    
+    final bytes = await image.readAsBytes();
+    if (bytes.lengthInBytes > 3 * 1024 * 1024) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Image size must be less than 3MB'), backgroundColor: Colors.red),
+        );
+      }
+      return;
+    }
+    
+    final base64String = base64Encode(bytes);
+    setState(() {
+      _pfpBase64 = base64String;
+      _themeColor = '';
+    });
+  }
+
+  void _cycleThemeColor() {
+    final List<Color> vibrantColors = [
+      Colors.pink, Colors.purple, Colors.deepPurple, Colors.indigo,
+      Colors.blue, Colors.lightBlue, Colors.cyan, Colors.teal,
+      Colors.green, Colors.lightGreen, Colors.orange, Colors.deepOrange,
+    ];
+    final random = Random();
+    final nextColor = vibrantColors[random.nextInt(vibrantColors.length)];
+    setState(() {
+      _themeColor = nextColor.value.toString();
+      _pfpBase64 = '';
+    });
   }
 
   Widget _buildLabelRow(String label, {bool isLocked = false}) {
@@ -262,45 +316,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Profile Picture
-          Stack(
-            children: [
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: AppTheme.brandColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.person,
-                    size: 48,
-                    color: AppTheme.brandColor,
-                  ),
+          UserAvatar(
+            radius: 48,
+            name: _firstNameController.text.isNotEmpty ? _firstNameController.text : _initialFirstName,
+            base64Image: _pfpBase64,
+            themeColorHex: _themeColor,
+            showCameraIcon: true,
+            cameraMenuEntries: [
+              const PopupMenuItem(
+                value: 1,
+                child: Row(
+                  children: [
+                    Icon(Icons.upload_outlined, color: Colors.black87, size: 20),
+                    SizedBox(width: 12),
+                    Text('Upload Photo', style: TextStyle(color: Colors.black87, fontSize: 15)),
+                  ],
                 ),
               ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.camera_alt_outlined, size: 16, color: Color(0xFF1F1F1F)),
+              const PopupMenuItem(
+                value: 2,
+                child: Row(
+                  children: [
+                    Icon(Icons.sync, color: Colors.black87, size: 20),
+                    SizedBox(width: 12),
+                    Text('Change Theme Color', style: TextStyle(color: Colors.black87, fontSize: 15)),
+                  ],
                 ),
               ),
             ],
+            onCameraMenuSelected: (value) {
+              if (value == 1) _pickImage();
+              if (value == 2) _cycleThemeColor();
+            },
           ),
           const SizedBox(height: 12),
           Text(
@@ -376,11 +423,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     }
 
                     final hasChanges = _firstNameController.text != _initialFirstName || 
-                                       _dobController.text != _initialDob;
+                                       _dobController.text != _initialDob ||
+                                       _pfpBase64 != _initialPfpBase64 ||
+                                       _themeColor != _initialThemeColor;
                     
                     if (hasChanges) {
                       StorageService.setString('user_name', _firstNameController.text);
                       StorageService.setString('user_dob', _dobController.text);
+                      StorageService.setString('user_pfp_base64', _pfpBase64);
+                      StorageService.setString('user_pfp_color', _themeColor);
                     }
                     
                     final messenger = ScaffoldMessenger.of(context);
