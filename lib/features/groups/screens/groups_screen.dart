@@ -6,6 +6,8 @@ import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
@@ -40,19 +42,28 @@ class GroupsScreen extends StatelessWidget {
               height: 32,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ColorUtils.getColorForString(displayMembers[i]).withValues(alpha: 0.15),
                 border: Border.all(color: Colors.white, width: 2),
+                color: Colors.white,
               ),
-              child: Center(
-                child: Text(
-                  displayMembers[i].trim().isNotEmpty ? displayMembers[i].trim()[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: ColorUtils.getColorForString(displayMembers[i]),
-                  ),
-                ),
-              ),
+              child: displayMembers[i].endsWith('(You)')
+                  ? UserAvatar(
+                      radius: 14,
+                      name: StorageService.getString('user_name') ?? displayMembers[i].replaceAll('(You)', '').trim(),
+                      base64Image: StorageService.getString('user_pfp_base64'),
+                      themeColorHex: StorageService.getString('user_pfp_color'),
+                    )
+                  : CircleAvatar(
+                      radius: 14,
+                      backgroundColor: ColorUtils.getColorForString(displayMembers[i]).withValues(alpha: 0.15),
+                      child: Text(
+                        displayMembers[i].trim().isNotEmpty ? displayMembers[i].trim()[0].toUpperCase() : '?',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: ColorUtils.getColorForString(displayMembers[i]),
+                        ),
+                      ),
+                    ),
             ),
           ),
         if (remaining > 0)
@@ -192,7 +203,7 @@ class GroupsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 20),
                                 Text(
-                                  '${group.members.length} members',
+                                  '${group.members.length} member${group.members.length == 1 ? '' : 's'}',
                                   style: const TextStyle(
                                     fontSize: 15,
                                     color: Color(0xFF4B5563),

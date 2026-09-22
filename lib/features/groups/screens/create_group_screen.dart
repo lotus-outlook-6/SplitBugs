@@ -6,6 +6,7 @@ import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -29,7 +30,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   final TextEditingController _memberController = TextEditingController();
   final FocusNode _memberFocusNode = FocusNode();
   final ScrollController _membersScrollController = ScrollController();
-  final List<String> _members = ['John Doe (You)'];
+  final List<String> _members = [];
 
   String _selectedCurrency = 'INR (₹)';
   bool _isCurrencyDropdownOpen = false;
@@ -43,6 +44,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    final myName = StorageService.getString('user_name');
+    final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
+    _members.add('$displayName (You)');
+
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -61,7 +66,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         if (text.trim().isEmpty) {
           _avatarColor = Colors.grey.shade100;
         } else {
-          _avatarColor = ColorUtils.getColorForString(text);
+          _avatarColor = ColorUtils.getColorForString(text.trim().substring(0, 1).toUpperCase());
         }
       });
     });
@@ -592,7 +597,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
             separatorBuilder: (context, index) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final member = _members[index];
-              final isMe = member == 'John Doe (You)' || member.endsWith('(You)');
+              final isMe = member.endsWith('(You)');
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(

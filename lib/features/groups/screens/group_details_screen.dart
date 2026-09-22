@@ -7,6 +7,8 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/widgets/add_expense_sheet.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 
 class GroupDetailsScreen extends StatelessWidget {
   final String groupId;
@@ -16,45 +18,94 @@ class GroupDetailsScreen extends StatelessWidget {
   void _showMembersList(BuildContext context, GroupModel group) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 16),
-              const Text(
-                'Group Members',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        String searchQuery = '';
+        return StatefulBuilder(
+          builder: (context, setState) {
+            final displayedMembers = group.members.where((member) {
+              final isMe = member.endsWith('(You)');
+              final displayName = isMe 
+                  ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
+                  : member;
+              return displayName.toLowerCase().contains(searchQuery.toLowerCase());
+            }).toList();
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: group.members.length,
-                  itemBuilder: (context, index) {
-                    final member = group.members[index];
-                    final memberColor = ColorUtils.getColorForString(member);
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: memberColor.withValues(alpha: 0.15),
-                        child: Text(
-                          member.isNotEmpty ? member[0].toUpperCase() : '?',
-                          style: TextStyle(
-                            color: memberColor,
-                            fontWeight: FontWeight.bold,
-                          ),
+              child: SafeArea(
+                child: Container(
+                  height: MediaQuery.of(context).size.height * 0.7,
+                  child: Column(
+                    children: [
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Group Members',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: TextField(
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value;
+                          });
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Search members...',
+                          prefixIcon: Icon(Icons.search, color: Colors.grey),
+                          contentPadding: EdgeInsets.symmetric(vertical: 0, horizontal: 16),
                         ),
                       ),
-                      title: Text(member, style: const TextStyle(fontWeight: FontWeight.w500)),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: 16),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: displayedMembers.length,
+                        itemBuilder: (context, index) {
+                          final member = displayedMembers[index];
+                          final memberColor = ColorUtils.getColorForString(member);
+                          final isMe = member.endsWith('(You)');
+                          final displayName = isMe 
+                              ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
+                              : member;
+                          
+                          return ListTile(
+                            leading: isMe 
+                              ? UserAvatar(
+                                  radius: 20,
+                                  name: StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim(),
+                                  base64Image: StorageService.getString('user_pfp_base64'),
+                                  themeColorHex: StorageService.getString('user_pfp_color'),
+                                )
+                              : CircleAvatar(
+                                  backgroundColor: memberColor.withValues(alpha: 0.15),
+                                  child: Text(
+                                    member.isNotEmpty ? member[0].toUpperCase() : '?',
+                                    style: TextStyle(
+                                      color: memberColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                            title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -166,7 +217,7 @@ class GroupDetailsScreen extends StatelessWidget {
                           const Icon(Icons.people_outline, color: Colors.white, size: 16),
                           const SizedBox(width: 6),
                           Text(
-                            '${group.members.length} people',
+                            '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14,
@@ -342,21 +393,12 @@ class GroupDetailsScreen extends StatelessWidget {
               child: Row(
                 children: [
                   const SizedBox(width: 8),
-                  // User Icon inside blue circle with yellow lock (as per image)
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF1A73E8),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.lock,
-                        color: Color(0xFFF9AB00),
-                        size: 16,
-                      ),
-                    ),
+                  // User Avatar
+                  UserAvatar(
+                    radius: 16,
+                    name: StorageService.getString('user_name') ?? 'Me',
+                    base64Image: StorageService.getString('user_pfp_base64'),
+                    themeColorHex: StorageService.getString('user_pfp_color'),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -365,17 +407,19 @@ class GroupDetailsScreen extends StatelessWidget {
                         hintText: 'Add a comment...',
                         hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                       ),
                     ),
                   ),
                   Container(
                     margin: const EdgeInsets.all(4),
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFC4C4C4),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.send, color: Colors.white, size: 16),
+                    child: const Icon(Icons.near_me_outlined, color: Colors.white, size: 18),
                   ),
                 ],
               ),
@@ -398,7 +442,7 @@ class GroupDetailsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.only(top: 24, left: 24, right: 24, bottom: 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -410,25 +454,17 @@ class GroupDetailsScreen extends StatelessWidget {
                     color: Colors.black87,
                   ),
                 ),
-                Text(
-                  'AUGUST 2026',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
               ],
             ),
           ),
-          const Divider(height: 1),
-          const Padding(
-            padding: EdgeInsets.all(32),
+          Divider(height: 1, color: Colors.grey.shade200),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 64),
             child: Center(
               child: Text(
-                'No activity yet.',
+                'No expenses yet. Add one above!',
                 style: TextStyle(
-                  color: Colors.grey,
+                  color: Colors.grey.shade500,
                   fontSize: 15,
                 ),
               ),

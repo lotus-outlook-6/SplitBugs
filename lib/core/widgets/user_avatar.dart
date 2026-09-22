@@ -50,10 +50,13 @@ class UserAvatar extends StatelessWidget {
     if (base64Image != null && base64Image!.isNotEmpty) {
       try {
         final bytes = base64Decode(base64Image!);
-        avatarContent = CircleAvatar(
-          radius: radius,
-          backgroundImage: MemoryImage(bytes),
-          backgroundColor: Colors.transparent,
+        avatarContent = ClipOval(
+          child: Image.memory(
+            bytes,
+            width: radius * 2,
+            height: radius * 2,
+            fit: BoxFit.cover,
+          ),
         );
       } catch (e) {
         avatarContent = _buildFallbackAvatar();
