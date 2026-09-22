@@ -259,9 +259,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      child: SafeArea(
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
         bottom: false,
         child: Column(
       children: [

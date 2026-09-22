@@ -19,6 +19,28 @@ class GroupModel {
     this.endDate,
   });
 
+  GroupModel copyWith({
+    String? id,
+    String? name,
+    String? type,
+    String? currency,
+    List<String>? members,
+    DateTime? createdAt,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    return GroupModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      currency: currency ?? this.currency,
+      members: members ?? this.members,
+      createdAt: createdAt ?? this.createdAt,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
