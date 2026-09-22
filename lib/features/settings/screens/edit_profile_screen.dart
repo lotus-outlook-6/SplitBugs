@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final VoidCallback? onClose;
@@ -11,19 +12,46 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final TextEditingController _firstNameController = TextEditingController(text: 'John Doe');
-  final TextEditingController _emailController = TextEditingController(text: 'john.doe@example.com');
+  final TextEditingController _firstNameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
   final TextEditingController _dobController = TextEditingController();
   final TextEditingController _contactController = TextEditingController();
   
-  late final String _initialFirstName;
-  late final String _initialDob;
+  String _initialFirstName = '';
+  String _initialDob = '';
+  String _phonePrefix = '+91';
 
   @override
   void initState() {
     super.initState();
-    _initialFirstName = _firstNameController.text;
-    _initialDob = _dobController.text;
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final name = StorageService.getString('user_name') ?? '';
+    final email = StorageService.getString('user_email') ?? '';
+    final dob = StorageService.getString('user_dob') ?? '';
+    final phone = StorageService.getString('user_phone') ?? '';
+
+    String prefix = '+91';
+    String number = phone;
+    if (phone.contains(' ')) {
+      final parts = phone.split(' ');
+      prefix = parts[0];
+      number = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    }
+
+    if (mounted) {
+      setState(() {
+        _firstNameController.text = name;
+        _emailController.text = email;
+        _dobController.text = dob;
+        _contactController.text = number;
+        _phonePrefix = prefix;
+        _initialFirstName = name;
+        _initialDob = dob;
+      });
+    }
   }
 
   @override
@@ -36,11 +64,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _selectDate(BuildContext context) async {
+    final today = DateTime.now();
+    
+    DateTime initial = today;
+    if (_dobController.text.isNotEmpty) {
+      try {
+        final parts = _dobController.text.split('/');
+        initial = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        if (initial.isAfter(today)) initial = today;
+        if (initial.isBefore(DateTime(1900))) initial = DateTime(1900);
+      } catch (_) {}
+    }
+
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(2001, 1, 1),
+      initialDate: initial,
       firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
+      lastDate: today,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -59,6 +99,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       setState(() {
         _dobController.text = formatted;
       });
+    }
+  }
+
+  bool _isAgeValid(String dobStr) {
+    if (dobStr.isEmpty) return false;
+    try {
+      final parts = dobStr.split('/');
+      if (parts.length != 3) return false;
+      final day = int.parse(parts[0]);
+      final month = int.parse(parts[1]);
+      final year = int.parse(parts[2]);
+      
+      final dob = DateTime(year, month, day);
+      final today = DateTime.now();
+      
+      var age = today.year - dob.year;
+      if (today.month < dob.month || (today.month == dob.month && today.day < dob.day)) {
+        age--;
+      }
+      return age >= 12;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -284,7 +346,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(width: 16),
-                      const Text('+91', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Colors.grey)),
+                      Text(_phonePrefix, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Colors.grey)),
                       const SizedBox(width: 4),
                       Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey.shade400),
                       const SizedBox(width: 12),
@@ -301,8 +363,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
+                    if (!_isAgeValid(_dobController.text)) {
+                      final messenger = ScaffoldMessenger.of(context);
+                      messenger.hideCurrentSnackBar();
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('You must be at least 12 years old'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
+                    }
+
                     final hasChanges = _firstNameController.text != _initialFirstName || 
                                        _dobController.text != _initialDob;
+                    
+                    if (hasChanges) {
+                      StorageService.setString('user_name', _firstNameController.text);
+                      StorageService.setString('user_dob', _dobController.text);
+                    }
                     
                     final messenger = ScaffoldMessenger.of(context);
                     messenger.hideCurrentSnackBar();
@@ -310,6 +389,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       SnackBar(
                         content: Text(hasChanges ? 'Profile updated successfully' : 'No changes to save'),
                         duration: const Duration(seconds: 2),
+                        backgroundColor: hasChanges ? AppTheme.successColor : Colors.grey[800],
                       ),
                       ).closed.then((_) {
                       if (hasChanges && mounted) {

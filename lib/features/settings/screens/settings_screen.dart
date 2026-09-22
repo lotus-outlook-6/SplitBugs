@@ -7,9 +7,36 @@ import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart'
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String _userName = 'John Doe';
+  String _userEmail = 'john.doe@example.com';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final name = StorageService.getString('user_name');
+    final email = StorageService.getString('user_email');
+    
+    if (mounted) {
+      setState(() {
+        if (name != null && name.isNotEmpty) _userName = name;
+        if (email != null && email.isNotEmpty) _userEmail = email;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +63,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'John Doe',
-              style: TextStyle(
+            Text(
+              _userName,
+              style: const TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF1F1F1F),
@@ -48,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'john.doe@example.com',
+              _userEmail,
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
@@ -59,8 +86,9 @@ class SettingsScreen extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: () {
-                  context.go('/settings/edit-profile');
+                onPressed: () async {
+                  await context.push('/settings/edit-profile');
+                  _loadUserProfile();
                 },
                 style: ButtonStyle(
                   padding: WidgetStateProperty.all(

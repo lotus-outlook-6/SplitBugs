@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 
@@ -34,26 +35,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   bool _isCurrencyDropdownOpen = false;
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
-  static final List<Color> _googleColors = [
-    const Color(0xFF1A73E8), // Google Blue
-    const Color(0xFFD93025), // Google Red
-    const Color(0xFFF9AB00), // Google Yellow / Amber
-    const Color(0xFF1E8E3E), // Google Green
-    const Color(0xFF9334E6), // Google Purple
-    const Color(0xFFE52592), // Google Pink
-    const Color(0xFF12B5CB), // Google Teal / Cyan
-    const Color(0xFFE8710A), // Google Orange
-    const Color(0xFF5C6BC0), // Google Indigo
-    const Color(0xFF00897B), // Deep Teal
-    const Color(0xFF8E24AA), // Deep Purple
-    const Color(0xFFD81B60), // Magenta
-    const Color(0xFF0288D1), // Light Blue
-    const Color(0xFF43A047), // Material Green
-    const Color(0xFFFB8C00), // Material Orange
-  ];
-
   Color _avatarColor = Colors.grey.shade100;
-  final Random _random = Random();
   final LayerLink _currencyLayerLink = LayerLink();
 
   late AnimationController _animationController;
@@ -75,14 +57,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     _groupNameController.addListener(() {
       final text = _groupNameController.text;
       setState(() {
-        final wasEmpty = _groupName.trim().isEmpty;
         _groupName = text;
         if (text.trim().isEmpty) {
           _avatarColor = Colors.grey.shade100;
-        } else if (wasEmpty) {
-          // Only pick a random Google color when typing the first letter
-          final available = _googleColors.where((c) => c != _avatarColor).toList();
-          _avatarColor = available[_random.nextInt(available.length)];
+        } else {
+          _avatarColor = ColorUtils.getColorForString(text);
         }
       });
     });

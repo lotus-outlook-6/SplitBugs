@@ -2,10 +2,85 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
+import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/groups/models/group_model.dart';
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
+
+  Widget _buildTypeIcon(String type) {
+    const color = Colors.black54;
+    switch (type) {
+      case 'Trip':
+        return const HollowAirplaneIcon(color: color, size: 24, strokeWidth: 1.8);
+      case 'Home':
+        return const Icon(Icons.home_outlined, color: color, size: 24);
+      case 'Couple':
+        return const Icon(Icons.favorite_border, color: color, size: 24);
+      default:
+        return const Icon(Icons.list, color: color, size: 24);
+    }
+  }
+
+  Widget _buildOverlappingAvatars(List<String> members) {
+    const int maxDisplay = 4;
+    final displayMembers = members.take(maxDisplay).toList();
+    final remaining = members.length - maxDisplay;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < displayMembers.length; i++)
+          Align(
+            widthFactor: 0.7,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ColorUtils.getColorForString(displayMembers[i]).withValues(alpha: 0.15),
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: Center(
+                child: Text(
+                  displayMembers[i].trim().isNotEmpty ? displayMembers[i].trim()[0].toUpperCase() : '?',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: ColorUtils.getColorForString(displayMembers[i]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (remaining > 0)
+          Align(
+            widthFactor: 0.7,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: Colors.grey.shade300, width: 1.5),
+              ),
+              child: Center(
+                child: Text(
+                  '+$remaining',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,41 +132,44 @@ class GroupsScreen extends StatelessWidget {
                       separatorBuilder: (context, index) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final group = groups[index];
+                        final groupColor = ColorUtils.getColorForString(group.name);
+                        
                         return GestureDetector(
                           onTap: () {
                             context.go('/groups/${group.id}');
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: groupColor.withValues(alpha: 0.03), // Slight color tint
                               borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: groupColor.withValues(alpha: 0.1), width: 1),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
+                                  color: Colors.black.withValues(alpha: 0.02),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(20),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
                                   children: [
                                     Container(
-                                      width: 48,
-                                      height: 48,
+                                      width: 52,
+                                      height: 52,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFE0E7FF),
-                                        borderRadius: BorderRadius.circular(12),
+                                        color: groupColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Center(
                                         child: Text(
                                           group.name.isNotEmpty ? group.name[0].toUpperCase() : '?',
-                                          style: const TextStyle(
-                                            color: Color(0xFF4338CA),
-                                            fontSize: 20,
+                                          style: TextStyle(
+                                            color: groupColor,
+                                            fontSize: 22,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -99,47 +177,29 @@ class GroupsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            group.name,
-                                            style: const TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF1F1F1F),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '${group.members.length} members',
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              color: Color(0xFF6B7280),
-                                            ),
-                                          ),
-                                        ],
+                                      child: Text(
+                                        group.name,
+                                        style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF1F1F1F),
+                                        ),
                                       ),
                                     ),
+                                    const SizedBox(width: 12),
+                                    _buildTypeIcon(group.type),
                                   ],
                                 ),
-                                const SizedBox(height: 16),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF0FDF4),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'You are all settled up because there is no settlement needed to be done',
-                                    style: TextStyle(
-                                      color: Color(0xFF166534),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                const SizedBox(height: 20),
+                                Text(
+                                  '${group.members.length} members',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: Color(0xFF4B5563),
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                                _buildOverlappingAvatars(group.members),
                               ],
                             ),
                           ),
@@ -155,4 +215,3 @@ class GroupsScreen extends StatelessWidget {
     );
   }
 }
-

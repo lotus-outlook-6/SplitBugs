@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool animateLogo;
-  const LoginScreen({super.key, this.animateLogo = false});
+  final String? prefilledEmail;
+  const LoginScreen({super.key, this.animateLogo = false, this.prefilledEmail});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -29,6 +32,21 @@ class _LoginScreenState extends State<LoginScreen>
     );
     // Start form animations automatically
     _animationController.forward();
+    
+    if (widget.prefilledEmail != null) {
+      _emailController.text = widget.prefilledEmail!;
+    } else {
+      _loadSavedEmail();
+    }
+  }
+
+  Future<void> _loadSavedEmail() async {
+    final savedEmail = StorageService.getString('user_email');
+    if (savedEmail != null && savedEmail.isNotEmpty) {
+      setState(() {
+        _emailController.text = savedEmail;
+      });
+    }
   }
 
   @override
@@ -39,9 +57,36 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  void _login() {
-    // Add real login logic here
-    context.go('/groups');
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _login() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      _showError('Please enter both email and password');
+      return;
+    }
+
+    final savedEmail = StorageService.getString('user_email');
+    final savedPassword = StorageService.getString('user_password');
+
+    if (savedEmail == email && savedPassword == password) {
+      TextInput.finishAutofillContext();
+      if (context.mounted) {
+        context.go('/groups');
+      }
+    } else {
+      _showError('Invalid email or password');
+    }
   }
 
   // Helper method for staggered slide-down animations
@@ -223,9 +268,10 @@ class _LoginScreenState extends State<LoginScreen>
                         vertical: 40.0,
                       ),
                       physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                      child: AutofillGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           _buildAnimatedFormElement(
                             Text(
                               'Welcome Back',
@@ -256,6 +302,7 @@ class _LoginScreenState extends State<LoginScreen>
                           _buildAnimatedFormElement(
                             TextField(
                               controller: _emailController,
+                              autofillHints: const [AutofillHints.email],
                               decoration: const InputDecoration(
                                 hintText: 'Email',
                                 prefixIcon: Icon(Icons.email_outlined),
@@ -270,6 +317,7 @@ class _LoginScreenState extends State<LoginScreen>
                           _buildAnimatedFormElement(
                             TextField(
                               controller: _passwordController,
+                              autofillHints: const [AutofillHints.password],
                               decoration: const InputDecoration(
                                 hintText: 'Password',
                                 prefixIcon: Icon(Icons.lock_outline),
@@ -371,24 +419,25 @@ class _LoginScreenState extends State<LoginScreen>
                                   "Don't have an account? ",
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
-                                GestureDetector(
-                                  onTap: () => context.go('/signup'),
-                                  child: Text(
-                                    'Sign up',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppTheme.brandColor,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                  GestureDetector(
+                                    onTap: () => context.go('/signup'),
+                                    child: Text(
+                                      'Sign up',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: AppTheme.brandColor,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              7,
                             ),
-                            7,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

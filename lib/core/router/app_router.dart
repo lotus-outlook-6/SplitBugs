@@ -196,11 +196,18 @@ final appRouter = GoRouter(
       path: '/login',
       name: 'login',
       pageBuilder: (context, state) {
-        final animateLogo = state.extra == true;
+        bool animateLogo = false;
+        String? email;
+        if (state.extra is bool) {
+          animateLogo = state.extra as bool;
+        } else if (state.extra is Map<String, dynamic>) {
+          final map = state.extra as Map<String, dynamic>;
+          email = map['email'] as String?;
+        }
         return buildPageWithDefaultTransition(
           context: context,
           state: state,
-          child: LoginScreen(animateLogo: animateLogo),
+          child: LoginScreen(animateLogo: animateLogo, prefilledEmail: email),
         );
       },
     ),

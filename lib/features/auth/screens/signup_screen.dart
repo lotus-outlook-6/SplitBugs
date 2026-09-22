@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
@@ -50,6 +52,18 @@ class _SignupScreenState extends State<SignupScreen>
     {'name': 'United States', 'code': '+1'},
   ];
 
+  final List<String> _allowedDomains = [
+    '@gmail.com',
+    '@yahoo.com',
+    '@outlook.com',
+    '@hotmail.com',
+    '@icloud.com',
+    '@aol.com',
+    '@protonmail.com',
+    '@proton.me',
+    '@zoho.com',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -57,9 +71,7 @@ class _SignupScreenState extends State<SignupScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     );
-    // Start form animations automatically
     _animationController.forward();
-
     _passwordController.addListener(_validatePassword);
   }
 
@@ -76,6 +88,89 @@ class _SignupScreenState extends State<SignupScreen>
     });
   }
 
+  bool _isPasswordValid() {
+    return _hasMinLength && _hasUpperAndLower && _hasNumber && _hasSpecialChar;
+  }
+
+  bool _isEmailValid(String email) {
+    if (email.isEmpty || !email.contains('@')) return false;
+    final domain = email.substring(email.indexOf('@')).toLowerCase();
+    return _allowedDomains.contains(domain);
+  }
+
+  bool _isAgeValid(String dobStr) {
+    if (dobStr.isEmpty) return false;
+    try {
+      final parts = dobStr.split('/');
+      if (parts.length != 3) return false;
+      final day = int.parse(parts[0]);
+      final month = int.parse(parts[1]);
+      final year = int.parse(parts[2]);
+      
+      final dob = DateTime(year, month, day);
+      final today = DateTime.now();
+      
+      var age = today.year - dob.year;
+      if (today.month < dob.month || (today.month == dob.month && today.day < dob.day)) {
+        age--;
+      }
+      return age >= 12;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  bool _isPhoneNumberValid(String countryCode, String number) {
+    if (number.isEmpty) return false;
+    // Clean number (remove non-digits just in case)
+    final cleanNumber = number.replaceAll(RegExp(r'[^0-9]'), '');
+    
+    switch (countryCode) {
+      case '+91': // India
+      case '+1':  // US/Canada
+      case '+44': // UK
+      case '+52': // Mexico
+        return cleanNumber.length == 10;
+      case '+61': // Australia
+      case '+33': // France
+      case '+31': // Netherlands
+        return cleanNumber.length == 9;
+      case '+55': // Brazil
+      case '+49': // Germany
+      case '+81': // Japan
+        return cleanNumber.length >= 10 && cleanNumber.length <= 11;
+      case '+86': // China
+        return cleanNumber.length == 11;
+      case '+39': // Italy
+        return cleanNumber.length >= 9 && cleanNumber.length <= 10;
+      case '+64': // New Zealand
+        return cleanNumber.length >= 8 && cleanNumber.length <= 10;
+      default:
+        return cleanNumber.length >= 8 && cleanNumber.length <= 15;
+    }
+  }
+
+  int _getMaxPhoneNumberLength(String countryCode) {
+    switch (countryCode) {
+      case '+91': case '+1': case '+44': case '+52': return 10;
+      case '+61': case '+33': case '+31': return 9;
+      case '+86': return 11;
+      case '+55': case '+49': case '+81': return 11;
+      case '+39': case '+64': return 10;
+      default: return 15;
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _animationController.dispose();
@@ -88,8 +183,54 @@ class _SignupScreenState extends State<SignupScreen>
     super.dispose();
   }
 
-  void _signup() {
-    context.go('/groups');
+  Future<void> _signup() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final dob = _dobController.text.trim();
+    final phone = _contactController.text.trim();
+    
+    if (name.isEmpty) {
+      _showError('Please enter your name');
+      return;
+    }
+    if (!_isEmailValid(email)) {
+      _showError('Please enter a valid email id');
+      return;
+    }
+    if (!_isAgeValid(dob)) {
+      _showError('You must be at least 12 years old to create an account');
+      return;
+    }
+    if (!_isPhoneNumberValid(_selectedCountryCode, phone)) {
+      _showError('Please enter a valid phone number');
+      return;
+    }
+    if (!_isPasswordValid()) {
+      _showError('Please satisfy all password requirements');
+      return;
+    }
+
+    // Save to local storage
+    await StorageService.setString('user_name', name);
+    await StorageService.setString('user_email', email);
+    await StorageService.setString('user_dob', dob);
+    await StorageService.setString('user_phone', '$_selectedCountryCode $phone');
+    await StorageService.setString('user_password', _passwordController.text);
+
+    // Prompt OS to save password
+    TextInput.finishAutofillContext();
+
+    // Navigate back to login
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account created successfully! Please log in.'),
+          backgroundColor: AppTheme.successColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      context.go('/login', extra: {'email': email});
+    }
   }
 
   // Helper method for staggered slide-down animations
@@ -110,22 +251,25 @@ class _SignupScreenState extends State<SignupScreen>
     );
   }
 
-  Widget _buildPasswordRequirement(String text, bool isMet) {
+  Widget _buildPasswordRequirement(String text, bool isMet, bool hasStartedTyping) {
+    final color = isMet 
+        ? AppTheme.successColor 
+        : (hasStartedTyping ? Colors.red : Colors.grey[500]);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6.0),
       child: Row(
         children: [
           Icon(
-            isMet ? Icons.check_circle : Icons.radio_button_unchecked,
+            isMet ? Icons.check_circle : (hasStartedTyping ? Icons.cancel : Icons.radio_button_unchecked),
             size: 16,
-            color: isMet ? AppTheme.successColor : Colors.grey[500],
+            color: color,
           ),
           const SizedBox(width: 8),
           Text(
             text,
             style: TextStyle(
               fontSize: 12,
-              color: isMet ? AppTheme.primaryTextColor : Colors.grey[600],
+              color: isMet ? AppTheme.primaryTextColor : color,
             ),
           ),
         ],
@@ -269,9 +413,10 @@ class _SignupScreenState extends State<SignupScreen>
                         top: MediaQuery.of(context).padding.top + 24.0,
                         bottom: 32.0,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                      child: AutofillGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           _buildAnimatedFormElement(
                             Align(
                               alignment: Alignment.centerLeft,
@@ -326,6 +471,10 @@ class _SignupScreenState extends State<SignupScreen>
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _nameController,
+                                  autofillHints: const [AutofillHints.name],
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                                  ],
                                   decoration: const InputDecoration(
                                     hintText: 'e.g. John Doe',
                                   ),
@@ -349,6 +498,7 @@ class _SignupScreenState extends State<SignupScreen>
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _emailController,
+                                  autofillHints: const [AutofillHints.email],
                                   decoration: const InputDecoration(
                                     hintText: 'e.g. johndoe@example.com',
                                   ),
@@ -380,11 +530,22 @@ class _SignupScreenState extends State<SignupScreen>
                                         size: 20,
                                       ),
                                       onPressed: () async {
+                                        final today = DateTime.now();
+                                        
+                                        DateTime initial = today;
+                                        if (_dobController.text.isNotEmpty) {
+                                          try {
+                                            final parts = _dobController.text.split('/');
+                                            initial = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+                                            if (initial.isAfter(today)) initial = today;
+                                            if (initial.isBefore(DateTime(1900))) initial = DateTime(1900);
+                                          } catch (_) {}
+                                        }
                                         final date = await showDatePicker(
                                           context: context,
-                                          initialDate: DateTime.now(),
+                                          initialDate: initial,
                                           firstDate: DateTime(1900),
-                                          lastDate: DateTime.now(),
+                                          lastDate: today,
                                         );
                                         if (date != null) {
                                           setState(() {
@@ -396,12 +557,24 @@ class _SignupScreenState extends State<SignupScreen>
                                     ),
                                   ),
                                   readOnly: true, // Prevent manual typing since we have a picker
+                                  autofillHints: const [AutofillHints.birthday],
                                   onTap: () async {
+                                    final today = DateTime.now();
+                                    
+                                    DateTime initial = today;
+                                    if (_dobController.text.isNotEmpty) {
+                                      try {
+                                        final parts = _dobController.text.split('/');
+                                        initial = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+                                        if (initial.isAfter(today)) initial = today;
+                                        if (initial.isBefore(DateTime(1900))) initial = DateTime(1900);
+                                      } catch (_) {}
+                                    }
                                     final date = await showDatePicker(
                                       context: context,
-                                      initialDate: DateTime.now(),
+                                      initialDate: initial,
                                       firstDate: DateTime(1900),
-                                      lastDate: DateTime.now(),
+                                      lastDate: today,
                                     );
                                     if (date != null) {
                                       setState(() {
@@ -599,6 +772,11 @@ class _SignupScreenState extends State<SignupScreen>
                                     hintText: 'XXXXXXXXXX',
                                   ),
                                   keyboardType: TextInputType.phone,
+                                  autofillHints: const [AutofillHints.telephoneNumberNational],
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(_getMaxPhoneNumberLength(_selectedCountryCode)),
+                                  ],
                                 ),
                               ],
                             ),
@@ -635,6 +813,7 @@ class _SignupScreenState extends State<SignupScreen>
                                     ),
                                   ),
                                   obscureText: _obscurePassword,
+                                  autofillHints: const [AutofillHints.newPassword],
                                 ),
                               ],
                             ),
@@ -649,18 +828,22 @@ class _SignupScreenState extends State<SignupScreen>
                                 _buildPasswordRequirement(
                                   'At least 8 characters',
                                   _hasMinLength,
+                                  _passwordController.text.isNotEmpty,
                                 ),
                                 _buildPasswordRequirement(
                                   '1 uppercase & 1 lowercase',
                                   _hasUpperAndLower,
+                                  _passwordController.text.isNotEmpty,
                                 ),
                                 _buildPasswordRequirement(
                                   '1 number',
                                   _hasNumber,
+                                  _passwordController.text.isNotEmpty,
                                 ),
                                 _buildPasswordRequirement(
                                   '1 special character',
                                   _hasSpecialChar,
+                                  _passwordController.text.isNotEmpty,
                                 ),
                               ],
                             ),
@@ -784,6 +967,7 @@ class _SignupScreenState extends State<SignupScreen>
                 ),
               ),
             ),
+          ),
           ],
         ),
       ),
