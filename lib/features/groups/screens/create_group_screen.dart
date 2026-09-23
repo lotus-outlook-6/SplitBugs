@@ -39,6 +39,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
   Color _avatarColor = Colors.grey.shade100;
+  late String _groupId;
   final LayerLink _currencyLayerLink = LayerLink();
 
   late AnimationController _animationController;
@@ -48,6 +49,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     super.initState();
     
     if (widget.existingGroup != null) {
+      _groupId = widget.existingGroup!.id;
       _groupName = widget.existingGroup!.name;
       _groupNameController.text = _groupName;
       _selectedType = widget.existingGroup!.type;
@@ -62,12 +64,13 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       if (_endDate != null) {
         _endDateController.text = '${_endDate!.day}/${_endDate!.month}/${_endDate!.year}';
       }
-      _avatarColor = ColorUtils.getColorForString(_groupName.trim());
     } else {
+      _groupId = DateTime.now().millisecondsSinceEpoch.toString();
       final myName = StorageService.getString('user_name');
       final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
       _members.add('$displayName (You)');
     }
+    _avatarColor = ColorUtils.getColorForId(_groupId);
 
     _animationController = AnimationController(
       vsync: this,
@@ -83,12 +86,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     _groupNameController.addListener(() {
       final text = _groupNameController.text;
       setState(() {
-        _groupName = text;
-        if (text.trim().isEmpty) {
-          _avatarColor = Colors.grey.shade100;
-        } else {
-          _avatarColor = ColorUtils.getColorForString(text.trim());
+        if (_groupName.trim().isEmpty && text.trim().isNotEmpty) {
+          _avatarColor = ColorUtils.googleColors[Random().nextInt(ColorUtils.googleColors.length)];
         }
+        _groupName = text;
       });
     });
   }
@@ -282,7 +283,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       groupsProvider.updateGroup(updatedGroup);
     } else {
       final newGroup = GroupModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: _groupId,
         name: _groupName.trim(),
         type: _selectedType,
         currency: _selectedCurrency,
@@ -301,7 +302,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: null, // theme-aware
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -311,19 +312,19 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
           height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.1))),
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.black),
+                icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurface),
                 onPressed: widget.onClose,
               ),
               Text(
                 widget.existingGroup != null ? 'Edit your group' : 'Create a group',
-                style: const TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600),
               ),
               TextButton(
                 onPressed: _saveGroup,
@@ -353,10 +354,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: _avatarColor,
+                  color: _groupName.trim().isEmpty ? Theme.of(context).colorScheme.surfaceContainerHighest : _avatarColor,
                   borderRadius: BorderRadius.circular(14),
                   border: _groupName.trim().isEmpty
-                      ? Border.all(color: Colors.grey.withValues(alpha: 0.25), width: 1.5)
+                      ? Border.all(color: Theme.of(context).dividerColor, width: 1.5)
                       : null,
                 ),
                 child: Center(

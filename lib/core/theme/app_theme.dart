@@ -2,88 +2,160 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Brand Colors
+  // Brand Colors — never change across themes
   static const Color brandColor = Color(0xFF6366F1);
   static const Color brandDeepColor = Color(0xFF4F46E5);
-
-  // Neutral / Text Colors
-  static const Color primaryTextColor = Color(0xFF171717);
-  static const Color onPrimaryColor = Color(0xFFFFFFFF);
-  static const Color backgroundColor = Color(0xFFF9FAFB);
-  static const Color surfaceColor = Color(0xFFFFFFFF);
 
   // Status Colors
   static const Color successColor = Color(0xFF10B981);
   static const Color warningColor = Color(0xFFF59E0B);
   static const Color dangerColor = Color(0xFFEF4444);
 
-  static ThemeData get lightTheme {
+  static TextTheme _textTheme(Color primaryText, Color secondaryText) {
+    return GoogleFonts.plusJakartaSansTextTheme().copyWith(
+      displayLarge: GoogleFonts.plusJakartaSans(color: primaryText, fontWeight: FontWeight.bold),
+      displayMedium: GoogleFonts.plusJakartaSans(color: primaryText, fontWeight: FontWeight.bold),
+      titleLarge: GoogleFonts.plusJakartaSans(color: primaryText, fontWeight: FontWeight.w700),
+      titleMedium: GoogleFonts.plusJakartaSans(color: primaryText, fontWeight: FontWeight.w600),
+      bodyLarge: GoogleFonts.plusJakartaSans(color: primaryText),
+      bodyMedium: GoogleFonts.plusJakartaSans(color: primaryText),
+      bodySmall: GoogleFonts.plusJakartaSans(color: secondaryText),
+      labelSmall: GoogleFonts.plusJakartaSans(color: secondaryText),
+    );
+  }
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required Color scaffoldBg,
+    required Color surface,
+    required Color cardBg,
+    required Color primaryText,
+    required Color secondaryText,
+    required Color border,
+    required Color divider,
+  }) {
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.light(
+      brightness: brightness,
+      colorScheme: ColorScheme(
+        brightness: brightness,
         primary: brandColor,
-        onPrimary: onPrimaryColor,
+        onPrimary: Colors.white,
         secondary: brandDeepColor,
+        onSecondary: Colors.white,
         error: dangerColor,
-        surface: surfaceColor,
-        onSurface: primaryTextColor,
+        onError: Colors.white,
+        surface: surface,
+        onSurface: primaryText,
+        surfaceContainerHighest: cardBg,
       ),
-      scaffoldBackgroundColor: backgroundColor,
-      textTheme: GoogleFonts.plusJakartaSansTextTheme().copyWith(
-        displayLarge: GoogleFonts.plusJakartaSans(
-          color: primaryTextColor,
-          fontWeight: FontWeight.bold,
-        ),
-        displayMedium: GoogleFonts.plusJakartaSans(
-          color: primaryTextColor,
-          fontWeight: FontWeight.bold,
-        ),
-        bodyLarge: GoogleFonts.plusJakartaSans(color: primaryTextColor),
-        bodyMedium: GoogleFonts.plusJakartaSans(color: primaryTextColor),
-      ),
+      scaffoldBackgroundColor: scaffoldBg,
+      cardColor: cardBg,
+      dividerColor: divider,
+      textTheme: _textTheme(primaryText, secondaryText),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: brandColor,
-          foregroundColor: onPrimaryColor,
+          foregroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w600,
-            fontSize: 16,
-          ),
+          textStyle: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceColor,
-        hintStyle: const TextStyle(
-          color: Color(0xFF9CA3AF), // Lighter gray for placeholders
-          fontWeight: FontWeight.w400,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
+        fillColor: surface,
+        hintStyle: TextStyle(color: secondaryText, fontWeight: FontWeight.w400),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: brandColor, width: 2)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dangerColor)),
+      ),
+      dividerTheme: DividerThemeData(color: divider, space: 1, thickness: 1),
+      iconTheme: IconThemeData(color: primaryText),
+      appBarTheme: AppBarTheme(
+        backgroundColor: scaffoldBg,
+        foregroundColor: primaryText,
+        elevation: 0,
+        iconTheme: IconThemeData(color: primaryText),
+        titleTextStyle: GoogleFonts.plusJakartaSans(color: primaryText, fontSize: 20, fontWeight: FontWeight.w700),
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: scaffoldBg,
+        selectedItemColor: brandColor,
+        unselectedItemColor: secondaryText,
+      ),
+      cardTheme: CardThemeData(
+        color: cardBg,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: brandColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: dangerColor),
+          side: BorderSide(color: border),
         ),
       ),
     );
   }
+
+  // ─── Light White (Material You) ───────────────────────────────────────────
+  static ThemeData get lightWhite => _buildTheme(
+        brightness: Brightness.light,
+        scaffoldBg: const Color(0xFFF9FAFB),
+        surface: Colors.white,
+        cardBg: Colors.white,
+        primaryText: const Color(0xFF111827),
+        secondaryText: const Color(0xFF6B7280),
+        border: const Color(0xFFE5E7EB),
+        divider: const Color(0xFFE5E7EB),
+      );
+
+  // ─── Light Cream ──────────────────────────────────────────────────────────
+  static ThemeData get lightCream => _buildTheme(
+        brightness: Brightness.light,
+        scaffoldBg: const Color(0xFFFAF6EE),
+        surface: const Color(0xFFFDF9F0),
+        cardBg: const Color(0xFFFDF9F0),
+        primaryText: const Color(0xFF3B2F1E),
+        secondaryText: const Color(0xFF8A7E6A),
+        border: const Color(0xFFDDD0B4),
+        divider: const Color(0xFFDDD0B4),
+      );
+
+  // ─── Dark Grey ────────────────────────────────────────────────────────────
+  static ThemeData get darkGrey => _buildTheme(
+        brightness: Brightness.dark,
+        scaffoldBg: const Color(0xFF18181B),   // zinc-900
+        surface: const Color(0xFF27272A),       // zinc-800
+        cardBg: const Color(0xFF27272A),
+        primaryText: const Color(0xFFF4F4F5),   // zinc-100
+        secondaryText: const Color(0xFFA1A1AA), // zinc-400
+        border: const Color(0xFF3F3F46),        // zinc-700
+        divider: const Color(0xFF3F3F46),
+      );
+
+  // ─── AMOLED Pitch Black ───────────────────────────────────────────────────
+  static ThemeData get darkAmoled => _buildTheme(
+        brightness: Brightness.dark,
+        scaffoldBg: Colors.black,
+        surface: const Color(0xFF0A0A0A),
+        cardBg: const Color(0xFF111111),
+        primaryText: const Color(0xFFF4F4F5),
+        secondaryText: const Color(0xFF71717A),
+        border: const Color(0xFF27272A),
+        divider: const Color(0xFF1F1F1F),
+      );
+
+  static ThemeData getTheme(String id) {
+    switch (id) {
+      case 'light_cream':  return lightCream;
+      case 'dark_grey':    return darkGrey;
+      case 'dark_amoled':  return darkAmoled;
+      case 'light_white':
+      default:             return lightWhite;
+    }
+  }
+
+  // Keep backwards compat
+  static ThemeData get lightTheme => lightWhite;
 }

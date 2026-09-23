@@ -269,7 +269,7 @@ class _SignupScreenState extends State<SignupScreen>
             text,
             style: TextStyle(
               fontSize: 12,
-              color: isMet ? AppTheme.primaryTextColor : color,
+              color: isMet ? Theme.of(context).colorScheme.onSurface : color,
             ),
           ),
         ],
@@ -633,11 +633,11 @@ class _SignupScreenState extends State<SignupScreen>
                                                           .size
                                                           .height *
                                                       0.75,
-                                                  decoration: const BoxDecoration(
+                                                  decoration: BoxDecoration(
                                                     color:
-                                                        AppTheme.surfaceColor,
+                                                        Theme.of(context).colorScheme.surface,
                                                     borderRadius:
-                                                        BorderRadius.vertical(
+                                                        const BorderRadius.vertical(
                                                           top: Radius.circular(
                                                             24,
                                                           ),

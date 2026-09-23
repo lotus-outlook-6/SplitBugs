@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/theme/theme_provider.dart';
 
 class AppearanceSettingsScreen extends StatefulWidget {
   const AppearanceSettingsScreen({super.key});
@@ -12,7 +14,6 @@ class AppearanceSettingsScreen extends StatefulWidget {
   State<AppearanceSettingsScreen> createState() => _AppearanceSettingsScreenState();
 }
 class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
-  String _selectedTheme = 'light_white'; // Default dummy state
 
   Widget _buildThemeCard({
     required String id,
@@ -29,7 +30,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
     Color? pillBorderColor,
     required Widget icon,
   }) {
-    bool isSelected = _selectedTheme == id;
+    bool isSelected = context.watch<ThemeProvider>().currentThemeId == id;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -51,9 +52,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
-                  setState(() {
-                    _selectedTheme = id;
-                  });
+                  context.read<ThemeProvider>().setTheme(id);
                 },
                 child: Column(
                   children: [
@@ -189,7 +188,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -205,17 +204,17 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface, size: 24),
                 onPressed: () {
                   context.pop();
                 },
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Appearance',
               style: TextStyle(
-                color: Color(0xFF1F1F1F),
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
@@ -233,7 +232,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
       body: ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       children: [
-        const Text('Customize how SplitBugs looks on this device.', style: TextStyle(color: Colors.grey, fontSize: 14)),
+        Text('Customize how SplitBugs looks on this device.', style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 14)),
         const SizedBox(height: 20),
         _buildThemeCard(
           id: 'system',
@@ -314,11 +313,11 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
           subtitle: 'Changes automatically',
           badgeText: 'Changes automatically',
           pillText: 'Time based shifts',
-          upperColor: const Color(0xFF111111),
-          lowerColor: Colors.black,
+          upperColor: const Color(0xFF4F46E5),
+          lowerColor: const Color(0xFF312E81),
           textColor: Colors.white,
-          subtitleColor: Colors.grey.shade600,
-          pillColor: Colors.black,
+          subtitleColor: Colors.white70,
+          pillColor: Colors.white.withValues(alpha: 0.15),
           pillBorderColor: Colors.white24,
           pillTextColor: Colors.white,
           icon: const Icon(Icons.access_time, color: Colors.white, size: 20),

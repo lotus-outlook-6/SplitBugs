@@ -36,6 +36,7 @@ class GroupsProvider with ChangeNotifier {
   Future<void> updateGroup(GroupModel group) async {
     final index = _groups.indexWhere((g) => g.id == group.id);
     if (index != -1) {
+      _groups = List.from(_groups);
       _groups[index] = group;
       notifyListeners();
       await _saveGroups();

@@ -12,24 +12,27 @@ import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
 
-  Widget _buildTypeIcon(String type) {
-    const color = Colors.black54;
+  Widget _buildTypeIcon(BuildContext context, String type) {
+    final color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
     switch (type) {
       case 'Trip':
-        return const HollowAirplaneIcon(color: color, size: 24, strokeWidth: 1.8);
+        return HollowAirplaneIcon(color: color, size: 24, strokeWidth: 1.8);
       case 'Home':
-        return const Icon(Icons.home_outlined, color: color, size: 24);
+        return Icon(Icons.home_outlined, color: color, size: 24);
       case 'Couple':
-        return const Icon(Icons.favorite_border, color: color, size: 24);
+        return Icon(Icons.favorite_border, color: color, size: 24);
       default:
-        return const Icon(Icons.list, color: color, size: 24);
+        return Icon(Icons.list, color: color, size: 24);
     }
   }
 
-  Widget _buildOverlappingAvatars(List<String> members) {
+  Widget _buildOverlappingAvatars(BuildContext context, List<String> members) {
     const int maxDisplay = 4;
     final displayMembers = members.take(maxDisplay).toList();
     final remaining = members.length - maxDisplay;
+    final surface = Theme.of(context).colorScheme.surface;
+    final divider = Theme.of(context).dividerColor;
+    final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -42,8 +45,8 @@ class GroupsScreen extends StatelessWidget {
               height: 32,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-                color: Colors.white,
+                border: Border.all(color: surface, width: 2),
+                color: surface,
               ),
               child: displayMembers[i].endsWith('(You)')
                   ? UserAvatar(
@@ -74,17 +77,13 @@ class GroupsScreen extends StatelessWidget {
               height: 32,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade300, width: 1.5),
+                color: surface,
+                border: Border.all(color: divider, width: 1.5),
               ),
               child: Center(
                 child: Text(
                   '+$remaining',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade700,
-                  ),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: secondary),
                 ),
               ),
             ),
@@ -100,18 +99,20 @@ class GroupsScreen extends StatelessWidget {
       body: Consumer<GroupsProvider>(
         builder: (context, groupsProvider, child) {
           final groups = groupsProvider.groups;
-          
+          final onSurface = Theme.of(context).colorScheme.onSurface;
+          final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+
           return Padding(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Overall, you are all settled up!',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1F1F1F),
+                    color: onSurface,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -124,12 +125,12 @@ class GroupsScreen extends StatelessWidget {
                     dashPattern: const [6.0, 4.0],
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-                    child: const Center(
+                    child: Center(
                       child: Text(
                         'No groups yet. Create one to get started!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Color(0xFF6B7280),
+                          color: secondary,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -143,15 +144,15 @@ class GroupsScreen extends StatelessWidget {
                       separatorBuilder: (context, index) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final group = groups[index];
-                        final groupColor = ColorUtils.getColorForString(group.name);
-                        
+                        final groupColor = ColorUtils.getColorForId(group.id);
+
                         return GestureDetector(
                           onTap: () {
                             context.go('/groups/${group.id}');
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              color: groupColor.withValues(alpha: 0.03), // Slight color tint
+                              color: groupColor.withValues(alpha: 0.03),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: groupColor.withValues(alpha: 0.1), width: 1),
                               boxShadow: [
@@ -190,27 +191,24 @@ class GroupsScreen extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         group.name,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w600,
-                                          color: Color(0xFF1F1F1F),
+                                          color: onSurface,
                                         ),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
-                                    _buildTypeIcon(group.type),
+                                    _buildTypeIcon(context, group.type),
                                   ],
                                 ),
                                 const SizedBox(height: 20),
                                 Text(
                                   '${group.members.length} member${group.members.length == 1 ? '' : 's'}',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    color: Color(0xFF4B5563),
-                                  ),
+                                  style: TextStyle(fontSize: 15, color: secondary),
                                 ),
                                 const SizedBox(height: 8),
-                                _buildOverlappingAvatars(group.members),
+                                _buildOverlappingAvatars(context, group.members),
                               ],
                             ),
                           ),

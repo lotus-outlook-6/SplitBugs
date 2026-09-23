@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/theme/theme_provider.dart';
 import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -47,6 +49,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final divider = Theme.of(context).dividerColor;
+    final onSurface = cs.onSurface;
+    final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       children: [
@@ -63,10 +70,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             Text(
               _userName,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF1F1F1F),
+                color: onSurface,
                 letterSpacing: -1.0,
                 height: 1.2,
               ),
@@ -77,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Colors.grey.shade600,
+                color: secondary,
               ),
             ),
             const SizedBox(height: 24),
@@ -98,24 +105,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   side: WidgetStateProperty.all(
-                    BorderSide(color: Colors.grey.withValues(alpha: 0.3)),
+                    BorderSide(color: divider),
                   ),
+                  foregroundColor: WidgetStateProperty.all(onSurface),
                   overlayColor: WidgetStateProperty.resolveWith<Color?>(
                     (Set<WidgetState> states) {
                       if (states.contains(WidgetState.hovered)) {
-                        return Colors.grey.withValues(alpha: 0.15); // Turns grey on hover
+                        return onSurface.withValues(alpha: 0.06);
                       }
                       if (states.contains(WidgetState.pressed)) {
-                        return Colors.grey.withValues(alpha: 0.25);
+                        return onSurface.withValues(alpha: 0.12);
                       }
-                      return null; // Defer to the widget's default.
+                      return null;
                     },
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'Edit Profile',
                   style: TextStyle(
-                    color: Color(0xFF1F1F1F),
+                    color: onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
@@ -123,129 +131,104 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: Colors.grey.withValues(alpha: 0.15),
-            ),
+            Divider(height: 1, thickness: 1, color: divider),
           ],
         ),
         const SizedBox(height: 32),
 
-          // Preferences Section
-          _buildSectionHeader('PREFERENCES'),
-          const SizedBox(height: 12),
-          _buildSettingsGroup([
-            _buildSettingsTile(context, Icons.notifications_outlined, 'Notification settings', route: '/settings/notifications'),
-            _buildSettingsTile(context, Icons.lock_outline, 'Security', route: '/settings/security'),
-            _buildSettingsTile(context, Icons.palette_outlined, 'Appearance', route: '/settings/appearance'),
-          ]),
-          const SizedBox(height: 32),
+        // Preferences Section
+        _buildSectionHeader(context, 'PREFERENCES'),
+        const SizedBox(height: 12),
+        _buildSettingsGroup(context, [
+          _buildSettingsTile(context, Icons.notifications_outlined, 'Notification settings', route: '/settings/notifications'),
+          _buildSettingsTile(context, Icons.lock_outline, 'Security', route: '/settings/security'),
+          _buildSettingsTile(context, Icons.palette_outlined, 'Appearance', route: '/settings/appearance'),
+        ]),
+        const SizedBox(height: 32),
 
-          // Feedback & Support Section
-          _buildSectionHeader('FEEDBACK & SUPPORT'),
-          const SizedBox(height: 12),
-          _buildSettingsGroup([
-            _buildSettingsTile(context, Icons.star_outline, 'Rate SplitBugs', isNavigable: false),
-            _buildSettingsTile(context, Icons.help_outline, 'Contact Support', route: '/settings/contact-support'),
-          ]),
-          const SizedBox(height: 32),
+        // Feedback & Support Section
+        _buildSectionHeader(context, 'FEEDBACK & SUPPORT'),
+        const SizedBox(height: 12),
+        _buildSettingsGroup(context, [
+          _buildSettingsTile(context, Icons.star_outline, 'Rate SplitBugs', isNavigable: false),
+          _buildSettingsTile(context, Icons.help_outline, 'Contact Support', route: '/settings/contact-support'),
+        ]),
+        const SizedBox(height: 32),
 
-          // Log Out Button
-          OutlinedButton(
-            onPressed: () {
-              context.go('/login');
-            },
-            style: ButtonStyle(
-              padding: WidgetStateProperty.all(const EdgeInsets.symmetric(vertical: 16)),
-              shape: WidgetStateProperty.all(
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              side: WidgetStateProperty.resolveWith<BorderSide>((states) {
-                if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
-                  return BorderSide(color: Colors.red.withValues(alpha: 0.3));
-                }
-                return BorderSide(color: Colors.grey.withValues(alpha: 0.3));
-              }),
-              overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                if (states.contains(WidgetState.hovered)) {
-                  return Colors.red.withValues(alpha: 0.08);
-                }
-                if (states.contains(WidgetState.pressed)) {
-                  return Colors.red.withValues(alpha: 0.15);
-                }
-                return null;
-              }),
-              foregroundColor: WidgetStateProperty.all(Colors.red),
+        // Log Out Button
+        OutlinedButton(
+          onPressed: () {
+            context.go('/login');
+          },
+          style: ButtonStyle(
+            padding: WidgetStateProperty.all(const EdgeInsets.symmetric(vertical: 16)),
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text(
-              'Log out',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            side: WidgetStateProperty.resolveWith<BorderSide>((states) {
+              if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
+                return BorderSide(color: Colors.red.withValues(alpha: 0.4));
+              }
+              return BorderSide(color: divider);
+            }),
+            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+              if (states.contains(WidgetState.hovered)) return Colors.red.withValues(alpha: 0.08);
+              if (states.contains(WidgetState.pressed)) return Colors.red.withValues(alpha: 0.15);
+              return null;
+            }),
+            foregroundColor: WidgetStateProperty.all(Colors.red),
           ),
-          const SizedBox(height: 48),
+          child: const Text('Log out', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+        ),
+        const SizedBox(height: 48),
 
-          // Footer
-          Column(
-            children: [
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    color: Colors.grey, 
-                    fontSize: 14
+        // Footer
+        Column(
+          children: [
+            RichText(
+              text: TextSpan(
+                style: TextStyle(fontFamily: 'Plus Jakarta Sans', color: secondary, fontSize: 14),
+                children: [
+                  const TextSpan(text: 'Made with '),
+                  const TextSpan(text: '❤️', style: TextStyle(fontSize: 12)),
+                  const TextSpan(text: ' by '),
+                  TextSpan(
+                    text: 'Lotus Outlook 6',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: onSurface),
                   ),
-                  children: [
-                    TextSpan(text: 'Made with '),
-                    TextSpan(text: '❤️', style: TextStyle(fontSize: 12)),
-                    TextSpan(text: ' by '),
-                    TextSpan(
-                      text: 'Lotus Outlook 6', 
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1F1F1F)),
-                    ),
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Privacy Policy',
-                style: TextStyle(
-                  color: AppTheme.brandColor, 
-                  fontSize: 14, 
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'v1.0.0',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-        ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Privacy Policy',
+              style: TextStyle(color: AppTheme.brandColor, fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 12),
+            Text('v1.0.0', style: TextStyle(color: secondary, fontSize: 12)),
+          ],
+        ),
+        const SizedBox(height: 24),
+      ],
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: Colors.grey,
+        color: Theme.of(context).textTheme.bodySmall?.color,
         letterSpacing: 1.2,
       ),
     );
   }
 
-  Widget _buildSettingsGroup(List<Widget> tiles) {
+  Widget _buildSettingsGroup(BuildContext context, List<Widget> tiles) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(16),
       ),
       child: ClipRRect(
@@ -255,16 +238,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             final int index = entry.key;
             final Widget tile = entry.value;
             final bool isLast = index == tiles.length - 1;
-            
             return Column(
               children: [
                 tile,
-                if (!isLast)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: Colors.grey.withValues(alpha: 0.2),
-                  ),
+                if (!isLast) Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
               ],
             );
           }).toList(),
@@ -274,34 +251,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildSettingsTile(BuildContext context, IconData icon, String title, {bool isNavigable = true, String? route}) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        hoverColor: Colors.grey.withValues(alpha: 0.1),
+        hoverColor: onSurface.withValues(alpha: 0.05),
         splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
-        highlightColor: Colors.grey.withValues(alpha: 0.15),
+        highlightColor: onSurface.withValues(alpha: 0.08),
         onTap: () {
-          if (isNavigable && route != null) {
-            context.go(route);
-          }
+          if (isNavigable && route != null) context.go(route);
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Row(
             children: [
-              Icon(icon, color: const Color(0xFF1F1F1F).withValues(alpha: 0.7), size: 24),
+              Icon(icon, color: onSurface.withValues(alpha: 0.75), size: 24),
               const SizedBox(width: 16),
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF1F1F1F),
-                  ),
-                ),
+                child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: onSurface)),
               ),
-              Icon(Icons.chevron_right, color: Colors.grey.withValues(alpha: 0.5), size: 20),
+              Icon(Icons.chevron_right, color: onSurface.withValues(alpha: 0.35), size: 20),
             ],
           ),
         ),
@@ -309,4 +278,3 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
-

@@ -22,10 +22,22 @@ class ColorUtils {
   static Color getColorForString(String text) {
     if (text.trim().isEmpty) return Colors.grey.shade400;
     
-    // Hash code based on the string characters
+    // Hash code based on the first word for stability while typing
+    final String firstWord = text.trim().split(' ')[0].toUpperCase();
     int hash = 0;
-    for (int i = 0; i < text.length; i++) {
-      hash = 31 * hash + text.codeUnitAt(i);
+    for (int i = 0; i < firstWord.length; i++) {
+      hash = 31 * hash + firstWord.codeUnitAt(i);
+    }
+    
+    return googleColors[hash.abs() % googleColors.length];
+  }
+
+  static Color getColorForId(String id) {
+    if (id.trim().isEmpty) return googleColors[0];
+    
+    int hash = 0;
+    for (int i = 0; i < id.length; i++) {
+      hash = 31 * hash + id.codeUnitAt(i);
     }
     
     return googleColors[hash.abs() % googleColors.length];

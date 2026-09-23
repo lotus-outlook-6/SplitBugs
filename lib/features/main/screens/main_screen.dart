@@ -172,9 +172,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               // 2. White background block during morph
               if (_isCreatingGroup)
                 Positioned.fill(
-                  child: const IgnorePointer(
+                  child: IgnorePointer(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.white),
+                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
                     ),
                   ),
                 ),
@@ -415,14 +415,14 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         ];
         break;
       case 1:
-        title = const Text('Activity', key: ValueKey('activity_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+        title = const Text('Activity', key: ValueKey('activity_title'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700));
         actions = [
           _buildActionIcon(Icons.search, onPressed: () { setState(() => _isSearching = true); }),
         ];
         break;
       case 2:
       default:
-        title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(color: Color(0xFF1F1F1F), fontSize: 24, fontWeight: FontWeight.w700));
+        title = const Text('Account Settings', key: ValueKey('settings_title'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700));
         actions = [];
         break;
     }
@@ -480,7 +480,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             ),
           ),
           Container(
-            color: Colors.grey.withValues(alpha: 0.2),
+            color: Theme.of(context).dividerColor,
             height: 1.0,
           ),
         ],
@@ -494,10 +494,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
       ),
       child: IconButton(
-        icon: Icon(icon, color: const Color(0xFF1F1F1F), size: 24),
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onSurface, size: 24),
         onPressed: onPressed ?? () {},
         splashRadius: 22,
       ),

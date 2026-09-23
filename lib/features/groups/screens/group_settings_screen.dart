@@ -89,9 +89,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                 child: Chip(
                                   label: Text(
                                     member,
-                                    style: TextStyle(color: isAdmin ? Colors.white : Colors.black87, fontSize: 13),
+                                    style: TextStyle(color: isAdmin ? Colors.white : null, fontSize: 13),
                                   ),
-                                  backgroundColor: isAdmin ? const Color(0xFF1E1E1E) : Colors.grey.shade200,
+                                  backgroundColor: isAdmin ? AppTheme.brandColor : Colors.grey.shade200,
                                   side: BorderSide.none,
                                 ),
                               );
@@ -102,7 +102,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                 padding: const EdgeInsets.only(right: 8.0),
                                 child: Chip(
                                   label: Text(member, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                                  backgroundColor: const Color(0xFF1E1E1E),
+                                  backgroundColor: AppTheme.brandColor,
                                   deleteIcon: const Icon(Icons.close, color: Colors.white, size: 16),
                                   onDeleted: () {
                                     setState(() {
@@ -174,7 +174,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                           Navigator.pop(context);
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1E1E1E),
+                          backgroundColor: AppTheme.brandColor,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -203,13 +203,16 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         String searchQuery = '';
         return StatefulBuilder(
           builder: (context, setState) {
-            final displayedMembers = group.sortedMembers.where((member) {
-              final isMe = member.endsWith('(You)');
-              final displayName = isMe 
-                  ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
-                  : member;
-              return displayName.toLowerCase().contains(searchQuery.toLowerCase());
-            }).toList();
+            return Consumer<GroupsProvider>(
+              builder: (context, groupsProvider, child) {
+                final currentGroup = groupsProvider.groups.firstWhere((g) => g.id == group.id, orElse: () => group);
+                final displayedMembers = currentGroup.sortedMembers.where((member) {
+                  final isMe = member.endsWith('(You)');
+                  final displayName = isMe 
+                      ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
+                      : member;
+                  return displayName.toLowerCase().contains(searchQuery.toLowerCase());
+                }).toList();
 
             return Padding(
               padding: EdgeInsets.only(
@@ -264,6 +267,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                             final displayName = isMe ? '$rawName (You)' : rawName;
                             
                             return Container(
+                              key: ValueKey(member),
                               margin: const EdgeInsets.only(bottom: 8),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFAFAFA),
@@ -290,7 +294,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                       ),
                                 title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                                 subtitle: Text(
-                                  member == group.members[0] ? 'Admin' : (group.roles[member] ?? 'Viewer'),
+                                  member == currentGroup.members[0] ? 'Admin' : (currentGroup.roles[member] ?? 'Viewer'),
                                   style: TextStyle(color: Colors.grey.shade500, fontSize: 13)
                                 ),
                                 trailing: Row(
@@ -310,16 +314,14 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                         ),
                                       ],
                                     ),
-                                    if (member != group.members[0]) ...[
+                                    if (member != currentGroup.members[0]) ...[
                                       const SizedBox(width: 8),
                                       IconButton(
                                         icon: const Icon(Icons.more_vert, color: Colors.grey),
                                         onPressed: () {
-                                          final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
-                                          _showInviteMemberDialog(context, group, groupsProvider, rawName);
+                                          // We can use the groupsProvider from Consumer!
+                                          _showInviteMemberDialog(context, currentGroup, groupsProvider, member);
                                         },
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
                                       ),
                                     ],
                                   ],
@@ -333,6 +335,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         );
@@ -402,148 +406,116 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      isRoleDropdownOpen = !isRoleDropdownOpen;
-                    });
-                  },
-                  child: Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return PopupMenuButton<String>(
+                      position: PopupMenuPosition.under,
                       color: Colors.white,
-                      border: Border.all(
-                        color: isRoleDropdownOpen ? const Color(0xFF6366F1) : Colors.grey.withValues(alpha: 0.2),
-                        width: isRoleDropdownOpen ? 1.5 : 1,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                        maxWidth: constraints.maxWidth,
                       ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          selectedRole == 'Editor' 
-                              ? 'Editor (Can add expenses)' 
-                              : selectedRole == 'Admin' 
-                                  ? 'Admin (Full access)' 
-                                  : 'Viewer (Read-only)',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
-                        ),
-                        AnimatedRotation(
-                          turns: isRoleDropdownOpen ? 0.5 : 0.0,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOutCubic,
-                          child: const Icon(Icons.keyboard_arrow_down, color: Colors.black, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                ClipRect(
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: isRoleDropdownOpen
-                        ? Container(
-                            margin: const EdgeInsets.only(top: 8),
+                      offset: const Offset(0, 8),
+                      onSelected: (value) {
+                        setState(() {
+                          selectedRole = value;
+                        });
+                      },
+                      itemBuilder: (context) => ['Editor', 'Admin', 'Viewer'].map((role) {
+                        final isSelected = selectedRole == role;
+                        final roleText = role == 'Editor' 
+                            ? 'Editor (Can add expenses)' 
+                            : role == 'Admin' 
+                                ? 'Admin (Full access)' 
+                                : 'Viewer (Read-only)';
+                        return PopupMenuItem<String>(
+                          value: role,
+                          padding: EdgeInsets.zero,
+                          height: 0,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                              color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: role != 'Viewer' ? Colors.grey.withValues(alpha: 0.1) : Colors.transparent,
                                 ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: ['Editor', 'Admin', 'Viewer'].map((role) {
-                                  final isSelected = selectedRole == role;
-                                  final roleText = role == 'Editor' 
-                                      ? 'Editor (Can add expenses)' 
-                                      : role == 'Admin' 
-                                          ? 'Admin (Full access)' 
-                                          : 'Viewer (Read-only)';
-                                  return Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          selectedRole = role;
-                                          isRoleDropdownOpen = false;
-                                        });
-                                      },
-                                      child: Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
-                                          border: Border(
-                                            bottom: BorderSide(
-                                              color: role != 'Viewer' ? Colors.grey.withValues(alpha: 0.1) : Colors.transparent,
-                                            ),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              roleText,
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                                color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1F1F1F),
-                                              ),
-                                            ),
-                                            if (isSelected)
-                                              const Icon(Icons.check, color: const Color(0xFF6366F1), size: 18),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
                               ),
                             ),
-                          )
-                        : const SizedBox(width: double.infinity, height: 0),
-                  ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  roleText,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                    color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1F1F1F),
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(Icons.check, color: Color(0xFF6366F1), size: 18),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              selectedRole == 'Editor' 
+                                  ? 'Editor (Can add expenses)' 
+                                  : selectedRole == 'Admin' 
+                                      ? 'Admin (Full access)' 
+                                      : 'Viewer (Read-only)',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                            ),
+                            const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 20),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
                 ),
                 const SizedBox(height: 32),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    GestureDetector(
-                      onTap: () {
+                    TextButton.icon(
+                      onPressed: () {
                         final updatedMembers = List<String>.from(group.members)..remove(memberName);
                         final updatedRoles = Map<String, String>.from(group.roles)..remove(memberName);
                         groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
                         Navigator.pop(context);
                       },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                        color: Colors.transparent,
-                        child: Row(
-                          children: [
-                            const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
-                            const SizedBox(width: 4),
-                            const Text('Remove', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
-                          ],
-                        ),
+                      icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+                      label: const Text('Remove', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     Row(
                       children: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Cancel', style: TextStyle(color: Colors.grey, fontSize: 15)),
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
@@ -600,20 +572,20 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           return const Scaffold(body: Center(child: Text('Group not found')));
         }
 
-        final groupColor = ColorUtils.getColorForString(group.name);
+        final groupColor = ColorUtils.getColorForId(group.id);
 
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: null,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: null,
             elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.black87),
+              icon: const Icon(Icons.arrow_back, color: null),
               onPressed: () => context.pop(),
             ),
             title: const Text(
               'Group settings',
-              style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(color: null, fontWeight: FontWeight.bold, fontSize: 18),
             ),
           ),
           body: Column(
@@ -683,23 +655,27 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    InkWell(
-                      onTap: () => _showManageMembersDialog(context, group, groupsProvider),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.person_add_outlined, color: Colors.black87),
-                            const SizedBox(width: 16),
+                    Transform.translate(
+                      offset: const Offset(-12, 0),
+                      child: InkWell(
+                        onTap: () => _showManageMembersDialog(context, group, groupsProvider),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.person_add_outlined, color: null),
+                              const SizedBox(width: 16),
                             Text(
-                              'Add more members',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.grey.shade800,
-                                fontWeight: FontWeight.w500,
+                                'Add more members',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.grey.shade800,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -716,6 +692,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       final memberColor = ColorUtils.getColorForString(rawName);
 
                       return Container(
+                        key: ValueKey(member),
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFAFAFA),
@@ -760,9 +737,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                 const SizedBox(width: 8),
                                 IconButton(
                                   icon: const Icon(Icons.more_vert, color: Colors.grey),
-                                  onPressed: () => _showInviteMemberDialog(context, group, groupsProvider, rawName),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
+                                  onPressed: () => _showInviteMemberDialog(context, group, groupsProvider, member),
                                 ),
                               ],
                             ],

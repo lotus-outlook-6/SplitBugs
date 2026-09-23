@@ -88,9 +88,10 @@ class GroupDetailsScreen extends StatelessWidget {
                               : member;
                           
                           return Container(
+                            key: ValueKey(member),
                             margin: const EdgeInsets.only(bottom: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFAFAFA),
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: ListTile(
@@ -135,8 +136,13 @@ class GroupDetailsScreen extends StatelessWidget {
                                     ],
                                   ),
                                   if (member != group.members[0]) ...[
-                                    const SizedBox(width: 8),
-                                    const Icon(Icons.more_vert, color: Colors.grey),
+                                    IconButton(
+                                      icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
+                                      onPressed: () {
+                                        final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
+                                        _showInviteMemberDialog(context, group, groupsProvider, member);
+                                      },
+                                    ),
                                   ],
                                 ],
                               ),
@@ -155,6 +161,222 @@ class GroupDetailsScreen extends StatelessWidget {
       },
     );
   }
+
+  void _showInviteMemberDialog(BuildContext context, GroupModel group, GroupsProvider groupsProvider, String memberName) {
+    String selectedRole = group.roles[memberName] ?? 'Viewer';
+    final TextEditingController emailController = TextEditingController();
+    String? emailError;
+    bool isRoleDropdownOpen = false;
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            final bool hasEmail = emailController.text.trim().isNotEmpty;
+            return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Invite Member',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Email Address',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: emailController,
+                  onChanged: (value) {
+                    setState(() {
+                      emailError = null; // Clear error on typing
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: "Friend's email",
+                    errorText: emailError,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: Colors.grey.shade200),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Role',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return PopupMenuButton<String>(
+                      position: PopupMenuPosition.under,
+                      color: Colors.white,
+                      elevation: 8,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                        maxWidth: constraints.maxWidth,
+                      ),
+                      offset: const Offset(0, 8),
+                      onSelected: (value) {
+                        setState(() {
+                          selectedRole = value;
+                        });
+                      },
+                      itemBuilder: (context) => ['Editor', 'Admin', 'Viewer'].map((role) {
+                        final isSelected = selectedRole == role;
+                        final roleText = role == 'Editor' 
+                            ? 'Editor (Can add expenses)' 
+                            : role == 'Admin' 
+                                ? 'Admin (Full access)' 
+                                : 'Viewer (Read-only)';
+                        return PopupMenuItem<String>(
+                          value: role,
+                          padding: EdgeInsets.zero,
+                          height: 0,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: role != 'Viewer' ? Colors.grey.withValues(alpha: 0.1) : Colors.transparent,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  roleText,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                    color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1F1F1F),
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(Icons.check, color: Color(0xFF6366F1), size: 18),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              selectedRole == 'Editor' 
+                                  ? 'Editor (Can add expenses)' 
+                                  : selectedRole == 'Admin' 
+                                      ? 'Admin (Full access)' 
+                                      : 'Viewer (Read-only)',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                            ),
+                            const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 20),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                ),
+                const SizedBox(height: 32),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        final updatedMembers = List<String>.from(group.members)..remove(memberName);
+                        final updatedRoles = Map<String, String>.from(group.roles)..remove(memberName);
+                        groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+                      label: const Text('Remove', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Cancel', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () {
+                            if (hasEmail) {
+                              final email = emailController.text.trim();
+                              final bool isValid = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
+                              if (!isValid) {
+                                setState(() {
+                                  emailError = 'Please enter a valid email address';
+                                });
+                                return;
+                              }
+                            }
+                            
+                            final updatedRoles = Map<String, String>.from(group.roles);
+                            updatedRoles[memberName] = selectedRole;
+                            groupsProvider.updateGroup(group.copyWith(roles: updatedRoles));
+                            Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF6366F1), // Purple-blue button color from mockup
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            elevation: 0,
+                          ),
+                          child: Text(hasEmail ? 'Send Invite' : 'Save'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+            );
+          },
+        );
+      },
+    );
+  }
+
 
   Widget _buildTypeBackgroundIcon(String type) {
     IconData iconData;
@@ -291,9 +513,9 @@ class GroupDetailsScreen extends StatelessWidget {
         children: [
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: Theme.of(context).dividerColor),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -305,12 +527,12 @@ class GroupDetailsScreen extends StatelessWidget {
             child: InkWell(
               onTap: () {},
               borderRadius: BorderRadius.circular(24),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Text(
                   'Settle Up',
                   style: TextStyle(
-                    color: Colors.black,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
@@ -321,7 +543,7 @@ class GroupDetailsScreen extends StatelessWidget {
           const SizedBox(width: 12),
           Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF1F1F1F),
+              color: Theme.of(context).colorScheme.onSurface,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
@@ -365,55 +587,55 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBalancesCard() {
+  Widget _buildBalancesCard(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Balances',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
+          Text(
             'No balances to settle right now.',
-            style: TextStyle(color: Colors.grey, fontSize: 15),
+            style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 15),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCommentsCard(Color groupColor) {
+  Widget _buildCommentsCard(BuildContext context, Color groupColor) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(20),
+          Padding(
+            padding: const EdgeInsets.all(20),
             child: Text(
               'Comments',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),
@@ -432,7 +654,7 @@ class GroupDetailsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: Theme.of(context).dividerColor),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Row(
@@ -476,13 +698,13 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActivityCard() {
+  Widget _buildActivityCard(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,18 +714,18 @@ class GroupDetailsScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Activity',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: Colors.grey.shade200),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 64),
             child: Center(
@@ -536,10 +758,10 @@ class GroupDetailsScreen extends StatelessWidget {
           );
         }
 
-        final groupColor = ColorUtils.getColorForString(group.name);
+        final groupColor = ColorUtils.getColorForId(group.id);
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF9FAFB), // Very light grey background
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -551,11 +773,11 @@ class GroupDetailsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       _buildActionButtons(context, group),
-                      _buildBalancesCard(),
+                      _buildBalancesCard(context),
                       const SizedBox(height: 16),
-                      _buildCommentsCard(groupColor),
+                      _buildCommentsCard(context, groupColor),
                       const SizedBox(height: 16),
-                      _buildActivityCard(),
+                      _buildActivityCard(context),
                       const SizedBox(height: 32),
                     ],
                   ),
