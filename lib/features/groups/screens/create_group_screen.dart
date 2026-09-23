@@ -10,7 +10,9 @@ import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
-  const CreateGroupScreen({super.key, required this.onClose});
+  final GroupModel? existingGroup;
+  
+  const CreateGroupScreen({super.key, required this.onClose, this.existingGroup});
 
   @override
   State<CreateGroupScreen> createState() => _CreateGroupScreenState();
@@ -44,9 +46,28 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    final myName = StorageService.getString('user_name');
-    final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
-    _members.add('$displayName (You)');
+    
+    if (widget.existingGroup != null) {
+      _groupName = widget.existingGroup!.name;
+      _groupNameController.text = _groupName;
+      _selectedType = widget.existingGroup!.type;
+      _selectedCurrency = widget.existingGroup!.currency;
+      _members.addAll(widget.existingGroup!.members);
+      _startDate = widget.existingGroup!.startDate;
+      _endDate = widget.existingGroup!.endDate;
+      _isTripDatesEnabled = _startDate != null;
+      if (_startDate != null) {
+        _startDateController.text = '${_startDate!.day}/${_startDate!.month}/${_startDate!.year}';
+      }
+      if (_endDate != null) {
+        _endDateController.text = '${_endDate!.day}/${_endDate!.month}/${_endDate!.year}';
+      }
+      _avatarColor = ColorUtils.getColorForString(_groupName.trim());
+    } else {
+      final myName = StorageService.getString('user_name');
+      final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
+      _members.add('$displayName (You)');
+    }
 
     _animationController = AnimationController(
       vsync: this,
@@ -66,7 +87,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         if (text.trim().isEmpty) {
           _avatarColor = Colors.grey.shade100;
         } else {
-          _avatarColor = ColorUtils.getColorForString(text.trim().substring(0, 1).toUpperCase());
+          _avatarColor = ColorUtils.getColorForString(text.trim());
         }
       });
     });
@@ -241,18 +262,38 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       return;
     }
     
-    final newGroup = GroupModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      name: _groupName.trim(),
-      type: _selectedType,
-      currency: _selectedCurrency,
-      members: _members,
-      createdAt: DateTime.now(),
-      startDate: _isTripDatesEnabled ? _startDate : null,
-      endDate: _isTripDatesEnabled ? _endDate : null,
-    );
-
-    context.read<GroupsProvider>().addGroup(newGroup);
+    final groupsProvider = context.read<GroupsProvider>();
+    if (widget.existingGroup != null) {
+      final updatedRoles = Map<String, String>.from(widget.existingGroup!.roles);
+      for (var m in _members) {
+        if (!updatedRoles.containsKey(m)) {
+          updatedRoles[m] = 'Viewer';
+        }
+      }
+      final updatedGroup = widget.existingGroup!.copyWith(
+        name: _groupName.trim(),
+        type: _selectedType,
+        currency: _selectedCurrency,
+        members: _members,
+        roles: updatedRoles,
+        startDate: _isTripDatesEnabled ? _startDate : null,
+        endDate: _isTripDatesEnabled ? _endDate : null,
+      );
+      groupsProvider.updateGroup(updatedGroup);
+    } else {
+      final newGroup = GroupModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: _groupName.trim(),
+        type: _selectedType,
+        currency: _selectedCurrency,
+        members: _members,
+        roles: { for (var m in _members) m : (m == _members[0] ? 'Admin' : 'Viewer') },
+        createdAt: DateTime.now(),
+        startDate: _isTripDatesEnabled ? _startDate : null,
+        endDate: _isTripDatesEnabled ? _endDate : null,
+      );
+      groupsProvider.addGroup(newGroup);
+    }
     widget.onClose();
   }
 
@@ -280,9 +321,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                 icon: const Icon(Icons.close, color: Colors.black),
                 onPressed: widget.onClose,
               ),
-              const Text(
-                'Create a group',
-                style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.w600),
+              Text(
+                widget.existingGroup != null ? 'Edit your group' : 'Create a group',
+                style: const TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.w600),
               ),
               TextButton(
                 onPressed: _saveGroup,
@@ -649,6 +690,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
             children: [
               const Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
               const SizedBox(height: 12),
+
               CompositedTransformTarget(
                 link: _currencyLayerLink,
                 child: GestureDetector(

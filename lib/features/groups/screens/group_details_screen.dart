@@ -26,7 +26,7 @@ class GroupDetailsScreen extends StatelessWidget {
         String searchQuery = '';
         return StatefulBuilder(
           builder: (context, setState) {
-            final displayedMembers = group.members.where((member) {
+            final displayedMembers = group.sortedMembers.where((member) {
               final isMe = member.endsWith('(You)');
               final displayName = isMe 
                   ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
@@ -43,7 +43,16 @@ class GroupDetailsScreen extends StatelessWidget {
                   height: MediaQuery.of(context).size.height * 0.7,
                   child: Column(
                     children: [
-                    const SizedBox(height: 16),
+                      Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(top: 12, bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                     const Text(
                       'Group Members',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -67,6 +76,7 @@ class GroupDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     Flexible(
                       child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
                         shrinkWrap: true,
                         itemCount: displayedMembers.length,
                         itemBuilder: (context, index) {
@@ -77,25 +87,60 @@ class GroupDetailsScreen extends StatelessWidget {
                               ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
                               : member;
                           
-                          return ListTile(
-                            leading: isMe 
-                              ? UserAvatar(
-                                  radius: 20,
-                                  name: StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim(),
-                                  base64Image: StorageService.getString('user_pfp_base64'),
-                                  themeColorHex: StorageService.getString('user_pfp_color'),
-                                )
-                              : CircleAvatar(
-                                  backgroundColor: memberColor.withValues(alpha: 0.15),
-                                  child: Text(
-                                    member.isNotEmpty ? member[0].toUpperCase() : '?',
-                                    style: TextStyle(
-                                      color: memberColor,
-                                      fontWeight: FontWeight.bold,
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFAFAFA),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                              leading: isMe 
+                                  ? UserAvatar(
+                                      radius: 20,
+                                      name: StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim(),
+                                      base64Image: StorageService.getString('user_pfp_base64'),
+                                      themeColorHex: StorageService.getString('user_pfp_color'),
+                                    )
+                                  : CircleAvatar(
+                                      backgroundColor: memberColor.withValues(alpha: 0.15),
+                                      child: Text(
+                                        member.isNotEmpty ? member[0].toUpperCase() : '?',
+                                        style: TextStyle(
+                                          color: memberColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
+                              title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                              subtitle: Text(
+                                member == group.members[0] ? 'Admin' : (group.roles[member] ?? 'Viewer'),
+                                style: TextStyle(color: Colors.grey.shade500, fontSize: 13)
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'SETTLED UP',
+                                        style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold),
+                                      ),
+                                      const Text(
+                                        '₹0.00',
+                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                            title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                  if (member != group.members[0]) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(Icons.more_vert, color: Colors.grey),
+                                  ],
+                                ],
+                              ),
+                            ),
                           );
                         },
                       ),
