@@ -221,7 +221,10 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
               child: SafeArea(
                 child: Container(
                   height: MediaQuery.of(context).size.height * 0.7,
-                  child: Column(
+                  child: ScaffoldMessenger(
+                    child: Scaffold(
+                      backgroundColor: Colors.transparent,
+                      body: Column(
                     children: [
                       Container(
                         width: 40,
@@ -335,7 +338,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   ),
                 ),
               ),
-            );
+            ),
+          ),
+        );
               },
             );
           },
@@ -344,14 +349,15 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     );
   }
 
-  void _showInviteMemberDialog(BuildContext context, GroupModel group, GroupsProvider groupsProvider, String memberName) {
-    String selectedRole = group.roles[memberName] ?? 'Viewer';
+  void _showInviteMemberDialog(BuildContext parentContext, GroupModel group, GroupsProvider groupsProvider, String memberName) {
+    final String initialRole = group.roles[memberName] ?? 'Viewer';
+    String selectedRole = initialRole;
     final TextEditingController emailController = TextEditingController();
     String? emailError;
     bool isRoleDropdownOpen = false;
 
     showDialog(
-      context: context,
+      context: parentContext,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
@@ -498,6 +504,14 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         final updatedMembers = List<String>.from(group.members)..remove(memberName);
                         final updatedRoles = Map<String, String>.from(group.roles)..remove(memberName);
                         groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
+                        ScaffoldMessenger.of(parentContext).showSnackBar(
+                          SnackBar(
+                            content: Text('$memberName removed from group'),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: const Color(0xFFEF4444),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
                         Navigator.pop(context);
                       },
                       icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
@@ -534,6 +548,24 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                             final updatedRoles = Map<String, String>.from(group.roles);
                             updatedRoles[memberName] = selectedRole;
                             groupsProvider.updateGroup(group.copyWith(roles: updatedRoles));
+                            int getRoleLevel(String role) {
+                              if (role == 'Admin') return 3;
+                              if (role == 'Editor') return 2;
+                              return 1;
+                            }
+                            int oldLevel = getRoleLevel(initialRole);
+                            int newLevel = getRoleLevel(selectedRole);
+                            bool isUpgrade = newLevel > oldLevel;
+                            Color snackBarColor = isUpgrade ? const Color(0xFF10B981) : Colors.black87;
+
+                            ScaffoldMessenger.of(parentContext).showSnackBar(
+                              SnackBar(
+                                content: Text('$memberName is now $selectedRole'),
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: snackBarColor,
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
                             Navigator.pop(context);
                           },
                           style: ElevatedButton.styleFrom(
