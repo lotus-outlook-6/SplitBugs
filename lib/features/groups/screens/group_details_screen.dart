@@ -26,13 +26,16 @@ class GroupDetailsScreen extends StatelessWidget {
         String searchQuery = '';
         return StatefulBuilder(
           builder: (context, setState) {
-            final displayedMembers = group.sortedMembers.where((member) {
-              final isMe = member.endsWith('(You)');
-              final displayName = isMe 
-                  ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
-                  : member;
-              return displayName.toLowerCase().contains(searchQuery.toLowerCase());
-            }).toList();
+            return Consumer<GroupsProvider>(
+              builder: (context, groupsProvider, child) {
+                final currentGroup = groupsProvider.groups.firstWhere((g) => g.id == group.id, orElse: () => group);
+                final displayedMembers = currentGroup.sortedMembers.where((member) {
+                  final isMe = member.endsWith('(You)');
+                  final displayName = isMe 
+                      ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
+                      : member;
+                  return displayName.toLowerCase().contains(searchQuery.toLowerCase());
+                }).toList();
 
             return Padding(
               padding: EdgeInsets.only(
@@ -115,7 +118,7 @@ class GroupDetailsScreen extends StatelessWidget {
                                     ),
                               title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                               subtitle: Text(
-                                member == group.members[0] ? 'Admin' : (group.roles[member] ?? 'Viewer'),
+                                member == currentGroup.members[0] ? 'Admin' : (currentGroup.roles[member] ?? 'Viewer'),
                                 style: TextStyle(color: Colors.grey.shade500, fontSize: 13)
                               ),
                               trailing: Row(
@@ -135,12 +138,11 @@ class GroupDetailsScreen extends StatelessWidget {
                                       ),
                                     ],
                                   ),
-                                  if (member != group.members[0]) ...[
+                                  if (member != currentGroup.members[0]) ...[
                                     IconButton(
                                       icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
                                       onPressed: () {
-                                        final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
-                                        _showInviteMemberDialog(context, group, groupsProvider, member);
+                                        _showInviteMemberDialog(context, currentGroup, groupsProvider, member);
                                       },
                                     ),
                                   ],
@@ -155,6 +157,8 @@ class GroupDetailsScreen extends StatelessWidget {
                 ),
               ),
               ),
+            );
+              },
             );
           },
         );
