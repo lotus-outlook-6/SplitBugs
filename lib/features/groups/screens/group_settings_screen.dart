@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -504,6 +505,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         final updatedMembers = List<String>.from(group.members)..remove(memberName);
                         final updatedRoles = Map<String, String>.from(group.roles)..remove(memberName);
                         groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
+                        
+                        final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+                        activityProvider.logActivity(group.id, 'You removed $memberName from the group');
                         ScaffoldMessenger.of(parentContext).showSnackBar(
                           SnackBar(
                             content: Text('$memberName removed from group'),
@@ -566,6 +570,13 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                 duration: const Duration(seconds: 2),
                               ),
                             );
+                            
+                            if (oldLevel != newLevel) {
+                              final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+                              final actionText = isUpgrade ? 'upgraded' : 'downgraded';
+                              activityProvider.logActivity(group.id, 'You $actionText $memberName to $selectedRole');
+                            }
+
                             Navigator.pop(context);
                           },
                           style: ElevatedButton.styleFrom(

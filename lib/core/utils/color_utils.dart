@@ -19,6 +19,20 @@ class ColorUtils {
     const Color(0xFFFB8C00), // Material Orange
   ];
 
+  static Color getColorForGroupType(String type) {
+    switch (type.toLowerCase()) {
+      case 'trip':
+        return const Color(0xFF5C6BC0); // Indigo
+      case 'home':
+        return const Color(0xFF65A30D); // Green
+      case 'couple':
+        return const Color(0xFFDB2777); // Pink
+      case 'other':
+      default:
+        return const Color(0xFFEA580C); // Orange
+    }
+  }
+
   static Color getColorForString(String text) {
     if (text.trim().isEmpty) return Colors.grey.shade400;
     
@@ -32,7 +46,11 @@ class ColorUtils {
     return googleColors[hash.abs() % googleColors.length];
   }
 
-  static Color getColorForId(String id) {
+  static Color getColorForId(String id, {String? type}) {
+    if (type != null && type.isNotEmpty) {
+      return getColorForGroupType(type);
+    }
+    
     if (id.trim().isEmpty) return googleColors[0];
     
     int hash = 0;
@@ -43,3 +61,4 @@ class ColorUtils {
     return googleColors[hash.abs() % googleColors.length];
   }
 }
+

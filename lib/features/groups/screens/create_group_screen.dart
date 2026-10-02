@@ -70,7 +70,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
       _members.add('$displayName (You)');
     }
-    _avatarColor = ColorUtils.getColorForId(_groupId);
+    if (widget.existingGroup != null) {
+      _avatarColor = ColorUtils.getColorForId(_groupId, type: widget.existingGroup!.type);
+    } else {
+      _avatarColor = ColorUtils.getColorForGroupType(_selectedType);
+    }
 
     _animationController = AnimationController(
       vsync: this,
@@ -86,9 +90,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     _groupNameController.addListener(() {
       final text = _groupNameController.text;
       setState(() {
-        if (_groupName.trim().isEmpty && text.trim().isNotEmpty) {
-          _avatarColor = ColorUtils.googleColors[Random().nextInt(ColorUtils.googleColors.length)];
-        }
         _groupName = text;
       });
     });
@@ -180,6 +181,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         onTap: () {
           setState(() {
             _selectedType = type;
+            _avatarColor = ColorUtils.getColorForGroupType(type);
           });
         },
         child: AnimatedContainer(

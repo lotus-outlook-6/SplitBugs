@@ -5,10 +5,14 @@ import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
-import 'package:splitsbug_app/features/groups/widgets/add_expense_sheet.dart';
+import 'package:splitsbug_app/features/groups/widgets/add_expense_dialog.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
+import 'package:splitsbug_app/features/groups/widgets/activity_card.dart';
+import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
+import 'package:splitsbug_app/features/groups/widgets/comments_card.dart';
+import 'package:splitsbug_app/features/groups/widgets/settle_up_dialog.dart';
 
 class GroupDetailsScreen extends StatelessWidget {
   final String groupId;
@@ -561,7 +565,54 @@ class GroupDetailsScreen extends StatelessWidget {
               ],
             ),
             child: InkWell(
-              onTap: () {},
+              onTap: () {
+                final tempCard = BalancesCard(group: group);
+                final balances = group.members.fold<Map<String, double>>({}, (map, member) {
+                  map[member] = 0.0;
+                  return map;
+                });
+                for (final expense in group.expenses) {
+                  balances[expense.paidBy] = balances[expense.paidBy]! + expense.amount;
+                  expense.splits.forEach((member, share) {
+                    if (balances.containsKey(member)) {
+                      balances[member] = balances[member]! - share;
+                    } else {
+                      balances[member] = -share;
+                    }
+                  });
+                }
+                
+                final creditors = <String, double>{};
+                final debtors = <String, double>{};
+                balances.forEach((member, balance) {
+                  if (balance > 0.01) creditors[member] = balance;
+                  else if (balance < -0.01) debtors[member] = -balance;
+                });
+
+                final List<Debt> allDebts = [];
+                var cIter = creditors.entries.iterator;
+                var dIter = debtors.entries.iterator;
+                bool hasCreditor = cIter.moveNext();
+                bool hasDebtor = dIter.moveNext();
+                
+                while (hasCreditor && hasDebtor) {
+                  final creditor = cIter.current.key;
+                  final debtor = dIter.current.key;
+                  final cAmount = creditors[creditor]!;
+                  final dAmount = debtors[debtor]!;
+                  final amount = cAmount < dAmount ? cAmount : dAmount;
+                  allDebts.add(Debt(from: debtor, to: creditor, amount: amount));
+                  creditors[creditor] = cAmount - amount;
+                  debtors[debtor] = dAmount - amount;
+                  if (creditors[creditor]! < 0.01) hasCreditor = cIter.moveNext();
+                  if (debtors[debtor]! < 0.01) hasDebtor = dIter.moveNext();
+                }
+                
+                showDialog(
+                  context: context,
+                  builder: (context) => SettleUpDialog(group: group, allDebts: allDebts),
+                );
+              },
               borderRadius: BorderRadius.circular(24),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -591,11 +642,9 @@ class GroupDetailsScreen extends StatelessWidget {
             ),
             child: InkWell(
               onTap: () {
-                showModalBottomSheet(
+                showDialog(
                   context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) => AddExpenseSheet(group: group),
+                  builder: (context) => AddExpenseDialog(group: group),
                 );
               },
               borderRadius: BorderRadius.circular(24),
@@ -623,161 +672,11 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBalancesCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Balances',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'No balances to settle right now.',
-            style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 15),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildCommentsCard(BuildContext context, Color groupColor) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(
-              'Comments',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: Text(
-              'No comments yet. Start the conversation!',
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 15,
-              ),
-            ),
-          ),
-          const SizedBox(height: 48),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: Theme.of(context).dividerColor),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 8),
-                  // User Avatar
-                  UserAvatar(
-                    radius: 16,
-                    name: StorageService.getString('user_name') ?? 'Me',
-                    base64Image: StorageService.getString('user_pfp_base64'),
-                    themeColorHex: StorageService.getString('user_pfp_color'),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Add a comment...',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    margin: const EdgeInsets.all(4),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: groupColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.send_rounded, color: Colors.white, size: 16),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildActivityCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 24, left: 24, right: 24, bottom: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Activity',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: Theme.of(context).dividerColor),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 64),
-            child: Center(
-              child: Text(
-                'No expenses yet. Add one above!',
-                style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -794,7 +693,7 @@ class GroupDetailsScreen extends StatelessWidget {
           );
         }
 
-        final groupColor = ColorUtils.getColorForId(group.id);
+        final groupColor = ColorUtils.getColorForId(group.id, type: group.type);
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -809,11 +708,11 @@ class GroupDetailsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       _buildActionButtons(context, group),
-                      _buildBalancesCard(context),
+                      BalancesCard(group: group),
                       const SizedBox(height: 16),
-                      _buildCommentsCard(context, groupColor),
+                      ActivityCard(group: group),
                       const SizedBox(height: 16),
-                      _buildActivityCard(context),
+                      CommentsCard(group: group, groupColor: groupColor),
                       const SizedBox(height: 32),
                     ],
                   ),

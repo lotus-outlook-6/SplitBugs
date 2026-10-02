@@ -1,3 +1,6 @@
+import 'package:splitsbug_app/features/groups/models/expense_model.dart';
+import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
+
 class GroupModel {
   final String id;
   final String name;
@@ -8,6 +11,8 @@ class GroupModel {
   final DateTime createdAt;
   final DateTime? startDate;
   final DateTime? endDate;
+  final List<ExpenseModel> expenses;
+  final List<CommentEntry> comments;
 
   GroupModel({
     required this.id,
@@ -19,6 +24,8 @@ class GroupModel {
     required this.createdAt,
     this.startDate,
     this.endDate,
+    this.expenses = const [],
+    this.comments = const [],
   });
 
   GroupModel copyWith({
@@ -31,6 +38,8 @@ class GroupModel {
     DateTime? createdAt,
     DateTime? startDate,
     DateTime? endDate,
+    List<ExpenseModel>? expenses,
+    List<CommentEntry>? comments,
   }) {
     return GroupModel(
       id: id ?? this.id,
@@ -42,6 +51,8 @@ class GroupModel {
       createdAt: createdAt ?? this.createdAt,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
+      expenses: expenses ?? this.expenses,
+      comments: comments ?? this.comments,
     );
   }
 
@@ -56,6 +67,8 @@ class GroupModel {
       'createdAt': createdAt.toIso8601String(),
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
+      'expenses': expenses.map((e) => e.toJson()).toList(),
+      'comments': comments.map((c) => c.toJson()).toList(),
     };
   }
 
@@ -92,6 +105,12 @@ class GroupModel {
       createdAt: DateTime.parse(json['createdAt']),
       startDate: json['startDate'] != null ? DateTime.parse(json['startDate']) : null,
       endDate: json['endDate'] != null ? DateTime.parse(json['endDate']) : null,
+      expenses: json['expenses'] != null
+          ? (json['expenses'] as List).map((e) => ExpenseModel.fromJson(e)).toList()
+          : [],
+      comments: json['comments'] != null
+          ? (json['comments'] as List).map((c) => CommentEntry.fromJson(c)).toList()
+          : [],
     );
   }
 }

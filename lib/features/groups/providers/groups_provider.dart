@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/features/groups/models/expense_model.dart';
+import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 
 class GroupsProvider with ChangeNotifier {
   static const String _groupsKey = 'saved_groups';
@@ -47,5 +50,53 @@ class GroupsProvider with ChangeNotifier {
     _groups.removeWhere((g) => g.id == groupId);
     notifyListeners();
     await _saveGroups();
+  }
+
+  Future<void> addExpense(String groupId, ExpenseModel expense, ActivityProvider activityProvider) async {
+    final index = _groups.indexWhere((g) => g.id == groupId);
+    if (index != -1) {
+      final group = _groups[index];
+      // Create new list to ensure change detection
+      final newExpenses = List<ExpenseModel>.from(group.expenses)..add(expense);
+      
+      _groups[index] = group.copyWith(expenses: newExpenses);
+      
+      activityProvider.logActivity(
+        groupId,
+        '${expense.paidBy} paid ${expense.currency}${expense.amount.toStringAsFixed(2)} for ${expense.description}',
+        expenseId: expense.id,
+      );
+      
+      notifyListeners();
+      await _saveGroups();
+    }
+  }
+
+  Future<void> deleteExpense(String groupId, String expenseId, ActivityProvider activityProvider) async {
+    final index = _groups.indexWhere((g) => g.id == groupId);
+    if (index != -1) {
+      final group = _groups[index];
+      final newExpenses = List<ExpenseModel>.from(group.expenses)..removeWhere((e) => e.id == expenseId);
+      
+      _groups[index] = group.copyWith(expenses: newExpenses);
+      
+      activityProvider.removeActivityByExpenseId(expenseId);
+      
+      notifyListeners();
+      await _saveGroups();
+    }
+  }
+
+  Future<void> addComment(String groupId, CommentEntry comment) async {
+    final index = _groups.indexWhere((g) => g.id == groupId);
+    if (index != -1) {
+      final group = _groups[index];
+      final newComments = List<CommentEntry>.from(group.comments)..add(comment);
+      
+      _groups[index] = group.copyWith(comments: newComments);
+      
+      notifyListeners();
+      await _saveGroups();
+    }
   }
 }
