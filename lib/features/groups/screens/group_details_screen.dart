@@ -650,8 +650,7 @@ class GroupDetailsScreen extends StatelessWidget {
                   barrierDismissible: true,
                   barrierLabel: 'AddExpense',
                   barrierColor: Colors.black54,
-                  transitionDuration: const Duration(milliseconds: 320),
-                  reverseTransitionDuration: const Duration(milliseconds: 260),
+                  transitionDuration: const Duration(milliseconds: 300),
                   pageBuilder: (context, animation, secondaryAnimation) => AddExpenseDialog(group: group),
                   transitionBuilder: (context, animation, secondaryAnimation, child) {
                     final curvedAnimation = CurvedAnimation(

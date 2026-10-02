@@ -108,8 +108,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
       barrierDismissible: true,
       barrierLabel: 'CategoryPicker',
       barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 320),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, animation, secondaryAnimation) {
         return const CategoryPickerScreen();
       },
