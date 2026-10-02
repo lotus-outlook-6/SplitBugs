@@ -58,6 +58,21 @@ class _ActivityCardState extends State<ActivityCard> {
     );
   }
 
+  String _cleanCurrencySymbol(String currency) {
+    if (currency.contains('AUD') || currency.contains('A\$')) return 'A\$';
+    if (currency.contains('CAD') || currency.contains('C\$')) return 'C\$';
+    final matchInParen = RegExp(r'\((.*?)\)').firstMatch(currency);
+    if (matchInParen != null) {
+      return matchInParen.group(1)!;
+    }
+    final match = RegExp(r'[\u20B9$€£¥]').firstMatch(currency);
+    if (match != null) {
+      return match.group(0)!;
+    }
+    final cleaned = currency.replaceAll(RegExp(r'[\(\)]'), '').trim();
+    return cleaned.isNotEmpty ? cleaned : '₹';
+  }
+
   @override
   Widget build(BuildContext context) {
     final expenses = List<ExpenseModel>.from(widget.group.expenses)
@@ -124,244 +139,343 @@ class _ActivityCardState extends State<ActivityCard> {
               ),
               itemBuilder: (context, index) {
                 final expense = expenses[index];
-                final isExpanded = _expandedExpenseIds.contains(expense.id);
-                
-                final splitMembersStr = expense.splitWith.length == widget.group.members.length
-                    ? 'Split for the whole group'
-                    : expense.splitWith.length <= 2
-                        ? expense.splitWith.join(', ')
-                        : '${expense.splitWith.take(2).join(', ')} + ${expense.splitWith.length - 2} more';
+                final currencySymbol = _cleanCurrencySymbol(expense.currency);
+                return _ExpenseTileItem(
+                  key: ValueKey(expense.id),
+                  expense: expense,
+                  group: widget.group,
+                  currencySymbol: currencySymbol,
+                  onDelete: _confirmDelete,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
 
-                return InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (isExpanded) {
-                        _expandedExpenseIds.remove(expense.id);
-                      } else {
-                        _expandedExpenseIds.add(expense.id);
-                      }
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    child: Column(
-                      children: [
-                        Row(
+class _ExpenseTileItem extends StatefulWidget {
+  final ExpenseModel expense;
+  final GroupModel group;
+  final String currencySymbol;
+  final void Function(BuildContext, ExpenseModel) onDelete;
+
+  const _ExpenseTileItem({
+    Key? key,
+    required this.expense,
+    required this.group,
+    required this.currencySymbol,
+    required this.onDelete,
+  }) : super(key: key);
+
+  @override
+  State<_ExpenseTileItem> createState() => _ExpenseTileItemState();
+}
+
+class _ExpenseTileItemState extends State<_ExpenseTileItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _expandAnimation;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _rotationAnimation;
+  bool _isExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+
+    _expandAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOutCubic,
+    );
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.2, 1.0, curve: Curves.easeOut),
+    );
+
+    _rotationAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeInOutCubic,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggleExpand() {
+    setState(() {
+      _isExpanded = !_isExpanded;
+      if (_isExpanded) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expense = widget.expense;
+    final currencySymbol = widget.currencySymbol;
+    final splitMembersStr = expense.splitWith.length == widget.group.members.length
+        ? 'Split for the whole group'
+        : expense.splitWith.length <= 2
+            ? expense.splitWith.join(', ')
+            : '${expense.splitWith.take(2).join(', ')} + ${expense.splitWith.length - 2} more';
+
+    return InkWell(
+      onTap: _toggleExpand,
+      hoverColor: Colors.black.withValues(alpha: 0.015),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Date Column (matching Image 2/3: SEPT 11px, day 20px)
+                SizedBox(
+                  width: 40,
+                  height: 44,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        expense.date.month == 9
+                            ? 'SEPT'
+                            : DateFormat('MMM').format(expense.date).toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF6B7280),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        expense.date.day.toString(),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827),
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                // Category Icon Box (44x44, radius 10)
+                CategoryIconWidget(
+                  item: expense.categoryItem,
+                  size: 22,
+                  containerSize: 44,
+                  borderRadius: 10,
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                const SizedBox(width: 14),
+                // Middle: Description & Paid Info (matching Image 2)
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Date Column (larger, vertically centered with icon box)
-                            SizedBox(
-                              width: 42,
-                              height: 48,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    expense.date.month == 9
-                                        ? 'SEPT'
-                                        : DateFormat('MMM').format(expense.date).toUpperCase(),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF6B7280),
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    expense.date.day.toString(),
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF111827),
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              expense.description,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF111827),
                               ),
                             ),
-                            const SizedBox(width: 14),
-                            // Category Icon Box (48x48)
-                            CategoryIconWidget(
-                              item: expense.categoryItem,
-                              size: 24,
-                              containerSize: 48,
-                              borderRadius: 12,
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
-                            const SizedBox(width: 14),
-                            // Middle: Description & Paid Info (larger fonts)
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 4),
+                            RichText(
+                              text: TextSpan(
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFF4B5563),
+                                  fontFamily: 'Inter',
+                                ),
                                 children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          expense.description,
-                                          style: const TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF111827),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        RichText(
-                                          text: TextSpan(
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              color: Color(0xFF6B7280),
-                                              fontFamily: 'Inter',
-                                            ),
-                                            children: [
-                                              TextSpan(
-                                                text: expense.paidBy.replaceAll('(You)', '').trim(),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xFF1F1F1F),
-                                                ),
-                                              ),
-                                              const TextSpan(text: ' paid '),
-                                              TextSpan(
-                                                text: '${expense.currency}${expense.amount.toStringAsFixed(2)}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Color(0xFF1F1F1F),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
+                                  TextSpan(
+                                    text: expense.paidBy.replaceAll('(You)', '').trim(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      color: Color(0xFF374151),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  // Right: Split Info & Animated Chevron
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          maxWidth: MediaQuery.of(context).size.width * 0.38,
-                                        ),
-                                        child: Text(
-                                          splitMembersStr,
-                                          textAlign: TextAlign.right,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            color: Color(0xFF6B7280),
-                                            height: 1.3,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      AnimatedRotation(
-                                        turns: isExpanded ? 0.5 : 0.0,
-                                        duration: const Duration(milliseconds: 250),
-                                        curve: Curves.easeInOutCubic,
-                                        child: const Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          size: 20,
-                                          color: Color(0xFF6B7280),
-                                        ),
-                                      ),
-                                    ],
+                                  const TextSpan(text: ' paid '),
+                                  TextSpan(
+                                    text: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      color: Color(0xFF374151),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ],
                         ),
-                        // Smoothly animated expansion area with generous padding & proper hit box
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeInOutCubic,
-                          alignment: Alignment.topCenter,
-                          child: isExpanded
-                              ? Column(
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 16, bottom: 12),
-                                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
-                                    ),
-                                    ...expense.splits.entries.map((split) {
-                                      return Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 8),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              split.key,
-                                              style: const TextStyle(
-                                                color: Color(0xFF374151),
-                                                fontWeight: FontWeight.w400,
-                                                fontSize: 16,
-                                              ),
-                                            ),
-                                            Text(
-                                              '${expense.currency}${split.value.toStringAsFixed(2)}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF111827),
-                                                fontSize: 16,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 12, bottom: 6),
-                                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
-                                    ),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: Material(
-                                        color: Colors.transparent,
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: InkWell(
-                                          onTap: () => _confirmDelete(context, expense),
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: const Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.delete_outline_rounded,
-                                                  color: Color(0xFFEF4444),
-                                                  size: 19,
-                                                ),
-                                                SizedBox(width: 6),
-                                                Text(
-                                                  'Delete Expense',
-                                                  style: TextStyle(
-                                                    color: Color(0xFFEF4444),
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Right: Split Info & Rotating Chevron
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.of(context).size.width * 0.38,
+                            ),
+                            child: Text(
+                              splitMembersStr,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF6B7280),
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          RotationTransition(
+                            turns: _rotationAnimation,
+                            child: const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                );
-              },
+                ),
+              ],
             ),
-        ],
+
+            // Smooth Accordion Expand-Down Transition
+            SizeTransition(
+              axisAlignment: -1.0, // Anchored to top, expands smoothly downwards!
+              sizeFactor: _expandAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Column(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16, bottom: 12),
+                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    ),
+                    ...expense.splits.entries.map((split) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              split.key,
+                              style: const TextStyle(
+                                color: Color(0xFF374151),
+                                fontWeight: FontWeight.w400,
+                                fontSize: 15,
+                              ),
+                            ),
+                            Text(
+                              '$currencySymbol${split.value.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF111827),
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12, bottom: 6),
+                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _DeleteExpenseButton(
+                        onTap: () => widget.onDelete(context, expense),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DeleteExpenseButton extends StatefulWidget {
+  final VoidCallback onTap;
+  const _DeleteExpenseButton({required this.onTap});
+
+  @override
+  State<_DeleteExpenseButton> createState() => _DeleteExpenseButtonState();
+}
+
+class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(8),
+        hoverColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: _isHovered ? const Color(0xFFFEE2E2) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.delete_outline_rounded,
+                color: _isHovered ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Delete Expense',
+                style: TextStyle(
+                  color: _isHovered ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

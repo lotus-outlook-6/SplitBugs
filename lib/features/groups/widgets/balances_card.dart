@@ -83,6 +83,21 @@ class BalancesCard extends StatelessWidget {
     return debts;
   }
 
+  String _cleanCurrencySymbol(String currency) {
+    if (currency.contains('AUD') || currency.contains('A\$')) return 'A\$';
+    if (currency.contains('CAD') || currency.contains('C\$')) return 'C\$';
+    final matchInParen = RegExp(r'\((.*?)\)').firstMatch(currency);
+    if (matchInParen != null) {
+      return matchInParen.group(1)!;
+    }
+    final match = RegExp(r'[\u20B9$€£¥]').firstMatch(currency);
+    if (match != null) {
+      return match.group(0)!;
+    }
+    final cleaned = currency.replaceAll(RegExp(r'[\(\)]'), '').trim();
+    return cleaned.isNotEmpty ? cleaned : '₹';
+  }
+
   @override
   Widget build(BuildContext context) {
     final myName = StorageService.getString('user_name');
@@ -113,7 +128,7 @@ class BalancesCard extends StatelessWidget {
             'Balances',
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.bold,
               color: Color(0xFF111827),
             ),
           ),
@@ -132,24 +147,25 @@ class BalancesCard extends StatelessWidget {
               final isOwedToMe = debt.to == currentUserName;
               final rawOtherPerson = isOwedToMe ? debt.from : debt.to;
               final otherPerson = rawOtherPerson.replaceAll('(You)', '').trim();
-              final amountStr = '${group.currency}${debt.amount.toStringAsFixed(2)}';
+              final symbol = _cleanCurrencySymbol(group.currency);
+              final amountStr = '$symbol${debt.amount.toStringAsFixed(2)}';
               
               final initial = otherPerson.isNotEmpty ? otherPerson[0].toUpperCase() : '?';
 
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
                     CircleAvatar(
                       backgroundColor: isOwedToMe
-                          ? const Color(0xFFD1FAE5) // Light mint green as in Image 1
-                          : const Color(0xFFFEE2E2), // Soft coral/red for owing
+                          ? const Color(0xFFD1FAE5) // Mint green circle
+                          : const Color(0xFFFEE2E2),
                       radius: 18,
                       child: Text(
                         initial,
                         style: TextStyle(
                           color: isOwedToMe ? const Color(0xFF00B074) : const Color(0xFFDC2626),
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
                       ),
@@ -168,30 +184,34 @@ class BalancesCard extends StatelessWidget {
                               TextSpan(
                                 text: '$otherPerson owes you ',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF1F2937),
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF111827),
+                                  fontSize: 16,
                                 ),
                               ),
                               TextSpan(
                                 text: amountStr,
                                 style: const TextStyle(
                                   color: Color(0xFF00B074), // Emerald green from Image 1
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w400, // Not bold!
+                                  fontSize: 16,
                                 ),
                               ),
                             ] else ...[
                               TextSpan(
                                 text: 'You owe $otherPerson ',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF1F2937),
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF111827),
+                                  fontSize: 16,
                                 ),
                               ),
                               TextSpan(
                                 text: amountStr,
                                 style: const TextStyle(
                                   color: Color(0xFFDC2626),
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w400, // Not bold!
+                                  fontSize: 16,
                                 ),
                               ),
                             ],

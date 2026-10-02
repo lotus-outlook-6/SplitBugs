@@ -421,7 +421,7 @@ class GroupDetailsScreen extends StatelessWidget {
   }
 
 
-  Widget _buildTypeBackgroundIcon(String type) {
+  static Widget buildTypeBackgroundIcon(String type) {
     IconData iconData;
     switch (type) {
       case 'Home':
@@ -445,106 +445,6 @@ class GroupDetailsScreen extends StatelessWidget {
       iconData,
       color: Colors.white24,
       size: 240,
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, GroupModel group, Color groupColor) {
-    return Container(
-      width: double.infinity,
-      color: groupColor,
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            // Faded background icon
-            Positioned(
-              right: -50,
-              top: 0,
-              bottom: -50,
-              child: Transform.rotate(
-                angle: -0.3,
-                child: _buildTypeBackgroundIcon(group.type),
-              ),
-            ),
-            
-            // Content
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      InkWell(
-                        onTap: () => context.pop(),
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => context.go('/groups/${group.id}/settings'),
-                        borderRadius: BorderRadius.circular(24),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.settings_outlined, color: Colors.white, size: 22),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    group.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  GestureDetector(
-                    onTap: () => _showMembersList(context, group),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.people_outline, color: Colors.white, size: 16),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -723,20 +623,39 @@ class GroupDetailsScreen extends StatelessWidget {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: _buildHeader(context, group, groupColor),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _GroupHeaderDelegate(
+                  context: context,
+                  group: group,
+                  groupColor: groupColor,
+                  topPadding: MediaQuery.of(context).padding.top,
+                  onMembersTap: () => _showMembersList(context, group),
+                ),
               ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: Column(
                     children: [
-                      _buildActionButtons(context, group),
-                      BalancesCard(group: group),
+                      _SlideInCard(
+                        delayMs: 30,
+                        child: _buildActionButtons(context, group),
+                      ),
+                      _SlideInCard(
+                        delayMs: 80,
+                        child: BalancesCard(group: group),
+                      ),
                       const SizedBox(height: 16),
-                      CommentsCard(group: group, groupColor: groupColor),
+                      _SlideInCard(
+                        delayMs: 140,
+                        child: CommentsCard(group: group, groupColor: groupColor),
+                      ),
                       const SizedBox(height: 16),
-                      ActivityCard(group: group),
+                      _SlideInCard(
+                        delayMs: 200,
+                        child: ActivityCard(group: group),
+                      ),
                       const SizedBox(height: 32),
                     ],
                   ),
@@ -749,3 +668,235 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 }
+
+class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final BuildContext context;
+  final GroupModel group;
+  final Color groupColor;
+  final double topPadding;
+  final VoidCallback onMembersTap;
+
+  _GroupHeaderDelegate({
+    required this.context,
+    required this.group,
+    required this.groupColor,
+    required this.topPadding,
+    required this.onMembersTap,
+  });
+
+  @override
+  double get minExtent => 60.0 + topPadding;
+
+  @override
+  double get maxExtent => 210.0 + topPadding;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final double collapseRange = maxExtent - minExtent;
+    final double progress = collapseRange > 0 ? (shrinkOffset / collapseRange).clamp(0.0, 1.0) : 0.0;
+    // Fade out title, badge, and watermark smoothly as user scrolls down
+    final double fadeOut = (1.0 - progress * 1.5).clamp(0.0, 1.0);
+
+    return SizedBox.expand(
+      child: Material(
+        color: groupColor,
+        elevation: progress > 0.9 ? 2.0 : 0.0,
+        shadowColor: Colors.black26,
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+          // Faded background icon
+          if (fadeOut > 0.01)
+            Positioned(
+              right: -50,
+              top: 0,
+              bottom: -50,
+              child: Opacity(
+                opacity: fadeOut,
+                child: Transform.rotate(
+                  angle: -0.3,
+                  child: GroupDetailsScreen.buildTypeBackgroundIcon(group.type),
+                ),
+              ),
+            ),
+
+          // Pinned Top Bar (circular back button & circular settings gear button)
+          Positioned(
+            top: topPadding + 10,
+            left: 16,
+            right: 16,
+            height: 40,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: () => context.pop(),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.arrow_back, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => context.go('/groups/${group.id}/settings'),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.settings_outlined, color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Title & Members Badge (smoothly fade out during collapse)
+          if (fadeOut > 0.01)
+            Positioned(
+              top: topPadding + 62,
+              left: 16,
+              right: 16,
+              child: Opacity(
+                opacity: fadeOut,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      group.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: onMembersTap,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.people_outline, color: Colors.white, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _GroupHeaderDelegate oldDelegate) {
+    return oldDelegate.group != group ||
+        oldDelegate.groupColor != groupColor ||
+        oldDelegate.topPadding != topPadding;
+  }
+}
+
+class _SlideInCard extends StatefulWidget {
+  final Widget child;
+  final int delayMs;
+
+  const _SlideInCard({
+    Key? key,
+    required this.child,
+    this.delayMs = 0,
+  }) : super(key: key);
+
+  @override
+  State<_SlideInCard> createState() => _SlideInCardState();
+}
+
+class _SlideInCardState extends State<_SlideInCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _fadeAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0.0, 0.08),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    ));
+
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOut,
+    ));
+
+    if (widget.delayMs > 0) {
+      Future.delayed(Duration(milliseconds: widget.delayMs), () {
+        if (mounted) _controller.forward();
+      });
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: widget.child,
+      ),
+    );
+  }
+}
+

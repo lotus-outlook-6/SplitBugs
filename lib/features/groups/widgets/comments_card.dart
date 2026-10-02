@@ -58,6 +58,16 @@ class _CommentsCardState extends State<CommentsCard> with SingleTickerProviderSt
         _overscroll = _springController.value;
       });
     });
+    _springController.addStatusListener((status) {
+      if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
+        if (_overscroll != 0.0) {
+          setState(() {
+            _overscroll = 0.0;
+            _rawOverscroll = 0.0;
+          });
+        }
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -112,20 +122,20 @@ class _CommentsCardState extends State<CommentsCard> with SingleTickerProviderSt
       _overscroll = _rawOverscroll >= 0 ? clamped : -clamped;
     });
 
-    _springBackTimer = Timer(const Duration(milliseconds: 90), () => _springBack(0.0));
+    // Immediate release with 15ms debounce so spring fires as soon as scrolling stops
+    _springBackTimer = Timer(const Duration(milliseconds: 15), () => _springBack(0.0));
   }
 
   void _springBack([double initialVelocity = 0.0]) {
     if (!mounted || _overscroll == 0.0) return;
     _rawOverscroll = 0.0;
 
-    // Critically damped physical spring simulation:
-    // Snappy, organic, elegant return with NO artificial wobble or overshoot
+    // Fast, ultra-responsive critically damped spring simulation
     final simulation = SpringSimulation(
       const SpringDescription(
         mass: 1.0,
-        stiffness: 400.0,
-        damping: 35.0,
+        stiffness: 750.0,
+        damping: 48.0,
       ),
       _overscroll,
       0.0,
