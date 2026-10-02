@@ -615,7 +615,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           return const Scaffold(body: Center(child: Text('Group not found')));
         }
 
-        final groupColor = ColorUtils.getColorForId(group.id);
+        final groupColor = group.avatarColor;
 
         return Scaffold(
           backgroundColor: null,

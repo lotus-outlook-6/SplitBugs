@@ -71,9 +71,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       _members.add('$displayName (You)');
     }
     if (widget.existingGroup != null) {
-      _avatarColor = ColorUtils.getColorForId(_groupId, type: widget.existingGroup!.type);
+      _avatarColor = widget.existingGroup!.avatarColor;
     } else {
-      _avatarColor = ColorUtils.getColorForGroupType(_selectedType);
+      _avatarColor = ColorUtils.getRandomColor();
     }
 
     _animationController = AnimationController(
@@ -90,6 +90,17 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     _groupNameController.addListener(() {
       final text = _groupNameController.text;
       setState(() {
+        final oldTrimmed = _groupName.trim();
+        final newTrimmed = text.trim();
+        
+        if (oldTrimmed.isEmpty && newTrimmed.isNotEmpty) {
+          _avatarColor = ColorUtils.getRandomColor();
+        } else if (oldTrimmed.isNotEmpty && newTrimmed.isNotEmpty) {
+          if (oldTrimmed[0].toUpperCase() != newTrimmed[0].toUpperCase()) {
+            _avatarColor = ColorUtils.getRandomColor();
+          }
+        }
+        
         _groupName = text;
       });
     });
@@ -181,7 +192,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         onTap: () {
           setState(() {
             _selectedType = type;
-            _avatarColor = ColorUtils.getColorForGroupType(type);
           });
         },
         child: AnimatedContainer(
@@ -281,6 +291,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         roles: updatedRoles,
         startDate: _isTripDatesEnabled ? _startDate : null,
         endDate: _isTripDatesEnabled ? _endDate : null,
+        avatarColorValue: _avatarColor.toARGB32(),
       );
       groupsProvider.updateGroup(updatedGroup);
     } else {
@@ -294,6 +305,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         createdAt: DateTime.now(),
         startDate: _isTripDatesEnabled ? _startDate : null,
         endDate: _isTripDatesEnabled ? _endDate : null,
+        avatarColorValue: _avatarColor.toARGB32(),
       );
       groupsProvider.addGroup(newGroup);
     }
@@ -350,25 +362,32 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Avatar Box
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: _groupName.trim().isEmpty ? Theme.of(context).colorScheme.surfaceContainerHighest : _avatarColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: _groupName.trim().isEmpty
-                      ? Border.all(color: Theme.of(context).dividerColor, width: 1.5)
-                      : null,
-                ),
-                child: Center(
-                  child: _groupName.trim().isEmpty
-                      ? Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 28)
-                      : Text(
-                          _groupName.trim().toUpperCase()[0],
-                          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                        ),
+              // Avatar Box (tap to cycle random Google Contact colors)
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _avatarColor = ColorUtils.getRandomColor();
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: _groupName.trim().isEmpty ? Theme.of(context).colorScheme.surfaceContainerHighest : _avatarColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: _groupName.trim().isEmpty
+                        ? Border.all(color: Theme.of(context).dividerColor, width: 1.5)
+                        : null,
+                  ),
+                  child: Center(
+                    child: _groupName.trim().isEmpty
+                        ? Icon(Icons.image_outlined, color: Colors.grey.shade400, size: 28)
+                        : Text(
+                            _groupName.trim().toUpperCase()[0],
+                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                          ),
+                  ),
                 ),
               ),
               const SizedBox(width: 16),

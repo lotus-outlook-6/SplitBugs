@@ -144,7 +144,7 @@ class GroupsScreen extends StatelessWidget {
                       separatorBuilder: (context, index) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final group = groups[index];
-                        final groupColor = ColorUtils.getColorForId(group.id, type: group.type);
+                        final groupColor = group.avatarColor;
 
                         return GestureDetector(
                           onTap: () {

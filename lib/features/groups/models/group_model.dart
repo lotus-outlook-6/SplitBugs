@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 
@@ -13,6 +15,7 @@ class GroupModel {
   final DateTime? endDate;
   final List<ExpenseModel> expenses;
   final List<CommentEntry> comments;
+  final int? avatarColorValue;
 
   GroupModel({
     required this.id,
@@ -26,6 +29,7 @@ class GroupModel {
     this.endDate,
     this.expenses = const [],
     this.comments = const [],
+    this.avatarColorValue,
   });
 
   GroupModel copyWith({
@@ -40,6 +44,7 @@ class GroupModel {
     DateTime? endDate,
     List<ExpenseModel>? expenses,
     List<CommentEntry>? comments,
+    int? avatarColorValue,
   }) {
     return GroupModel(
       id: id ?? this.id,
@@ -53,8 +58,13 @@ class GroupModel {
       endDate: endDate ?? this.endDate,
       expenses: expenses ?? this.expenses,
       comments: comments ?? this.comments,
+      avatarColorValue: avatarColorValue ?? this.avatarColorValue,
     );
   }
+
+  Color get avatarColor => avatarColorValue != null
+      ? Color(avatarColorValue!)
+      : ColorUtils.getColorForId(id, name: name);
 
   Map<String, dynamic> toJson() {
     return {
@@ -69,6 +79,7 @@ class GroupModel {
       'endDate': endDate?.toIso8601String(),
       'expenses': expenses.map((e) => e.toJson()).toList(),
       'comments': comments.map((c) => c.toJson()).toList(),
+      'avatarColorValue': avatarColorValue,
     };
   }
 
@@ -111,6 +122,7 @@ class GroupModel {
       comments: json['comments'] != null
           ? (json['comments'] as List).map((c) => CommentEntry.fromJson(c)).toList()
           : [],
+      avatarColorValue: json['avatarColorValue'] as int?,
     );
   }
 }

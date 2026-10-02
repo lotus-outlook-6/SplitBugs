@@ -1,64 +1,61 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class ColorUtils {
-  static final List<Color> googleColors = [
-    const Color(0xFF1A73E8), // Google Blue
-    const Color(0xFFD93025), // Google Red
-    const Color(0xFFF9AB00), // Google Yellow / Amber
-    const Color(0xFF1E8E3E), // Google Green
-    const Color(0xFF9334E6), // Google Purple
-    const Color(0xFFE52592), // Google Pink
-    const Color(0xFF12B5CB), // Google Teal / Cyan
-    const Color(0xFFE8710A), // Google Orange
-    const Color(0xFF5C6BC0), // Google Indigo
-    const Color(0xFF00897B), // Deep Teal
-    const Color(0xFF8E24AA), // Deep Purple
-    const Color(0xFFD81B60), // Magenta
-    const Color(0xFF0288D1), // Light Blue
-    const Color(0xFF43A047), // Material Green
-    const Color(0xFFFB8C00), // Material Orange
+  // Exact Google Account / Gmail default profile picture avatar colors
+  static const List<Color> googleColors = [
+    Color(0xFFE53935), // Red
+    Color(0xFFC1175C), // Crimson Rose (Pink 700)
+    Color(0xFFEC417A), // Neon Pink (Pink 400)
+    Color(0xFF7B1FA2), // Royal Purple (Purple 700)
+    Color(0xFFAA47BD), // Deep Orchid (Purple 400)
+    Color(0xFF5D6AC0), // Indigo Blue (Indigo 400/500)
+    Color(0xFF1E88E5), // Blue 600
+    Color(0xFF0388D2), // Sky Blue (Light Blue 700)
+    Color(0xFF00579B), // Navy (Blue 900)
+    Color(0xFF0098A7), // Teal Blue (Cyan 700)
+    Color(0xFF00897B), // Deep Teal (Teal 700)
+    Color(0xFF004D40), // Forest Green (Teal 900)
+    Color(0xFF388E3C), // Material Green (Green 700)
+    Color(0xFF68A039), // Leaf Green (Light Green 700)
+    Color(0xFF34691E), // Olive Green (Light Green 900)
+    Color(0xFFFBC02D), // Amber / Yellow 700
+    Color(0xFFFB8C00), // Orange 600
+    Color(0xFFF4511E), // Deep Orange 600
+    Color(0xFFBE360B), // Brick Red (Deep Orange 900)
+    Color(0xFF8C6E63), // Taupe Brown (Brown 500)
+    Color(0xFF455A65), // Charcoal Blue (Blue Grey 700)
+    Color(0xFF77919D), // Slate Gray
   ];
 
-  static Color getColorForGroupType(String type) {
-    switch (type.toLowerCase()) {
-      case 'trip':
-        return const Color(0xFF5C6BC0); // Indigo
-      case 'home':
-        return const Color(0xFF65A30D); // Green
-      case 'couple':
-        return const Color(0xFFDB2777); // Pink
-      case 'other':
-      default:
-        return const Color(0xFFEA580C); // Orange
-    }
+  static Color getRandomColor() {
+    final random = math.Random();
+    return googleColors[random.nextInt(googleColors.length)];
   }
 
   static Color getColorForString(String text) {
-    if (text.trim().isEmpty) return Colors.grey.shade400;
+    if (text.trim().isEmpty) return googleColors[0];
     
-    // Hash code based on the first word for stability while typing
-    final String firstWord = text.trim().split(' ')[0].toUpperCase();
     int hash = 0;
-    for (int i = 0; i < firstWord.length; i++) {
-      hash = 31 * hash + firstWord.codeUnitAt(i);
+    // Hash string in lowercase for stability and 32-bit bitwise math
+    final cleanText = text.trim().toLowerCase();
+    for (int i = 0; i < cleanText.length; i++) {
+      hash = (31 * hash + cleanText.codeUnitAt(i)) & 0x7FFFFFFF;
     }
     
-    return googleColors[hash.abs() % googleColors.length];
+    return googleColors[hash % googleColors.length];
   }
 
-  static Color getColorForId(String id, {String? type}) {
-    if (type != null && type.isNotEmpty) {
-      return getColorForGroupType(type);
+  static Color getColorForId(String id, {String? type, String? name}) {
+    if (name != null && name.trim().isNotEmpty) {
+      return getColorForString(name);
     }
-    
     if (id.trim().isEmpty) return googleColors[0];
-    
-    int hash = 0;
-    for (int i = 0; i < id.length; i++) {
-      hash = 31 * hash + id.codeUnitAt(i);
-    }
-    
-    return googleColors[hash.abs() % googleColors.length];
+    return getColorForString(id);
+  }
+
+  static Color getColorForGroupType(String type) {
+    return getColorForString(type);
   }
 }
 

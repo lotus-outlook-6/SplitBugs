@@ -617,7 +617,7 @@ class GroupDetailsScreen extends StatelessWidget {
           );
         }
 
-        final groupColor = ColorUtils.getColorForId(group.id, type: group.type);
+        final groupColor = group.avatarColor;
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
