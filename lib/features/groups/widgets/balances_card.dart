@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -8,79 +9,74 @@ class BalancesCard extends StatelessWidget {
 
   const BalancesCard({Key? key, required this.group}) : super(key: key);
 
-  Map<String, double> _calculateBalances(String currentUserName) {
-    // member -> net balance
-    final Map<String, double> balances = {};
-    for (final member in group.members) {
-      balances[member] = 0.0;
+  static List<Debt> calculatePairwiseDebts(GroupModel group, String currentUserName) {
+    final owes = <String, Map<String, double>>{};
+    for (final m in group.members) {
+      owes[m] = {};
+      for (final m2 in group.members) {
+        owes[m]![m2] = 0.0;
+      }
     }
 
     for (final expense in group.expenses) {
-      final amount = expense.amount;
       final paidBy = expense.paidBy;
-      
-      if (balances.containsKey(paidBy)) {
-        balances[paidBy] = balances[paidBy]! + amount;
-      } else {
-        balances[paidBy] = amount;
+      if (!owes.containsKey(paidBy)) {
+        owes[paidBy] = {};
+        for (final m2 in group.members) owes[paidBy]![m2] = 0.0;
       }
-
+      
       expense.splits.forEach((member, share) {
-        if (balances.containsKey(member)) {
-          balances[member] = balances[member]! - share;
-        } else {
-          balances[member] = -share;
+        if (!owes.containsKey(member)) {
+          owes[member] = {};
+          for (final m2 in group.members) owes[member]![m2] = 0.0;
+        }
+        if (member != paidBy) {
+          owes[member]![paidBy] = (owes[member]![paidBy] ?? 0.0) + share;
         }
       });
     }
 
-    // Now, simplify debts from perspective of currentUser
-    // If we only care about who owes YOU or who YOU owe:
-    // This requires a full debt simplification graph for accurate "Person A owes Person B".
-    // For now, let's just do a naive logic: 
-    // If I have positive balance, others owe me. If I have negative, I owe others.
-    // The actual "who owes whom" is complex, but let's implement a simple direct settlement:
-    // A owes B directly based on net balances.
+    final List<Debt> allDebts = [];
+    final seen = <String>{};
     
-    return balances;
-  }
+    final allMembers = owes.keys.toList();
+    for (final a in allMembers) {
+      for (final b in allMembers) {
+        if (a == b) continue;
+        final key1 = '$a|$b';
+        final key2 = '$b|$a';
+        if (seen.contains(key1) || seen.contains(key2)) continue;
+        
+        seen.add(key1);
+        
+        final aOwesB = owes[a]![b] ?? 0.0;
+        final bOwesA = owes[b]![a] ?? 0.0;
+        final net = aOwesB - bOwesA;
+        
+        if (net > 0.001) {
+          allDebts.add(Debt(from: a, to: b, amount: net));
+        } else if (net < -0.001) {
+          allDebts.add(Debt(from: b, to: a, amount: -net));
+        }
+      }
+    }
 
-  List<Debt> _simplifyDebts(Map<String, double> balances) {
-    final creditors = <String, double>{};
-    final debtors = <String, double>{};
-    
-    balances.forEach((member, balance) {
-      if (balance > 0.01) creditors[member] = balance;
-      else if (balance < -0.01) debtors[member] = -balance;
+    allDebts.sort((d1, d2) {
+      final d1HasMe = d1.from == currentUserName || d1.to == currentUserName;
+      final d2HasMe = d2.from == currentUserName || d2.to == currentUserName;
+      
+      if (d1HasMe && !d2HasMe) return -1;
+      if (!d1HasMe && d2HasMe) return 1;
+      
+      if (d1HasMe && d2HasMe) {
+        if (d1.to == currentUserName && d2.from == currentUserName) return -1;
+        if (d1.from == currentUserName && d2.to == currentUserName) return 1;
+      }
+      
+      return d1.from.compareTo(d2.from);
     });
 
-    final List<Debt> debts = [];
-    
-    // Greedy algorithm
-    var cIter = creditors.entries.iterator;
-    var dIter = debtors.entries.iterator;
-    
-    bool hasCreditor = cIter.moveNext();
-    bool hasDebtor = dIter.moveNext();
-    
-    while (hasCreditor && hasDebtor) {
-      final creditor = cIter.current.key;
-      final debtor = dIter.current.key;
-      final cAmount = creditors[creditor]!;
-      final dAmount = debtors[debtor]!;
-      
-      final amount = cAmount < dAmount ? cAmount : dAmount;
-      
-      debts.add(Debt(from: debtor, to: creditor, amount: amount));
-      
-      creditors[creditor] = cAmount - amount;
-      debtors[debtor] = dAmount - amount;
-      
-      if (creditors[creditor]! < 0.01) hasCreditor = cIter.moveNext();
-      if (debtors[debtor]! < 0.01) hasDebtor = dIter.moveNext();
-    }
-    
-    return debts;
+    return allDebts;
   }
 
   String _cleanCurrencySymbol(String currency) {
@@ -98,6 +94,147 @@ class BalancesCard extends StatelessWidget {
     return cleaned.isNotEmpty ? cleaned : '₹';
   }
 
+  Widget _buildDebtRow(Debt debt, String currentUserName, String currency) {
+    final involvesMe = debt.from == currentUserName || debt.to == currentUserName;
+    final isOwedToMe = debt.to == currentUserName;
+    final doIOwe = debt.from == currentUserName;
+    
+    final symbol = _cleanCurrencySymbol(currency);
+    final amountStr = '$symbol${debt.amount.toStringAsFixed(2)}';
+    
+    Color avatarBg;
+    Color avatarText;
+    String initial;
+    String debtText;
+
+    if (isOwedToMe) {
+      final debtor = debt.from.replaceAll('(You)', '').trim();
+      initial = debtor.isNotEmpty ? debtor[0].toUpperCase() : '?';
+      avatarBg = const Color(0xFFD1FAE5);
+      avatarText = const Color(0xFF00B074);
+      debtText = '$debtor owes you';
+    } else if (doIOwe) {
+      final creditor = debt.to.replaceAll('(You)', '').trim();
+      initial = creditor.isNotEmpty ? creditor[0].toUpperCase() : '?';
+      avatarBg = const Color(0xFFFEE2E2);
+      avatarText = const Color(0xFFDC2626);
+      debtText = 'You owe $creditor';
+    } else {
+      final debtor = debt.from.replaceAll('(You)', '').trim();
+      final creditor = debt.to.replaceAll('(You)', '').trim();
+      initial = debtor.isNotEmpty ? debtor[0].toUpperCase() : '?';
+      avatarBg = const Color(0xFFF3F4F6); // Neutral grey
+      avatarText = const Color(0xFF111827);
+      debtText = '$debtor owes $creditor';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: avatarBg,
+            radius: 18,
+            child: Text(
+              initial,
+              style: TextStyle(
+                color: avatarText,
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontFamily: 'Inter',
+                  color: Color(0xFF111827),
+                ),
+                children: [
+                  TextSpan(
+                    text: '$debtText ',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFF111827),
+                      fontSize: 16,
+                    ),
+                  ),
+                  TextSpan(
+                    text: amountStr,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isOwedToMe ? const Color(0xFF10b981) : (doIOwe ? const Color(0xFFDC2626) : const Color(0xFF111827)),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      height: 20 / 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllBalancesBottomSheet(BuildContext context, List<Debt> allDebts, String currentUserName) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SafeArea(
+            child: Container(
+              height: MediaQuery.of(context).size.height * 0.7,
+              child: ScaffoldMessenger(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: Column(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(top: 12, bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'All Balances',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 16),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          itemCount: allDebts.length,
+                          itemBuilder: (context, index) {
+                            return _buildDebtRow(allDebts[index], currentUserName, group.currency);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final myName = StorageService.getString('user_name');
@@ -107,11 +244,9 @@ class BalancesCard extends StatelessWidget {
       orElse: () => group.members.isNotEmpty ? group.members.first : 'Me'
     );
 
-    final balances = _calculateBalances(currentUserName);
-    final allDebts = _simplifyDebts(balances);
-    
-    // Filter debts related to the current user
-    final myDebts = allDebts.where((d) => d.from == currentUserName || d.to == currentUserName).toList();
+    final allDebts = calculatePairwiseDebts(group, currentUserName);
+    final displayedDebts = allDebts.take(5).toList();
+    final hasMore = allDebts.length > 5;
 
     return Container(
       width: double.infinity,
@@ -134,7 +269,7 @@ class BalancesCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           
-          if (myDebts.isEmpty)
+          if (allDebts.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
@@ -142,87 +277,36 @@ class BalancesCard extends StatelessWidget {
                 style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
               ),
             )
-          else
-            ...myDebts.map((debt) {
-              final isOwedToMe = debt.to == currentUserName;
-              final rawOtherPerson = isOwedToMe ? debt.from : debt.to;
-              final otherPerson = rawOtherPerson.replaceAll('(You)', '').trim();
-              final symbol = _cleanCurrencySymbol(group.currency);
-              final amountStr = '$symbol${debt.amount.toStringAsFixed(2)}';
-              
-              final initial = otherPerson.isNotEmpty ? otherPerson[0].toUpperCase() : '?';
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: isOwedToMe
-                          ? const Color(0xFFD1FAE5) // Mint green circle
-                          : const Color(0xFFFEE2E2),
-                      radius: 18,
-                      child: Text(
-                        initial,
+          else ...[
+            ...displayedDebts.map((debt) => _buildDebtRow(debt, currentUserName, group.currency)).toList(),
+            if (hasMore)
+              InkWell(
+                onTap: () => _showAllBalancesBottomSheet(context, allDebts, currentUserName),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Show more balances',
                         style: TextStyle(
-                          color: isOwedToMe ? const Color(0xFF00B074) : const Color(0xFFDC2626),
+                          color: Color(0xFF111827),
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontFamily: 'Inter',
-                            color: Color(0xFF111827),
-                          ),
-                          children: [
-                            if (isOwedToMe) ...[
-                              TextSpan(
-                                text: '$otherPerson owes you ',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  color: Color(0xFF111827),
-                                  fontSize: 16,
-                                ),
-                              ),
-                              TextSpan(
-                                text: amountStr,
-                                style: const TextStyle(
-                                  color: Color(0xFF00B074), // Emerald green from Image 1
-                                  fontWeight: FontWeight.w400, // Not bold!
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ] else ...[
-                              TextSpan(
-                                text: 'You owe $otherPerson ',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  color: Color(0xFF111827),
-                                  fontSize: 16,
-                                ),
-                              ),
-                              TextSpan(
-                                text: amountStr,
-                                style: const TextStyle(
-                                  color: Color(0xFFDC2626),
-                                  fontWeight: FontWeight.w400, // Not bold!
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 20,
+                        color: Color(0xFF111827),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              );
-            }).toList(),
+              ),
+          ],
         ],
       ),
     );

@@ -78,6 +78,24 @@ class _ActivityCardState extends State<ActivityCard> {
     final expenses = List<ExpenseModel>.from(widget.group.expenses)
       ..sort((a, b) => b.date.compareTo(a.date));
 
+    final List<dynamic> displayItems = [];
+    List<ExpenseModel> currentPaymentGroup = [];
+
+    for (final expense in expenses) {
+      if (expense.description == 'Payment') {
+        currentPaymentGroup.add(expense);
+      } else {
+        if (currentPaymentGroup.isNotEmpty) {
+          displayItems.add(currentPaymentGroup);
+          currentPaymentGroup = [];
+        }
+        displayItems.add(expense);
+      }
+    }
+    if (currentPaymentGroup.isNotEmpty) {
+      displayItems.add(currentPaymentGroup);
+    }
+
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
@@ -131,22 +149,32 @@ class _ActivityCardState extends State<ActivityCard> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              itemCount: expenses.length,
+              itemCount: displayItems.length,
               separatorBuilder: (context, index) => const Divider(
                 height: 1,
                 thickness: 1,
                 color: Color(0xFFF3F4F6),
               ),
               itemBuilder: (context, index) {
-                final expense = expenses[index];
-                final currencySymbol = _cleanCurrencySymbol(expense.currency);
-                return _ExpenseTileItem(
-                  key: ValueKey(expense.id),
-                  expense: expense,
-                  group: widget.group,
-                  currencySymbol: currencySymbol,
-                  onDelete: _confirmDelete,
-                );
+                final item = displayItems[index];
+                if (item is List<ExpenseModel>) {
+                  return _GroupedPaymentsTileItem(
+                    key: ValueKey('payment_group_${item.first.id}'),
+                    payments: item,
+                    group: widget.group,
+                    currencySymbol: _cleanCurrencySymbol(widget.group.currency),
+                    onDelete: _confirmDelete,
+                  );
+                } else {
+                  final expense = item as ExpenseModel;
+                  return _ExpenseTileItem(
+                    key: ValueKey(expense.id),
+                    expense: expense,
+                    group: widget.group,
+                    currencySymbol: _cleanCurrencySymbol(expense.currency),
+                    onDelete: _confirmDelete,
+                  );
+                }
               },
             ),
         ],
@@ -475,6 +503,267 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupedPaymentsTileItem extends StatefulWidget {
+  final List<ExpenseModel> payments;
+  final GroupModel group;
+  final String currencySymbol;
+  final void Function(BuildContext, ExpenseModel) onDelete;
+
+  const _GroupedPaymentsTileItem({
+    Key? key,
+    required this.payments,
+    required this.group,
+    required this.currencySymbol,
+    required this.onDelete,
+  }) : super(key: key);
+
+  @override
+  State<_GroupedPaymentsTileItem> createState() => _GroupedPaymentsTileItemState();
+}
+
+class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _expandAnimation;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _rotationAnimation;
+  bool _isExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _expandAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOutCubic,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.2, 1.0, curve: Curves.easeOut),
+    );
+    _rotationAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeInOutCubic,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _toggleExpand() {
+    setState(() {
+      _isExpanded = !_isExpanded;
+      if (_isExpanded) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The date of the most recent payment
+    final latestDate = widget.payments.first.date;
+    final totalAmount = widget.payments.fold(0.0, (sum, p) => sum + p.amount);
+    final paymentCount = widget.payments.length;
+
+    return InkWell(
+      onTap: _toggleExpand,
+      hoverColor: Colors.black.withValues(alpha: 0.015),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 40,
+                  height: 44,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        latestDate.month == 9
+                            ? 'SEPT'
+                            : DateFormat('MMM').format(latestDate).toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF6B7280),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        latestDate.day.toString(),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF111827),
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1FAE5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.check_circle, color: Color(0xFF10B981), size: 24),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              paymentCount > 1 ? 'Payments Settled' : 'Payment Settled',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF111827),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            RichText(
+                              text: TextSpan(
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFF4B5563),
+                                  fontFamily: 'Inter',
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: paymentCount > 1 
+                                        ? '$paymentCount payments totaling '
+                                        : 'Totaling ',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      color: Color(0xFF374151),
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: '${widget.currencySymbol}${totalAmount.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF10B981),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(height: 20),
+                          RotationTransition(
+                            turns: _rotationAnimation,
+                            child: const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizeTransition(
+              axisAlignment: -1.0,
+              sizeFactor: _expandAnimation,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: Column(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16, bottom: 12),
+                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    ),
+                    ...widget.payments.map((payment) {
+                      final paidBy = payment.paidBy.replaceAll('(You)', '').trim();
+                      final splitTo = payment.splitWith.map((s) => s.replaceAll('(You)', '').trim()).join(', ');
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$paidBy paid $splitTo',
+                                style: const TextStyle(
+                                  color: Color(0xFF374151),
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                Text(
+                                  '${widget.currencySymbol}${payment.amount.toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF111827),
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () => widget.onDelete(context, payment),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4.0),
+                                    child: Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

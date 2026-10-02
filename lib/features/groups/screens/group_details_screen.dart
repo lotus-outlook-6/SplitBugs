@@ -469,48 +469,22 @@ class GroupDetailsScreen extends StatelessWidget {
             ),
             child: InkWell(
               onTap: () {
-                final tempCard = BalancesCard(group: group);
-                final balances = group.members.fold<Map<String, double>>({}, (map, member) {
-                  map[member] = 0.0;
-                  return map;
-                });
-                for (final expense in group.expenses) {
-                  balances[expense.paidBy] = balances[expense.paidBy]! + expense.amount;
-                  expense.splits.forEach((member, share) {
-                    if (balances.containsKey(member)) {
-                      balances[member] = balances[member]! - share;
-                    } else {
-                      balances[member] = -share;
-                    }
-                  });
-                }
-                
-                final creditors = <String, double>{};
-                final debtors = <String, double>{};
-                balances.forEach((member, balance) {
-                  if (balance > 0.01) creditors[member] = balance;
-                  else if (balance < -0.01) debtors[member] = -balance;
-                });
+                final myName = StorageService.getString('user_name');
+                final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
+                final currentUserName = group.members.firstWhere(
+                  (m) => m.contains(displayName) && m.contains('(You)'), 
+                  orElse: () => group.members.isNotEmpty ? group.members.first : 'Me'
+                );
 
-                final List<Debt> allDebts = [];
-                var cIter = creditors.entries.iterator;
-                var dIter = debtors.entries.iterator;
-                bool hasCreditor = cIter.moveNext();
-                bool hasDebtor = dIter.moveNext();
+                final allDebts = BalancesCard.calculatePairwiseDebts(group, currentUserName);
                 
-                while (hasCreditor && hasDebtor) {
-                  final creditor = cIter.current.key;
-                  final debtor = dIter.current.key;
-                  final cAmount = creditors[creditor]!;
-                  final dAmount = debtors[debtor]!;
-                  final amount = cAmount < dAmount ? cAmount : dAmount;
-                  allDebts.add(Debt(from: debtor, to: creditor, amount: amount));
-                  creditors[creditor] = cAmount - amount;
-                  debtors[debtor] = dAmount - amount;
-                  if (creditors[creditor]! < 0.01) hasCreditor = cIter.moveNext();
-                  if (debtors[debtor]! < 0.01) hasDebtor = dIter.moveNext();
+                if (allDebts.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('There are no balances to settle.')),
+                  );
+                  return;
                 }
-                
+
                 showDialog(
                   context: context,
                   builder: (context) => SettleUpDialog(group: group, allDebts: allDebts),
@@ -621,50 +595,123 @@ class GroupDetailsScreen extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: CustomScrollView(
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _GroupHeaderDelegate(
-                  context: context,
-                  group: group,
-                  groupColor: groupColor,
-                  topPadding: MediaQuery.of(context).padding.top,
-                  onMembersTap: () => _showMembersList(context, group),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Column(
-                    children: [
-                      _SlideInCard(
-                        delayMs: 30,
-                        child: _buildActionButtons(context, group),
-                      ),
-                      _SlideInCard(
-                        delayMs: 80,
-                        child: BalancesCard(group: group),
-                      ),
-                      const SizedBox(height: 16),
-                      _SlideInCard(
-                        delayMs: 140,
-                        child: CommentsCard(group: group, groupColor: groupColor),
-                      ),
-                      const SizedBox(height: 16),
-                      _SlideInCard(
-                        delayMs: 200,
-                        child: ActivityCard(group: group),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          body: _GroupDetailsScrollBody(
+            group: group,
+            groupColor: groupColor,
+            onMembersTap: () => _showMembersList(context, group),
+            actionButtons: _buildActionButtons(context, group),
           ),
         );
       },
+    );
+  }
+}
+
+class _GroupDetailsScrollBody extends StatefulWidget {
+  final GroupModel group;
+  final Color groupColor;
+  final VoidCallback onMembersTap;
+  final Widget actionButtons;
+
+  const _GroupDetailsScrollBody({
+    required this.group,
+    required this.groupColor,
+    required this.onMembersTap,
+    required this.actionButtons,
+  });
+
+  @override
+  State<_GroupDetailsScrollBody> createState() => _GroupDetailsScrollBodyState();
+}
+
+class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey<CommentsCardState> _commentsKey = GlobalKey<CommentsCardState>();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (scrollInfo) {
+        final commentsState = _commentsKey.currentState;
+        if (commentsState == null) return false;
+
+        if (scrollInfo is ScrollUpdateNotification) {
+          if (scrollInfo.scrollDelta != null && scrollInfo.scrollDelta! < -10) {
+            if (commentsState.isExpanded) {
+              commentsState.closeComments();
+            }
+          }
+          if (scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent) {
+            if (scrollInfo.scrollDelta != null && scrollInfo.scrollDelta! > 0) {
+              commentsState.addDragAmount(scrollInfo.scrollDelta!);
+            }
+          }
+        }
+        if (scrollInfo is OverscrollNotification) {
+          if (scrollInfo.overscroll > 0) {
+            commentsState.addDragAmount(scrollInfo.overscroll);
+          }
+        }
+        if (scrollInfo is ScrollEndNotification) {
+          commentsState.onDragEnd();
+        }
+
+        return false;
+      },
+      child: CustomScrollView(
+        controller: _scrollController,
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _GroupHeaderDelegate(
+              context: context,
+              group: widget.group,
+              groupColor: widget.groupColor,
+              topPadding: MediaQuery.of(context).padding.top,
+              onMembersTap: widget.onMembersTap,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Column(
+                children: [
+                  _SlideInCard(
+                    delayMs: 30,
+                    child: widget.actionButtons,
+                  ),
+                  _SlideInCard(
+                    delayMs: 80,
+                    child: BalancesCard(group: widget.group),
+                  ),
+                  const SizedBox(height: 16),
+                  _SlideInCard(
+                    delayMs: 140,
+                    child: ActivityCard(group: widget.group),
+                  ),
+                  const SizedBox(height: 16),
+                  _SlideInCard(
+                    delayMs: 200,
+                    child: CommentsCard(
+                      key: _commentsKey,
+                      group: widget.group,
+                      groupColor: widget.groupColor,
+                      parentScrollController: _scrollController,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
