@@ -149,10 +149,10 @@ class _ActivityCardState extends State<ActivityCard> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Date Column (vertically centered with icon box)
+                            // Date Column (larger, vertically centered with icon box)
                             SizedBox(
-                              width: 38,
-                              height: 44,
+                              width: 42,
+                              height: 48,
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -161,7 +161,7 @@ class _ActivityCardState extends State<ActivityCard> {
                                         ? 'SEPT'
                                         : DateFormat('MMM').format(expense.date).toUpperCase(),
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: Color(0xFF6B7280),
                                       letterSpacing: 0.5,
@@ -171,8 +171,8 @@ class _ActivityCardState extends State<ActivityCard> {
                                   Text(
                                     expense.date.day.toString(),
                                     style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
                                       color: Color(0xFF111827),
                                       height: 1.1,
                                     ),
@@ -181,16 +181,16 @@ class _ActivityCardState extends State<ActivityCard> {
                               ),
                             ),
                             const SizedBox(width: 14),
-                            // Category Icon Box
+                            // Category Icon Box (48x48)
                             CategoryIconWidget(
                               item: expense.categoryItem,
-                              size: 22,
-                              containerSize: 44,
-                              borderRadius: 10,
+                              size: 24,
+                              containerSize: 48,
+                              borderRadius: 12,
                               border: Border.all(color: const Color(0xFFE2E8F0)),
                             ),
                             const SizedBox(width: 14),
-                            // Middle: Description & Paid Info
+                            // Middle: Description & Paid Info (larger fonts)
                             Expanded(
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,16 +203,16 @@ class _ActivityCardState extends State<ActivityCard> {
                                         Text(
                                           expense.description,
                                           style: const TextStyle(
-                                            fontSize: 16,
+                                            fontSize: 17,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFF111827),
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
+                                        const SizedBox(height: 4),
                                         RichText(
                                           text: TextSpan(
                                             style: const TextStyle(
-                                              fontSize: 14,
+                                              fontSize: 15,
                                               color: Color(0xFF6B7280),
                                               fontFamily: 'Inter',
                                             ),
@@ -239,7 +239,7 @@ class _ActivityCardState extends State<ActivityCard> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  // Right: Split Info & Chevron
+                                  // Right: Split Info & Animated Chevron
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     mainAxisSize: MainAxisSize.min,
@@ -252,17 +252,22 @@ class _ActivityCardState extends State<ActivityCard> {
                                           splitMembersStr,
                                           textAlign: TextAlign.right,
                                           style: const TextStyle(
-                                            fontSize: 13,
+                                            fontSize: 14,
                                             color: Color(0xFF6B7280),
                                             height: 1.3,
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Icon(
-                                        isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                                        size: 18,
-                                        color: const Color(0xFF6B7280),
+                                      const SizedBox(height: 4),
+                                      AnimatedRotation(
+                                        turns: isExpanded ? 0.5 : 0.0,
+                                        duration: const Duration(milliseconds: 250),
+                                        curve: Curves.easeInOutCubic,
+                                        child: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 20,
+                                          color: Color(0xFF6B7280),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -271,51 +276,85 @@ class _ActivityCardState extends State<ActivityCard> {
                             ),
                           ],
                         ),
-                        if (isExpanded) ...[
-                          const Padding(
-                            padding: EdgeInsets.only(top: 14, bottom: 8),
-                            child: Divider(height: 1, color: Color(0xFFF3F4F6)),
-                          ),
-                          ...expense.splits.entries.map((split) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    split.key,
-                                    style: const TextStyle(
-                                      color: Color(0xFF374151),
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 14,
+                        // Smoothly animated expansion area with generous padding & proper hit box
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeInOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: isExpanded
+                              ? Column(
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 16, bottom: 12),
+                                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
                                     ),
-                                  ),
-                                  Text(
-                                    '${expense.currency}${split.value.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF111827),
-                                      fontSize: 14,
+                                    ...expense.splits.entries.map((split) {
+                                      return Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 8),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              split.key,
+                                              style: const TextStyle(
+                                                color: Color(0xFF374151),
+                                                fontWeight: FontWeight.w400,
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                            Text(
+                                              '${expense.currency}${split.value.toStringAsFixed(2)}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF111827),
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 12, bottom: 6),
+                                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              onPressed: () => _confirmDelete(context, expense),
-                              icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
-                              label: const Text('Delete Expense', style: TextStyle(color: Colors.red, fontSize: 13)),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                            ),
-                          ),
-                        ],
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: InkWell(
+                                          onTap: () => _confirmDelete(context, expense),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: const Padding(
+                                            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  color: Color(0xFFEF4444),
+                                                  size: 19,
+                                                ),
+                                                SizedBox(width: 6),
+                                                Text(
+                                                  'Delete Expense',
+                                                  style: TextStyle(
+                                                    color: Color(0xFFEF4444),
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ],
                     ),
                   ),

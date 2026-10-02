@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 
 class UserAvatar extends StatelessWidget {
+  static final Map<String, Uint8List> _bytesCache = {};
+
   final double radius;
   final String? name;
   final String? base64Image;
@@ -51,7 +54,7 @@ class UserAvatar extends StatelessWidget {
 
     if (base64Image != null && base64Image!.isNotEmpty) {
       try {
-        final bytes = base64Decode(base64Image!);
+        final bytes = _bytesCache.putIfAbsent(base64Image!, () => base64Decode(base64Image!));
         avatarContent = ClipOval(
           child: Image.memory(
             bytes,

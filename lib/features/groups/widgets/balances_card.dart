@@ -100,10 +100,11 @@ class BalancesCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,57 +113,87 @@ class BalancesCard extends StatelessWidget {
             'Balances',
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           
           if (myDebts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'No balances to settle right now.',
-                style: TextStyle(color: Colors.grey.shade400, fontSize: 16),
+                style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
               ),
             )
           else
             ...myDebts.map((debt) {
               final isOwedToMe = debt.to == currentUserName;
-              final otherPerson = isOwedToMe ? debt.from : debt.to;
+              final rawOtherPerson = isOwedToMe ? debt.from : debt.to;
+              final otherPerson = rawOtherPerson.replaceAll('(You)', '').trim();
               final amountStr = '${group.currency}${debt.amount.toStringAsFixed(2)}';
               
-              final avatarColor = AppTheme.brandColor.withOpacity(0.2);
               final initial = otherPerson.isNotEmpty ? otherPerson[0].toUpperCase() : '?';
 
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: avatarColor,
-                      radius: 16,
+                      backgroundColor: isOwedToMe
+                          ? const Color(0xFFD1FAE5) // Light mint green as in Image 1
+                          : const Color(0xFFFEE2E2), // Soft coral/red for owing
+                      radius: 18,
                       child: Text(
                         initial,
                         style: TextStyle(
-                          color: AppTheme.brandColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          color: isOwedToMe ? const Color(0xFF00B074) : const Color(0xFFDC2626),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          style: const TextStyle(fontSize: 16, fontFamily: 'Inter', color: Colors.black),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontFamily: 'Inter',
+                            color: Color(0xFF111827),
+                          ),
                           children: [
                             if (isOwedToMe) ...[
-                              TextSpan(text: '$otherPerson owes you ', style: TextStyle(color: Colors.grey.shade700)),
-                              TextSpan(text: amountStr, style: const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold)),
+                              TextSpan(
+                                text: '$otherPerson owes you ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF1F2937),
+                                ),
+                              ),
+                              TextSpan(
+                                text: amountStr,
+                                style: const TextStyle(
+                                  color: Color(0xFF00B074), // Emerald green from Image 1
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ] else ...[
-                              TextSpan(text: 'You owe $otherPerson ', style: TextStyle(color: Colors.grey.shade700)),
-                              TextSpan(text: amountStr, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                              TextSpan(
+                                text: 'You owe $otherPerson ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF1F2937),
+                                ),
+                              ),
+                              TextSpan(
+                                text: amountStr,
+                                style: const TextStyle(
+                                  color: Color(0xFFDC2626),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ],
                         ),
