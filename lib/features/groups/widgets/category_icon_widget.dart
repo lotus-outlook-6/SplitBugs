@@ -7,61 +7,146 @@ class CategoryIconWidget extends StatelessWidget {
   final ExpenseItem? item;
   final double size;
   final bool showBackground;
+  final Color? iconColor;
+  final double? containerSize;
+  final double borderRadius;
+  final BoxBorder? border;
+  final bool animate;
 
   const CategoryIconWidget({
     Key? key,
     this.item,
     this.size = 24.0,
     this.showBackground = true,
+    this.iconColor,
+    this.containerSize,
+    this.borderRadius = 12.0,
+    this.border,
+    this.animate = false,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    if (item == null) {
-      return Container(
-        width: size * 1.8,
-        height: size * 1.8,
-        decoration: showBackground ? BoxDecoration(
-          color: Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300),
-        ) : null,
-        child: Center(
-          child: Icon(
-            Icons.receipt_long,
-            color: Colors.grey.shade600,
-            size: size,
+    final effectiveSize = containerSize ?? (size * 1.8);
+
+    if (!animate) {
+      if (item == null) {
+        return Container(
+          width: effectiveSize,
+          height: effectiveSize,
+          decoration: showBackground
+              ? BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(borderRadius),
+                  border: border ?? Border.all(color: Colors.grey.shade300),
+                )
+              : null,
+          child: Center(
+            child: Icon(
+              Icons.description_outlined,
+              color: const Color(0xFF5A67D8),
+              size: size,
+            ),
           ),
+        );
+      }
+
+      final category = ExpenseCategory.getCategoryForItem(item!);
+      final color = category?.color ?? AppTheme.brandColor;
+      final effectiveIconColor = iconColor ?? color;
+
+      final iconWidget = SvgPicture.asset(
+        item!.svgPath,
+        width: size,
+        height: size,
+        colorFilter: ColorFilter.mode(
+          effectiveIconColor,
+          BlendMode.srcIn,
         ),
+      );
+
+      if (!showBackground) {
+        return iconWidget;
+      }
+
+      return Container(
+        width: effectiveSize,
+        height: effectiveSize,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: border ?? Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Center(child: iconWidget),
       );
     }
 
-    final category = ExpenseCategory.getCategoryForItem(item!);
+    final category = item != null ? ExpenseCategory.getCategoryForItem(item!) : null;
     final color = category?.color ?? AppTheme.brandColor;
+    final effectiveIconColor = iconColor ?? color;
 
-    final iconWidget = SvgPicture.asset(
-      item!.svgPath,
-      width: size,
-      height: size,
-      colorFilter: ColorFilter.mode(
-        showBackground ? color : Colors.white,
-        BlendMode.srcIn,
+    final Widget innerIcon = item == null
+        ? Icon(
+            Icons.description_outlined,
+            key: const ValueKey('__default_description_icon__'),
+            color: const Color(0xFF5A67D8),
+            size: size,
+          )
+        : SvgPicture.asset(
+            item!.svgPath,
+            key: ValueKey(item!.svgPath),
+            width: size,
+            height: size,
+            colorFilter: ColorFilter.mode(
+              effectiveIconColor,
+              BlendMode.srcIn,
+            ),
+          );
+
+    final Widget animatedIcon = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      reverseDuration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slideAnimation = Tween<Offset>(
+          begin: const Offset(0.0, 0.65), // rises up from down
+          end: Offset.zero,
+        ).animate(animation);
+
+        return SlideTransition(
+          position: slideAnimation,
+          child: FadeTransition(
+            opacity: animation,
+            child: child,
+          ),
+        );
+      },
+      child: Center(
+        key: ValueKey(item?.svgPath ?? '__default__'),
+        child: innerIcon,
       ),
     );
 
     if (!showBackground) {
-      return iconWidget;
+      return animatedIcon;
     }
 
-    return Container(
-      width: size * 1.8,
-      height: size * 1.8,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      width: effectiveSize,
+      height: effectiveSize,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        color: item == null ? Colors.grey.shade50 : color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: border ??
+            Border.all(
+              color: item == null ? Colors.grey.shade300 : color.withValues(alpha: 0.3),
+            ),
       ),
-      child: Center(child: iconWidget),
+      child: animatedIcon,
     );
   }
 }

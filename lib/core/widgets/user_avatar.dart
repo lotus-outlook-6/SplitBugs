@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
 
 class UserAvatar extends StatelessWidget {
   final double radius;
@@ -25,8 +26,9 @@ class UserAvatar extends StatelessWidget {
   });
 
   String _getInitials(String name) {
-    if (name.trim().isEmpty) return '';
-    List<String> names = name.trim().split(' ');
+    final cleanName = name.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    if (cleanName.isEmpty) return '';
+    List<String> names = cleanName.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
     if (names.isEmpty) return '';
     if (names.length == 1) {
       return names[0].substring(0, 1).toUpperCase();
@@ -62,7 +64,8 @@ class UserAvatar extends StatelessWidget {
         avatarContent = _buildFallbackAvatar();
       }
     } else {
-      final color = _parseColor(themeColorHex);
+      final color = _parseColor(themeColorHex) ??
+          (name != null && name!.trim().isNotEmpty ? ColorUtils.getColorForString(name!) : null);
       final initials = name != null ? _getInitials(name!) : '';
 
       if (color != null && initials.isNotEmpty) {

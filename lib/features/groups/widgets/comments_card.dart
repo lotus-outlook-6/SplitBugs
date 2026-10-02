@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
@@ -19,10 +20,38 @@ class CommentsCard extends StatefulWidget {
 
 class _CommentsCardState extends State<CommentsCard> {
   final _commentController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant CommentsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.group.comments.length != oldWidget.group.comments.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
     _commentController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -31,12 +60,17 @@ class _CommentsCardState extends State<CommentsCard> {
     if (text.isEmpty) return;
 
     final myName = StorageService.getString('user_name') ?? 'Me';
+    final cleanMyName = myName.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    final pfpBase64 = StorageService.getString('user_pfp_base64');
+    final pfpColor = StorageService.getString('user_pfp_color');
     
     final comment = CommentEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      authorName: myName.isEmpty ? 'Me' : myName,
+      authorName: cleanMyName.isNotEmpty ? cleanMyName : 'Me',
       text: text,
       timestamp: DateTime.now(),
+      avatarBase64: (pfpBase64 != null && pfpBase64.isNotEmpty) ? pfpBase64 : null,
+      avatarColor: (pfpColor != null && pfpColor.isNotEmpty) ? pfpColor : null,
     );
 
     final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
@@ -44,10 +78,25 @@ class _CommentsCardState extends State<CommentsCard> {
     
     _commentController.clear();
     FocusScope.of(context).unfocus();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final myName = StorageService.getString('user_name') ?? 'Me';
+    final cleanMyName = myName.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    final myBase64 = StorageService.getString('user_pfp_base64');
+    final myColor = StorageService.getString('user_pfp_color');
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -83,60 +132,82 @@ class _CommentsCardState extends State<CommentsCard> {
               ),
             )
           else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: widget.group.comments.length,
-              itemBuilder: (context, index) {
-                final comment = widget.group.comments[index];
-                final initial = comment.authorName.isNotEmpty ? comment.authorName[0].toUpperCase() : '?';
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: widget.groupColor.withOpacity(0.2),
-                        radius: 16,
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            color: widget.groupColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: false,
+                  dragDevices: {
+                    PointerDeviceKind.touch,
+                    PointerDeviceKind.mouse,
+                    PointerDeviceKind.trackpad,
+                  },
+                ),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: widget.group.comments.length,
+                  itemBuilder: (context, index) {
+                    final comment = widget.group.comments[index];
+                    final cleanAuthor = comment.authorName.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+                    final isMe = cleanAuthor.toLowerCase() == 'me' ||
+                        comment.authorName.contains('(You)') ||
+                        (cleanMyName.isNotEmpty && cleanAuthor.toLowerCase() == cleanMyName.toLowerCase());
+
+                    final avatarBase64 = isMe
+                        ? ((myBase64 != null && myBase64.isNotEmpty) ? myBase64 : null)
+                        : comment.avatarBase64;
+                    final avatarColor = isMe
+                        ? ((myColor != null && myColor.isNotEmpty) ? myColor : null)
+                        : comment.avatarColor;
+                    final displayName = isMe
+                        ? (cleanMyName.isNotEmpty ? cleanMyName : cleanAuthor)
+                        : comment.authorName;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          UserAvatar(
+                            radius: 16,
+                            name: displayName,
+                            base64Image: avatarBase64,
+                            themeColorHex: avatarColor,
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  comment.authorName,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    ),
+                                    Text(
+                                      DateFormat('MMM dd, hh:mm a').format(comment.timestamp),
+                                      style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: 4),
                                 Text(
-                                  DateFormat('MMM dd, hh:mm a').format(comment.timestamp),
-                                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                  comment.text,
+                                  style: const TextStyle(fontSize: 15),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              comment.text,
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
           
           Padding(
@@ -151,9 +222,9 @@ class _CommentsCardState extends State<CommentsCard> {
                   const SizedBox(width: 8),
                   UserAvatar(
                     radius: 16,
-                    name: StorageService.getString('user_name') ?? 'Me',
-                    base64Image: StorageService.getString('user_pfp_base64'),
-                    themeColorHex: StorageService.getString('user_pfp_color'),
+                    name: cleanMyName.isNotEmpty ? cleanMyName : 'Me',
+                    base64Image: myBase64,
+                    themeColorHex: myColor,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

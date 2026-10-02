@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/screens/category_picker_screen.dart';
 import 'package:splitsbug_app/features/groups/widgets/category_icon_widget.dart';
+import 'package:splitsbug_app/core/widgets/custom_dropdown_field.dart';
 
 class AddExpenseDialog extends StatefulWidget {
   final GroupModel group;
@@ -24,10 +26,18 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
   final _amountController = TextEditingController();
   
   ExpenseItem? _selectedCategory;
-  String _selectedCurrency = 'INR';
+  bool _isManuallySelectedCategory = false;
+  String _selectedCurrency = 'INR (₹)';
   late String _paidBy;
   List<String> _selectedMembers = [];
   bool _isEqually = true;
+
+  String _getCurrencySymbol(String currency) {
+    if (currency.contains('AUD') || currency.contains('A\$')) return 'A\$';
+    if (currency.contains('CAD') || currency.contains('C\$')) return 'C\$';
+    final match = RegExp(r'\((.*?)\)').firstMatch(currency);
+    return match != null ? match.group(1)! : currency;
+  }
 
   @override
   void initState() {
@@ -41,7 +51,13 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
       orElse: () => widget.group.members.first
     );
     _paidBy = myMemberName;
-    _selectedCurrency = widget.group.currency;
+    
+    const available = ['USD (\$)', 'EUR (€)', 'GBP (£)', 'INR (₹)', 'AUD (\$)', 'CAD (\$)'];
+    final initialCurrency = widget.group.currency;
+    _selectedCurrency = available.firstWhere(
+      (c) => c.contains(initialCurrency) || initialCurrency.contains(_getCurrencySymbol(c)),
+      orElse: () => 'INR (₹)',
+    );
     _selectedMembers = List.from(widget.group.members);
   }
 
@@ -53,26 +69,77 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
   }
 
   void _onDescriptionChanged(String value) {
-    // Only auto-update if they haven't explicitly picked a category
-    // or if we want to constantly update based on exact match.
-    // Let's constantly check for exact match to auto-load SVG.
-    final item = ExpenseCategory.findItemByName(value);
-    if (item != null && _selectedCategory != item) {
-      setState(() {
-        _selectedCategory = item;
-      });
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      if (_selectedCategory != null || _isManuallySelectedCategory) {
+        setState(() {
+          _selectedCategory = null;
+          _isManuallySelectedCategory = false;
+        });
+      }
+      return;
+    }
+
+    // If manually selected, modifying or adding text does not change the svg.
+    // It will only revert to default if the text field is cleared.
+    if (_isManuallySelectedCategory) {
+      return;
+    }
+
+    final item = ExpenseCategory.findItemByName(trimmed);
+    if (item != null) {
+      if (_selectedCategory != item) {
+        setState(() {
+          _selectedCategory = item;
+        });
+      }
+    } else {
+      if (_selectedCategory != null) {
+        setState(() {
+          _selectedCategory = null;
+        });
+      }
     }
   }
 
   Future<void> _pickCategory() async {
-    final result = await Navigator.push<ExpenseItem>(
-      context,
-      MaterialPageRoute(builder: (context) => const CategoryPickerScreen()),
+    final result = await showGeneralDialog<ExpenseItem>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'CategoryPicker',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 320),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return const CategoryPickerScreen();
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curvedAnimation = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.0, 0.35), // Rises up from below
+            end: Offset.zero,
+          ).animate(curvedAnimation),
+          child: FadeTransition(
+            opacity: curvedAnimation,
+            child: child,
+          ),
+        );
+      },
     );
+
     if (result != null) {
       setState(() {
         _selectedCategory = result;
+        _isManuallySelectedCategory = true;
         _descriptionController.text = result.name;
+        _descriptionController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _descriptionController.text.length),
+        );
       });
     }
   }
@@ -108,7 +175,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       description: _descriptionController.text.trim(),
       amount: amount,
-      currency: _selectedCurrency,
+      currency: _getCurrencySymbol(_selectedCurrency),
       paidBy: _paidBy,
       splitWith: splitWith,
       splits: splits,
@@ -148,9 +215,12 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       color: Color(0xFF1F1F1F),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(Icons.close, color: Colors.grey, size: 24),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.grey, size: 24),
+                    splashRadius: 24,
+                    padding: const EdgeInsets.all(10),
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
@@ -164,37 +234,53 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  GestureDetector(
-                    onTap: _pickCategory,
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(8),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _pickCategory,
+                      borderRadius: BorderRadius.circular(8),
+                      child: CategoryIconWidget(
+                        item: _selectedCategory,
+                        size: 26,
+                        containerSize: 52,
+                        borderRadius: 8,
+                        animate: true,
                       ),
-                      child: _selectedCategory == null
-                          ? Icon(Icons.description_outlined, color: Colors.indigo.shade400, size: 24)
-                          : CategoryIconWidget(item: _selectedCategory, size: 24),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
+                        color: Colors.white,
                         border: Border.all(color: Colors.grey.shade300),
                         borderRadius: BorderRadius.circular(8),
                       ),
+                      alignment: Alignment.centerLeft,
                       child: TextField(
                         controller: _descriptionController,
+                        cursorColor: Colors.black87,
                         onChanged: _onDescriptionChanged,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9 ]')),
+                        ],
                         decoration: const InputDecoration(
                           hintText: 'e.g. Dinner, Taxi, Groceries',
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          filled: false,
+                          fillColor: Colors.transparent,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
                           hintStyle: TextStyle(color: Colors.grey, fontSize: 16),
                         ),
-                        style: const TextStyle(fontSize: 16),
+                        style: const TextStyle(fontSize: 16, color: Color(0xFF1F1F1F)),
                       ),
                     ),
                   ),
@@ -208,55 +294,80 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _selectedCurrency,
-                        icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.grey),
-                        isDense: true,
-                        items: ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'].map((c) {
-                          // Extract symbol for cleaner display if desired, or show full string
-                          final symbolMatch = RegExp(r'\((.*?)\)').firstMatch(c);
-                          final display = symbolMatch != null ? symbolMatch.group(1)! : c;
-                          return DropdownMenuItem(
-                            value: c,
-                            child: Text(display, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedCurrency = val);
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: TextField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(
-                          hintText: '0.00',
-                          border: InputBorder.none,
-                          hintStyle: TextStyle(fontSize: 16, color: Colors.grey.shade400),
+              Container(
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    CustomDropdownField<String>(
+                      value: _selectedCurrency,
+                      items: const ['USD (\$)', 'EUR (€)', 'GBP (£)', 'INR (₹)', 'AUD (\$)', 'CAD (\$)'],
+                      itemLabel: (c) => c,
+                      menuWidth: 120,
+                      onChanged: (val) {
+                        setState(() => _selectedCurrency = val);
+                      },
+                      customTriggerBuilder: (isOpen) => Container(
+                        width: 72,
+                        height: 52,
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _getCurrencySymbol(_selectedCurrency),
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
+                            ),
+                            const SizedBox(width: 4),
+                            AnimatedRotation(
+                              turns: isOpen ? 0.5 : 0.0,
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeInOutCubic,
+                              child: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.black),
+                            ),
+                          ],
                         ),
-                        style: const TextStyle(fontSize: 16),
                       ),
                     ),
-                  ),
-                ],
+                    Container(
+                      width: 1,
+                      height: 52,
+                      color: Colors.grey.shade300,
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: TextField(
+                          controller: _amountController,
+                          cursorColor: Colors.black87,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                          ],
+                          decoration: InputDecoration(
+                            hintText: '0.00',
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                            filled: false,
+                            fillColor: Colors.transparent,
+                            contentPadding: EdgeInsets.zero,
+                            isDense: true,
+                            hintStyle: TextStyle(fontSize: 16, color: Colors.grey.shade400),
+                          ),
+                          style: const TextStyle(fontSize: 16, color: Color(0xFF1F1F1F)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
 
@@ -272,29 +383,13 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
                         ),
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              isExpanded: true,
-                              value: _paidBy,
-                              icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.grey),
-                              isDense: true,
-                              items: widget.group.members.map((m) {
-                                return DropdownMenuItem(
-                                  value: m,
-                                  child: Text(m, style: const TextStyle(fontSize: 14), overflow: TextOverflow.ellipsis),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) setState(() => _paidBy = val);
-                              },
-                            ),
-                          ),
+                        CustomDropdownField<String>(
+                          value: _paidBy,
+                          items: widget.group.members,
+                          itemLabel: (m) => m,
+                          onChanged: (val) {
+                            setState(() => _paidBy = val);
+                          },
                         ),
                       ],
                     ),
@@ -309,27 +404,18 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
                         ),
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<bool>(
-                              isExpanded: true,
-                              value: _isEqually,
-                              icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.grey),
-                              isDense: true,
-                              items: const [
-                                DropdownMenuItem(value: true, child: Text('Equally', style: TextStyle(fontSize: 14))),
-                                DropdownMenuItem(value: false, child: Text('Exactly', style: TextStyle(fontSize: 14))),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) setState(() => _isEqually = val);
-                              },
-                            ),
-                          ),
+                        CustomDropdownField<bool>(
+                          value: _isEqually,
+                          items: const [true, false],
+                          itemLabel: (isEq) => isEq ? 'Equally' : 'Exactly',
+                          onChanged: (val) {
+                            setState(() {
+                              _isEqually = val;
+                              if (_isEqually) {
+                                _selectedMembers = List.from(widget.group.members);
+                              }
+                            });
+                          },
                         ),
                       ],
                     ),
@@ -342,52 +428,142 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
               const SizedBox(height: 20),
 
               // Split with section
-              const Text(
-                'Split with:',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: widget.group.members.map((m) {
-                  // In "Equally", everyone is implicitly selected, but we could visually show them disabled or just selected.
-                  // According to the image, they are selectable. If equally is false, they select exactly.
-                  // If equally is true, the user selects WHO to split equally with.
-                  final isSelected = _selectedMembers.contains(m);
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        if (isSelected) {
-                          _selectedMembers.remove(m);
-                        } else {
-                          _selectedMembers.add(m);
-                        }
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? Colors.grey.shade500 : Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: isSelected ? Colors.grey.shade500 : Colors.grey.shade300),
-                      ),
-                      child: Text(
-                        m.replaceAll(' (You)', ''), // Cleanup name for chips
-                        style: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black87,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
+              SizedBox(
+                height: 32,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Split with:',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F)),
+                    ),
+                    Visibility(
+                      visible: !_isEqually,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: !_isEqually
+                              ? () {
+                                  setState(() {
+                                    if (_selectedMembers.length == widget.group.members.length) {
+                                      _selectedMembers.clear();
+                                    } else {
+                                      _selectedMembers = List.from(widget.group.members);
+                                    }
+                                  });
+                                }
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 18,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: (_selectedMembers.length == widget.group.members.length ||
+                                            (_selectedMembers.isNotEmpty &&
+                                                _selectedMembers.length < widget.group.members.length))
+                                        ? AppTheme.brandColor
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: AppTheme.brandColor,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: _selectedMembers.length == widget.group.members.length
+                                      ? const Icon(Icons.check, size: 13, color: Colors.white)
+                                      : (_selectedMembers.isNotEmpty
+                                          ? const Icon(Icons.remove, size: 13, color: Colors.white)
+                                          : null),
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Select all',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.brandColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  );
-                }).toList(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: widget.group.members.map((m) {
+                      final isSelected = _isEqually || _selectedMembers.contains(m);
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: _isEqually
+                                ? null
+                                : () {
+                                    setState(() {
+                                      if (_selectedMembers.contains(m)) {
+                                        _selectedMembers.remove(m);
+                                      } else {
+                                        _selectedMembers.add(m);
+                                      }
+                                    });
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: _isEqually
+                                    ? const Color(0xFF7E848D)
+                                    : (isSelected ? const Color(0xFF18181B) : Colors.white),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: _isEqually
+                                      ? const Color(0xFF7E848D)
+                                      : (isSelected ? const Color(0xFF18181B) : const Color(0xFFE5E7EB)),
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: Text(
+                                m.replaceAll(' (You)', ''), // Cleanup name for chips
+                                style: TextStyle(
+                                  color: _isEqually
+                                      ? Colors.white
+                                      : (isSelected ? Colors.white : const Color(0xFF71717A)),
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
               
               const SizedBox(height: 32),
               const Divider(color: Color(0xFFE5E7EB)),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               
               // Action Buttons
               Row(
@@ -396,27 +572,40 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      side: const BorderSide(color: Colors.black12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      minimumSize: const Size(120, 52),
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      side: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
+                      shape: const StadiumBorder(),
+                      backgroundColor: Colors.white,
+                      elevation: 0,
                     ),
-                    child: const Text('Cancel', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w500, fontSize: 16)),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                        color: Color(0xFF1F1F1F),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   ElevatedButton(
                     onPressed: _saveExpense,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF111111), // Solid black
+                      minimumSize: const Size(150, 52),
+                      backgroundColor: AppTheme.brandColor, // Purple brand theme
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      shape: const StadiumBorder(),
                       elevation: 0,
                     ),
                     child: const Text(
                       'Save Expense',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],

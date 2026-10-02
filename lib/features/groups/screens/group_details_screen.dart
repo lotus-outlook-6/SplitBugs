@@ -76,10 +76,13 @@ class GroupDetailsScreen extends StatelessWidget {
                             searchQuery = value;
                           });
                         },
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           hintText: 'Search members...',
-                          prefixIcon: Icon(Icons.search, color: Colors.grey),
-                          contentPadding: EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                          prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade400, width: 1.5)),
                         ),
                       ),
                     ),
@@ -642,9 +645,31 @@ class GroupDetailsScreen extends StatelessWidget {
             ),
             child: InkWell(
               onTap: () {
-                showDialog(
+                showGeneralDialog(
                   context: context,
-                  builder: (context) => AddExpenseDialog(group: group),
+                  barrierDismissible: true,
+                  barrierLabel: 'AddExpense',
+                  barrierColor: Colors.black54,
+                  transitionDuration: const Duration(milliseconds: 320),
+                  reverseTransitionDuration: const Duration(milliseconds: 260),
+                  pageBuilder: (context, animation, secondaryAnimation) => AddExpenseDialog(group: group),
+                  transitionBuilder: (context, animation, secondaryAnimation, child) {
+                    final curvedAnimation = CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                      reverseCurve: Curves.easeInCubic,
+                    );
+                    return SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.0, 0.25),
+                        end: Offset.zero,
+                      ).animate(curvedAnimation),
+                      child: FadeTransition(
+                        opacity: curvedAnimation,
+                        child: child,
+                      ),
+                    );
+                  },
                 );
               },
               borderRadius: BorderRadius.circular(24),
@@ -710,9 +735,9 @@ class GroupDetailsScreen extends StatelessWidget {
                       _buildActionButtons(context, group),
                       BalancesCard(group: group),
                       const SizedBox(height: 16),
-                      ActivityCard(group: group),
-                      const SizedBox(height: 16),
                       CommentsCard(group: group, groupColor: groupColor),
+                      const SizedBox(height: 16),
+                      ActivityCard(group: group),
                       const SizedBox(height: 32),
                     ],
                   ),
