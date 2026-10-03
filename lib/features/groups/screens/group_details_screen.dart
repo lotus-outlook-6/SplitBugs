@@ -470,8 +470,10 @@ class GroupDetailsScreen extends StatelessWidget {
                 ),
               ],
             ),
-            child: InkWell(
-              onTap: () {
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: InkWell(
+                onTap: () {
                 final myName = StorageService.getString('user_name');
                 final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
                 final currentUserName = group.members.firstWhere(
@@ -488,14 +490,32 @@ class GroupDetailsScreen extends StatelessWidget {
                   return;
                 }
 
-                showDialog(
+                showGeneralDialog(
                   context: context,
-                  builder: (context) => SettleUpDialog(group: group, allDebts: allDebts),
+                  barrierDismissible: true,
+                  barrierLabel: 'Dismiss',
+                  transitionDuration: const Duration(milliseconds: 300),
+                  pageBuilder: (context, animation, secondaryAnimation) {
+                    return SettleUpDialog(group: group, allDebts: allDebts);
+                  },
+                  transitionBuilder: (context, animation, secondaryAnimation, child) {
+                    final curvedAnimation = CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeInOutCubic,
+                    );
+                    return ScaleTransition(
+                      scale: Tween<double>(begin: 0.9, end: 1.0).animate(curvedAnimation),
+                      child: FadeTransition(
+                        opacity: curvedAnimation,
+                        child: child,
+                      ),
+                    );
+                  },
                 );
               },
               borderRadius: BorderRadius.circular(24),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 child: Text(
                   'Settle Up',
                   style: TextStyle(
@@ -506,6 +526,7 @@ class GroupDetailsScreen extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
           const SizedBox(width: 12),
           Container(
@@ -520,8 +541,10 @@ class GroupDetailsScreen extends StatelessWidget {
                 ),
               ],
             ),
-            child: InkWell(
-              onTap: () {
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: InkWell(
+                onTap: () {
                 showGeneralDialog(
                   context: context,
                   barrierDismissible: true,
@@ -550,7 +573,7 @@ class GroupDetailsScreen extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(24),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 child: Row(
                   children: [
                     const Icon(Icons.add_box_outlined, color: Colors.white, size: 18),
@@ -567,6 +590,7 @@ class GroupDetailsScreen extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
         ],
       ),
