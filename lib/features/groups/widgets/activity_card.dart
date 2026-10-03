@@ -519,39 +519,32 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(8),
-        hoverColor: Colors.transparent,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: _isHovered ? const Color(0xFFFEE2E2) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.delete_outline_rounded,
-                color: _isHovered ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
-                size: 18,
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(8),
+      hoverColor: const Color(0xFFFEE2E2),
+      highlightColor: const Color(0xFFFEE2E2),
+      splashColor: const Color(0xFFFCA5A5),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(
+              Icons.delete_outline_rounded,
+              color: Color(0xFFEF4444),
+              size: 18,
+            ),
+            SizedBox(width: 6),
+            Text(
+              'Delete Expense',
+              style: TextStyle(
+                color: Color(0xFFEF4444),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
               ),
-              const SizedBox(width: 6),
-              Text(
-                'Delete Expense',
-                style: TextStyle(
-                  color: _isHovered ? const Color(0xFFDC2626) : const Color(0xFFEF4444),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

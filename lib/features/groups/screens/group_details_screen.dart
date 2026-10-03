@@ -641,9 +641,9 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
         final commentsState = _commentsKey.currentState;
         if (commentsState == null) return false;
 
-        if (scrollInfo is ScrollUpdateNotification) {
-          // Close comments only if reached the absolute top of the scroll view
-          if (scrollInfo.metrics.pixels <= scrollInfo.metrics.minScrollExtent) {
+        if (scrollInfo is ScrollUpdateNotification && scrollInfo.depth == 0) {
+          // Close comments only if the user explicitly overscrolls (pulls down) at the top
+          if (scrollInfo.metrics.pixels < scrollInfo.metrics.minScrollExtent) {
             if (commentsState.isExpanded) {
               commentsState.closeComments();
             }
@@ -654,6 +654,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
       },
       child: CustomScrollView(
         controller: _scrollController,
+        physics: const ClampingScrollPhysics(),
         slivers: [
           SliverPersistentHeader(
             pinned: true,

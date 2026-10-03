@@ -25,58 +25,50 @@ class CommentsCard extends StatefulWidget {
   State<CommentsCard> createState() => CommentsCardState();
 }
 
-class CommentsCardState extends State<CommentsCard> {
+class CommentsCardState extends State<CommentsCard> with SingleTickerProviderStateMixin {
   final _commentController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isHovered = false;
   bool _isExpanded = false;
+
+  late final AnimationController _animationController;
+  late final Animation<double> _expandAnimation;
+
+  double? _scrollStartPixels;
+  double? _scrollTargetPixels;
 
   bool get isExpanded => _isExpanded;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _expandAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    );
+    _animationController.addListener(() {
+      if (_scrollStartPixels != null && _scrollTargetPixels != null && widget.parentScrollController?.hasClients == true) {
+        // Wait for layout so maxScrollExtent reflects the new SizeTransition height
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || widget.parentScrollController?.hasClients != true) return;
+          final currentTarget = _scrollStartPixels! + (_scrollTargetPixels! - _scrollStartPixels!) * _expandAnimation.value;
+          final clampTarget = currentTarget.clamp(0.0, widget.parentScrollController!.position.maxScrollExtent);
+          widget.parentScrollController!.position.jumpTo(clampTarget);
+        });
+      }
+    });
   }
 
   void closeComments() {
     if (_isExpanded) {
       setState(() {
         _isExpanded = false;
+        _animationController.reverse();
       });
-    }
-  }
-
-  void _scrollToEnsureVisible() {
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
-
-    final position = renderBox.localToGlobal(Offset.zero).dy;
-    final screenHeight = MediaQuery.of(context).size.height;
-    
-    // Estimate the expanded height (Comments header + list + input + padding)
-    final estimatedExpandedHeight = 360.0;
-    final bottomPosition = position + estimatedExpandedHeight;
-    final minSafeTop = 130.0; // Header height + padding
-    
-    if (position < minSafeTop) {
-      final scrollAmount = position - minSafeTop;
-      widget.parentScrollController!.animateTo(
-        widget.parentScrollController!.position.pixels + scrollAmount,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    } else if (bottomPosition > screenHeight - 20) {
-      double scrollAmount = bottomPosition - (screenHeight - 20);
-      if (position - scrollAmount < minSafeTop) {
-        scrollAmount = position - minSafeTop;
-      }
-      if (scrollAmount > 0) {
-        widget.parentScrollController!.animateTo(
-          widget.parentScrollController!.position.pixels + scrollAmount,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
     }
   }
 
@@ -100,9 +92,41 @@ class CommentsCardState extends State<CommentsCard> {
 
   @override
   void dispose() {
+    _animationController.dispose();
     _commentController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToEnsureVisible() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
+
+    final position = renderBox.localToGlobal(Offset.zero).dy;
+    final screenHeight = MediaQuery.of(context).size.height;
+    
+    // Estimate the expanded height (Comments header + list + input + padding)
+    final estimatedExpandedHeight = 360.0;
+    final bottomPosition = position + estimatedExpandedHeight;
+    final minSafeTop = 130.0; // Header height + padding
+    
+    _scrollStartPixels = null;
+    _scrollTargetPixels = null;
+    
+    if (position < minSafeTop) {
+      final scrollAmount = position - minSafeTop;
+      _scrollStartPixels = widget.parentScrollController!.position.pixels;
+      _scrollTargetPixels = _scrollStartPixels! + scrollAmount;
+    } else if (bottomPosition > screenHeight - 20) {
+      double scrollAmount = bottomPosition - (screenHeight - 20);
+      if (position - scrollAmount < minSafeTop) {
+        scrollAmount = position - minSafeTop;
+      }
+      if (scrollAmount > 0) {
+        _scrollStartPixels = widget.parentScrollController!.position.pixels;
+        _scrollTargetPixels = _scrollStartPixels! + scrollAmount;
+      }
+    }
   }
 
   void _toggleExpanded() {
@@ -110,7 +134,15 @@ class CommentsCardState extends State<CommentsCard> {
       _isExpanded = !_isExpanded;
     });
     if (_isExpanded) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0.0);
+      }
       _scrollToEnsureVisible();
+      _animationController.forward();
+    } else {
+      _scrollStartPixels = null;
+      _scrollTargetPixels = null;
+      _animationController.reverse();
     }
   }
 
@@ -196,12 +228,10 @@ class CommentsCardState extends State<CommentsCard> {
               ),
             ),
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: _isExpanded
-                ? Column(
+          SizeTransition(
+            sizeFactor: _expandAnimation,
+            axisAlignment: -1.0,
+            child: Column(
                     children: [
                       if (widget.group.comments.isEmpty)
                         Padding(
@@ -224,7 +254,9 @@ class CommentsCardState extends State<CommentsCard> {
                             constraints: const BoxConstraints(maxHeight: 160), // Roughly 2 messages
                             child: NotificationListener<ScrollNotification>(
                               onNotification: (notification) {
-                                return false;
+                                // Always absorb — scroll inside comments never
+                                // leaks to the parent page.
+                                return true;
                               },
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
@@ -240,7 +272,7 @@ class CommentsCardState extends State<CommentsCard> {
                                     ),
                                     child: ListView.builder(
                                       controller: _scrollController,
-                                      physics: const BouncingScrollPhysics(),
+                                      physics: const ClampingScrollPhysics(),
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                       reverse: true,
                                       itemCount: widget.group.comments.length,
@@ -441,8 +473,7 @@ class CommentsCardState extends State<CommentsCard> {
                         ),
                       ),
                     ],
-                  )
-                : const SizedBox(width: double.infinity, height: 0),
+                  ),
           ),
         ],
       ),
