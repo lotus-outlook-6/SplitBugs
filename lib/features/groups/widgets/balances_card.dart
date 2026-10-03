@@ -62,17 +62,16 @@ class BalancesCard extends StatelessWidget {
     }
 
     allDebts.sort((d1, d2) {
-      final d1HasMe = d1.from == currentUserName || d1.to == currentUserName;
-      final d2HasMe = d2.from == currentUserName || d2.to == currentUserName;
-      
-      if (d1HasMe && !d2HasMe) return -1;
-      if (!d1HasMe && d2HasMe) return 1;
-      
-      if (d1HasMe && d2HasMe) {
-        if (d1.to == currentUserName && d2.from == currentUserName) return -1;
-        if (d1.from == currentUserName && d2.to == currentUserName) return 1;
-      }
-      
+      // Priority: you owe someone (doIOwe) first, then others owe you, then third-party
+      final d1IOwed = d1.from == currentUserName;   // I owe someone
+      final d2IOwed = d2.from == currentUserName;
+      final d1OwedMe = d1.to == currentUserName;    // someone owes me
+      final d2OwedMe = d2.to == currentUserName;
+
+      if (d1IOwed && !d2IOwed) return -1;
+      if (!d1IOwed && d2IOwed) return 1;
+      if (d1OwedMe && !d2OwedMe) return -1;
+      if (!d1OwedMe && d2OwedMe) return 1;
       return d1.from.compareTo(d2.from);
     });
 
@@ -95,84 +94,107 @@ class BalancesCard extends StatelessWidget {
   }
 
   Widget _buildDebtRow(Debt debt, String currentUserName, String currency) {
-    final involvesMe = debt.from == currentUserName || debt.to == currentUserName;
     final isOwedToMe = debt.to == currentUserName;
     final doIOwe = debt.from == currentUserName;
-    
+
     final symbol = _cleanCurrencySymbol(currency);
     final amountStr = '$symbol${debt.amount.toStringAsFixed(2)}';
-    
-    Color avatarBg;
-    Color avatarText;
+
+    final Color avatarBg;
+    final Color avatarText;
+    final Color amountColor;
+    final Color rowBg;
     String initial;
-    String debtText;
+    String nameLabel;
+    String subLabel;
 
     if (isOwedToMe) {
       final debtor = debt.from.replaceAll('(You)', '').trim();
       initial = debtor.isNotEmpty ? debtor[0].toUpperCase() : '?';
+      nameLabel = debtor;
+      subLabel = 'owes you';
       avatarBg = const Color(0xFFD1FAE5);
-      avatarText = const Color(0xFF00B074);
-      debtText = '$debtor owes you';
+      avatarText = const Color(0xFF059669);
+      amountColor = const Color(0xFF059669);
+      rowBg = const Color(0xFFF0FDF4);
     } else if (doIOwe) {
       final creditor = debt.to.replaceAll('(You)', '').trim();
       initial = creditor.isNotEmpty ? creditor[0].toUpperCase() : '?';
+      nameLabel = 'You';
+      subLabel = 'owe $creditor';
       avatarBg = const Color(0xFFFEE2E2);
       avatarText = const Color(0xFFDC2626);
-      debtText = 'You owe $creditor';
+      amountColor = const Color(0xFFDC2626);
+      rowBg = const Color(0xFFFFF5F5);
     } else {
       final debtor = debt.from.replaceAll('(You)', '').trim();
       final creditor = debt.to.replaceAll('(You)', '').trim();
       initial = debtor.isNotEmpty ? debtor[0].toUpperCase() : '?';
-      avatarBg = const Color(0xFFF3F4F6); // Neutral grey
-      avatarText = const Color(0xFF111827);
-      debtText = '$debtor owes $creditor';
+      nameLabel = debtor;
+      subLabel = 'owes $creditor';
+      avatarBg = const Color(0xFFF3F4F6);
+      avatarText = const Color(0xFF6B7280);
+      amountColor = const Color(0xFF6B7280);
+      rowBg = Colors.transparent;
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: rowBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         children: [
           CircleAvatar(
             backgroundColor: avatarBg,
-            radius: 18,
+            radius: 20,
             child: Text(
               initial,
               style: TextStyle(
                 color: avatarText,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 fontSize: 15,
               ),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontFamily: 'Inter',
-                  color: Color(0xFF111827),
-                ),
-                children: [
-                  TextSpan(
-                    text: '$debtText ',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF111827),
-                      fontSize: 16,
-                    ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nameLabel,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: const Color(0xFF171717),
                   ),
-                  TextSpan(
-                    text: amountStr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subLabel.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subLabel,
                     style: GoogleFonts.plusJakartaSans(
-                      color: isOwedToMe ? const Color(0xFF10b981) : (doIOwe ? const Color(0xFFDC2626) : const Color(0xFF111827)),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      height: 20 / 14,
+                      fontWeight: FontWeight.w400,
+                      fontSize: 12,
+                      color: const Color(0xFF9CA3AF),
                     ),
                   ),
                 ],
-              ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            amountStr,
+            style: GoogleFonts.plusJakartaSans(
+              color: amountColor,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
             ),
           ),
         ],
@@ -200,18 +222,21 @@ class BalancesCard extends StatelessWidget {
                   backgroundColor: Colors.transparent,
                   body: Column(
                     children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(top: 12, bottom: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(top: 12, bottom: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'All Balances',
+                        'Outstanding Balances',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 16),
@@ -250,7 +275,6 @@ class BalancesCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -259,53 +283,80 @@ class BalancesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Balances',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF111827),
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Text(
+              'Balances',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF171717),
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          
+          const SizedBox(height: 16),
+
           if (allDebts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: Text(
-                'No balances to settle right now.',
-                style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
+                'All settled up! 🎉',
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF9CA3AF),
+                  fontSize: 14,
+                  height: 20 / 14,
+                ),
               ),
             )
           else ...[
-            ...displayedDebts.map((debt) => _buildDebtRow(debt, currentUserName, group.currency)).toList(),
-            if (hasMore)
-              InkWell(
-                onTap: () => _showAllBalancesBottomSheet(context, allDebts, currentUserName),
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        'Show more balances',
-                        style: TextStyle(
-                          color: Color(0xFF111827),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: displayedDebts
+                    .map((debt) => _buildDebtRow(debt, currentUserName, group.currency))
+                    .toList(),
+              ),
+            ),
+            if (hasMore) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _showAllBalancesBottomSheet(context, allDebts, currentUserName),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Show all balances',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: const Color(0xFF4B5563),
+                                fontWeight: FontWeight.w400,
+                                fontSize: 14,
+                                height: 20 / 14,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: Color(0xFF4B5563),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.keyboard_arrow_down,
-                        size: 20,
-                        color: Color(0xFF111827),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
+            ] else
+              const SizedBox(height: 12),
           ],
         ],
       ),
