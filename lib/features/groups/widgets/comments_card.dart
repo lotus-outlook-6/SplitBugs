@@ -441,14 +441,19 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                                 base64Image: myBase64,
                                 themeColorHex: myColor,
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: TextField(
                                   controller: _commentController,
+                                  keyboardType: TextInputType.text,
+                                  textCapitalization: TextCapitalization.sentences,
+                                  textInputAction: TextInputAction.send,
                                   decoration: InputDecoration(
                                     hintText: 'Add a comment...',
                                     hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
                                     filled: false,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
                                     focusedBorder: InputBorder.none,
@@ -456,16 +461,26 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                                   onSubmitted: (_) => _postComment(),
                                 ),
                               ),
-                              GestureDetector(
-                                onTap: _postComment,
-                                child: Container(
-                                  margin: const EdgeInsets.all(4),
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: widget.groupColor,
-                                    shape: BoxShape.circle,
+                              Container(
+                                margin: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: widget.groupColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: _postComment,
+                                    customBorder: const CircleBorder(),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(8.0),
+                                      child: Icon(
+                                        Icons.send_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                    ),
                                   ),
-                                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 16),
                                 ),
                               ),
                             ],
