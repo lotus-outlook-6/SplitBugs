@@ -441,6 +441,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                     ],
                   ),
                 ),
+              ],
             ),
           ),
         ),
