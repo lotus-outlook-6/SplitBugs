@@ -10,8 +10,13 @@ import 'package:intl/intl.dart';
 
 class ActivityCard extends StatefulWidget {
   final GroupModel group;
+  final ScrollController? parentScrollController;
 
-  const ActivityCard({Key? key, required this.group}) : super(key: key);
+  const ActivityCard({
+    Key? key, 
+    required this.group,
+    this.parentScrollController,
+  }) : super(key: key);
 
   @override
   State<ActivityCard> createState() => _ActivityCardState();
@@ -96,13 +101,12 @@ class _ActivityCardState extends State<ActivityCard> {
       displayItems.add(currentPaymentGroup);
     }
 
-    return Container(
-      width: double.infinity,
+    return Material(
+      color: Colors.white,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        side: const BorderSide(color: Color(0xFFE5E7EB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,6 +168,7 @@ class _ActivityCardState extends State<ActivityCard> {
                     group: widget.group,
                     currencySymbol: _cleanCurrencySymbol(widget.group.currency),
                     onDelete: _confirmDelete,
+                    parentScrollController: widget.parentScrollController,
                   );
                 } else {
                   final expense = item as ExpenseModel;
@@ -173,6 +178,7 @@ class _ActivityCardState extends State<ActivityCard> {
                     group: widget.group,
                     currencySymbol: _cleanCurrencySymbol(expense.currency),
                     onDelete: _confirmDelete,
+                    parentScrollController: widget.parentScrollController,
                   );
                 }
               },
@@ -188,6 +194,7 @@ class _ExpenseTileItem extends StatefulWidget {
   final GroupModel group;
   final String currencySymbol;
   final void Function(BuildContext, ExpenseModel) onDelete;
+  final ScrollController? parentScrollController;
 
   const _ExpenseTileItem({
     Key? key,
@@ -195,6 +202,7 @@ class _ExpenseTileItem extends StatefulWidget {
     required this.group,
     required this.currencySymbol,
     required this.onDelete,
+    this.parentScrollController,
   }) : super(key: key);
 
   @override
@@ -241,11 +249,49 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
     super.dispose();
   }
 
+  void _scrollToEnsureVisible() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
+
+    final position = renderBox.localToGlobal(Offset.zero).dy;
+    final screenHeight = MediaQuery.of(context).size.height;
+    
+    // Estimate the expanded height
+    final estimatedExpandedHeight = 160.0 + (widget.expense.splits.length * 35.0);
+    final bottomPosition = position + estimatedExpandedHeight;
+    final minSafeTop = 130.0; // Header height + padding
+    
+    if (position < minSafeTop) {
+      // It's hidden under the top header, scroll UP to reveal it
+      final scrollAmount = position - minSafeTop;
+      widget.parentScrollController!.animateTo(
+        widget.parentScrollController!.position.pixels + scrollAmount,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else if (bottomPosition > screenHeight - 20) {
+      // It overflows the bottom, scroll DOWN to reveal it
+      double scrollAmount = bottomPosition - (screenHeight - 20);
+      // Don't push the top under the header if the card is huge
+      if (position - scrollAmount < minSafeTop) {
+        scrollAmount = position - minSafeTop;
+      }
+      if (scrollAmount > 0) {
+        widget.parentScrollController!.animateTo(
+          widget.parentScrollController!.position.pixels + scrollAmount,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    }
+  }
+
   void _toggleExpand() {
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {
         _controller.forward();
+        _scrollToEnsureVisible();
       } else {
         _controller.reverse();
       }
@@ -262,14 +308,14 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
             ? expense.splitWith.join(', ')
             : '${expense.splitWith.take(2).join(', ')} + ${expense.splitWith.length - 2} more';
 
-    return InkWell(
-      onTap: _toggleExpand,
-      hoverColor: Colors.black.withValues(alpha: 0.015),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          children: [
-            Row(
+    return Column(
+      children: [
+        InkWell(
+          onTap: _toggleExpand,
+          hoverColor: Colors.black.withValues(alpha: 0.015),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Date Column (matching Image 2/3: SEPT 11px, day 20px)
@@ -395,17 +441,20 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                     ],
                   ),
                 ),
-              ],
             ),
+          ),
+        ),
 
-            // Smooth Accordion Expand-Down Transition
-            SizeTransition(
-              axisAlignment: -1.0, // Anchored to top, expands smoothly downwards!
-              sizeFactor: _expandAnimation,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
-                  children: [
+        // Smooth Accordion Expand-Down Transition
+        SizeTransition(
+          axisAlignment: -1.0, // Anchored to top, expands smoothly downwards!
+          sizeFactor: _expandAnimation,
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20).copyWith(bottom: 16),
+              child: Column(
+                children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 16, bottom: 12),
                       child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
@@ -450,9 +499,8 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                 ),
               ),
             ),
-          ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -514,6 +562,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
   final GroupModel group;
   final String currencySymbol;
   final void Function(BuildContext, ExpenseModel) onDelete;
+  final ScrollController? parentScrollController;
 
   const _GroupedPaymentsTileItem({
     Key? key,
@@ -521,6 +570,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
     required this.group,
     required this.currencySymbol,
     required this.onDelete,
+    this.parentScrollController,
   }) : super(key: key);
 
   @override
@@ -564,11 +614,49 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
     super.dispose();
   }
 
+  void _scrollToEnsureVisible() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
+
+    final position = renderBox.localToGlobal(Offset.zero).dy;
+    final screenHeight = MediaQuery.of(context).size.height;
+    
+    // Estimate the expanded height
+    final estimatedExpandedHeight = 120.0 + (widget.payments.length * 50.0);
+    final bottomPosition = position + estimatedExpandedHeight;
+    final minSafeTop = 130.0; // Header height + padding
+    
+    if (position < minSafeTop) {
+      // It's hidden under the top header, scroll UP to reveal it
+      final scrollAmount = position - minSafeTop;
+      widget.parentScrollController!.animateTo(
+        widget.parentScrollController!.position.pixels + scrollAmount,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else if (bottomPosition > screenHeight - 20) {
+      // It overflows the bottom, scroll DOWN to reveal it
+      double scrollAmount = bottomPosition - (screenHeight - 20);
+      // Don't push the top under the header if the card is huge
+      if (position - scrollAmount < minSafeTop) {
+        scrollAmount = position - minSafeTop;
+      }
+      if (scrollAmount > 0) {
+        widget.parentScrollController!.animateTo(
+          widget.parentScrollController!.position.pixels + scrollAmount,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    }
+  }
+
   void _toggleExpand() {
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {
         _controller.forward();
+        _scrollToEnsureVisible();
       } else {
         _controller.reverse();
       }
@@ -582,14 +670,14 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
     final totalAmount = widget.payments.fold(0.0, (sum, p) => sum + p.amount);
     final paymentCount = widget.payments.length;
 
-    return InkWell(
-      onTap: _toggleExpand,
-      hoverColor: Colors.black.withValues(alpha: 0.015),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          children: [
-            Row(
+    return Column(
+      children: [
+        InkWell(
+          onTap: _toggleExpand,
+          hoverColor: Colors.black.withValues(alpha: 0.015),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
@@ -705,13 +793,17 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                 ),
               ],
             ),
-            SizeTransition(
-              axisAlignment: -1.0,
-              sizeFactor: _expandAnimation,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
-                  children: [
+          ),
+        ),
+        SizeTransition(
+          axisAlignment: -1.0,
+          sizeFactor: _expandAnimation,
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20).copyWith(bottom: 16),
+              child: Column(
+                children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 16, bottom: 12),
                       child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
@@ -763,9 +855,8 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                 ),
               ),
             ),
-          ],
         ),
-      ),
+      ],
     );
   }
 }

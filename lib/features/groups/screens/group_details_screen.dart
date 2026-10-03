@@ -642,24 +642,12 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
         if (commentsState == null) return false;
 
         if (scrollInfo is ScrollUpdateNotification) {
-          if (scrollInfo.scrollDelta != null && scrollInfo.scrollDelta! < -10) {
+          // Close comments only if reached the absolute top of the scroll view
+          if (scrollInfo.metrics.pixels <= scrollInfo.metrics.minScrollExtent) {
             if (commentsState.isExpanded) {
               commentsState.closeComments();
             }
           }
-          if (scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent) {
-            if (scrollInfo.scrollDelta != null && scrollInfo.scrollDelta! > 0) {
-              commentsState.addDragAmount(scrollInfo.scrollDelta!);
-            }
-          }
-        }
-        if (scrollInfo is OverscrollNotification) {
-          if (scrollInfo.overscroll > 0) {
-            commentsState.addDragAmount(scrollInfo.overscroll);
-          }
-        }
-        if (scrollInfo is ScrollEndNotification) {
-          commentsState.onDragEnd();
         }
 
         return false;
@@ -693,7 +681,10 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
                   const SizedBox(height: 16),
                   _SlideInCard(
                     delayMs: 140,
-                    child: ActivityCard(group: widget.group),
+                    child: ActivityCard(
+                      group: widget.group,
+                      parentScrollController: _scrollController,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   _SlideInCard(

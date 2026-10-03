@@ -30,7 +30,6 @@ class CommentsCardState extends State<CommentsCard> {
   final ScrollController _scrollController = ScrollController();
   bool _isHovered = false;
   bool _isExpanded = false;
-  double _dragAmount = 0.0;
 
   bool get isExpanded => _isExpanded;
 
@@ -43,45 +42,42 @@ class CommentsCardState extends State<CommentsCard> {
     if (_isExpanded) {
       setState(() {
         _isExpanded = false;
-        _dragAmount = 0.0;
       });
     }
   }
 
-  void addDragAmount(double delta) {
-    if (_isExpanded) return;
-    setState(() {
-      _dragAmount += delta;
-      if (_dragAmount > 60) {
-        _isExpanded = true;
-        _dragAmount = 0.0;
-        _scrollToBottom();
+  void _scrollToEnsureVisible() {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
+
+    final position = renderBox.localToGlobal(Offset.zero).dy;
+    final screenHeight = MediaQuery.of(context).size.height;
+    
+    // Estimate the expanded height (Comments header + list + input + padding)
+    final estimatedExpandedHeight = 360.0;
+    final bottomPosition = position + estimatedExpandedHeight;
+    final minSafeTop = 130.0; // Header height + padding
+    
+    if (position < minSafeTop) {
+      final scrollAmount = position - minSafeTop;
+      widget.parentScrollController!.animateTo(
+        widget.parentScrollController!.position.pixels + scrollAmount,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else if (bottomPosition > screenHeight - 20) {
+      double scrollAmount = bottomPosition - (screenHeight - 20);
+      if (position - scrollAmount < minSafeTop) {
+        scrollAmount = position - minSafeTop;
       }
-    });
-  }
-
-  void onDragEnd() {
-    if (!_isExpanded && _dragAmount > 0) {
-      setState(() {
-        if (_dragAmount > 30) {
-          _isExpanded = true;
-          _scrollToBottom();
-        }
-        _dragAmount = 0.0;
-      });
-    }
-  }
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.parentScrollController?.hasClients == true) {
+      if (scrollAmount > 0) {
         widget.parentScrollController!.animateTo(
-          widget.parentScrollController!.position.maxScrollExtent,
+          widget.parentScrollController!.position.pixels + scrollAmount,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
       }
-    });
+    }
   }
 
   @override
@@ -92,7 +88,7 @@ class CommentsCardState extends State<CommentsCard> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.animateTo(
-              _scrollController.position.maxScrollExtent,
+              0.0,
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOut,
             );
@@ -112,10 +108,9 @@ class CommentsCardState extends State<CommentsCard> {
   void _toggleExpanded() {
     setState(() {
       _isExpanded = !_isExpanded;
-      _dragAmount = 0.0;
     });
     if (_isExpanded) {
-      _scrollToBottom();
+      _scrollToEnsureVisible();
     }
   }
 
@@ -146,7 +141,7 @@ class CommentsCardState extends State<CommentsCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
+          0.0,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -161,22 +156,25 @@ class CommentsCardState extends State<CommentsCard> {
     final myBase64 = StorageService.getString('user_pfp_base64');
     final myColor = StorageService.getString('user_pfp_color');
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
+        side: const BorderSide(
+          color: Color(0xFFE5E7EB),
           width: 1.0,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
+          InkWell(
             onTap: _toggleExpanded,
-            behavior: HitTestBehavior.opaque,
+            borderRadius: _isExpanded 
+                ? const BorderRadius.vertical(top: Radius.circular(20)) 
+                : BorderRadius.circular(20),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Row(
@@ -200,7 +198,7 @@ class CommentsCardState extends State<CommentsCard> {
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOutCubic,
+            curve: Curves.easeOut,
             alignment: Alignment.topCenter,
             child: _isExpanded
                 ? Column(
@@ -226,16 +224,6 @@ class CommentsCardState extends State<CommentsCard> {
                             constraints: const BoxConstraints(maxHeight: 160), // Roughly 2 messages
                             child: NotificationListener<ScrollNotification>(
                               onNotification: (notification) {
-                                if (notification is ScrollUpdateNotification) {
-                                  if (notification.scrollDelta != null && 
-                                      notification.scrollDelta! < 0 && 
-                                      notification.metrics.pixels <= notification.metrics.minScrollExtent) {
-                                    setState(() => _isExpanded = false);
-                                  }
-                                }
-                                if (notification is OverscrollNotification && notification.overscroll < 0) {
-                                  setState(() => _isExpanded = false);
-                                }
                                 return false;
                               },
                               child: ClipRRect(
@@ -254,9 +242,11 @@ class CommentsCardState extends State<CommentsCard> {
                                       controller: _scrollController,
                                       physics: const BouncingScrollPhysics(),
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      reverse: true,
                                       itemCount: widget.group.comments.length,
                                       itemBuilder: (context, index) {
-                                        final comment = widget.group.comments[index];
+                                        // Since list is reversed, we need to map index 0 to the last item
+                                        final comment = widget.group.comments[widget.group.comments.length - 1 - index];
                                         final cleanAuthor = comment.authorName
                                             .replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '')
                                             .trim();
@@ -452,11 +442,10 @@ class CommentsCardState extends State<CommentsCard> {
                       ),
                     ],
                   )
-                : (_dragAmount > 0 
-                    ? SizedBox(width: double.infinity, height: _dragAmount.clamp(0.0, 300.0))
-                    : const SizedBox(width: double.infinity, height: 0)),
+                : const SizedBox(width: double.infinity, height: 0),
           ),
         ],
+      ),
       ),
     );
   }
