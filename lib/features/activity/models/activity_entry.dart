@@ -32,4 +32,20 @@ class ActivityEntry {
       expenseId: json['expenseId'],
     );
   }
+
+  ActivityEntry copyWith({
+    String? id,
+    String? groupId,
+    String? text,
+    DateTime? timestamp,
+    String? expenseId,
+  }) {
+    return ActivityEntry(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      text: text ?? this.text,
+      timestamp: timestamp ?? this.timestamp,
+      expenseId: expenseId ?? this.expenseId,
+    );
+  }
 }

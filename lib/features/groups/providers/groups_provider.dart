@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/id_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
@@ -21,6 +22,32 @@ class GroupsProvider with ChangeNotifier {
       _groups = storedGroups
           .map((e) => GroupModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
+
+      // Automatically migrate any legacy numeric timestamp IDs (e.g. 1791080482009) to clean slugs
+      final Map<String, String> migratedIds = {};
+      for (int i = 0; i < _groups.length; i++) {
+        final g = _groups[i];
+        if (RegExp(r'^\d{11,15}$').hasMatch(g.id)) {
+          final newId = IdUtils.generateGroupId(g.name);
+          migratedIds[g.id] = newId;
+          _groups[i] = g.copyWith(id: newId);
+        }
+      }
+      if (migratedIds.isNotEmpty) {
+        _saveGroups();
+        // Also update stored activities so they link to the new slug
+        final String? activitiesJson = StorageService.getString('global_activity');
+        if (activitiesJson != null) {
+          try {
+            var updatedJson = activitiesJson;
+            for (final entry in migratedIds.entries) {
+              updatedJson = updatedJson.replaceAll('"${entry.key}"', '"${entry.value}"');
+            }
+            StorageService.setString('global_activity', updatedJson);
+          } catch (_) {}
+        }
+      }
+
       notifyListeners();
     }
   }

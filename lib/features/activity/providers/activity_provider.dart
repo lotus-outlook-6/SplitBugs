@@ -50,4 +50,18 @@ class ActivityProvider extends ChangeNotifier {
     _saveActivities();
     notifyListeners();
   }
+
+  void updateGroupId(String oldId, String newId) {
+    bool changed = false;
+    for (int i = 0; i < _activities.length; i++) {
+      if (_activities[i].groupId == oldId) {
+        _activities[i] = _activities[i].copyWith(groupId: newId);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _saveActivities();
+      notifyListeners();
+    }
+  }
 }

@@ -69,9 +69,24 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Manage members',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Manage members',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${group.members.length + newMembers.length}/100',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: (group.members.length + newMembers.length) >= 100
+                                ? Colors.red
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -127,8 +142,18 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                     TextField(
                       controller: memberController,
                       focusNode: memberFocusNode,
+                      enabled: (group.members.length + newMembers.length) < 100,
                       onSubmitted: (value) {
                         final text = value.trim();
+                        if (group.members.length + newMembers.length >= 100) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('A group can have a maximum of 100 members.'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                          return;
+                        }
                         if (text.isNotEmpty && !group.members.contains(text) && !newMembers.contains(text)) {
                           setState(() {
                             newMembers.add(text);
@@ -147,7 +172,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         }
                       },
                       decoration: InputDecoration(
-                        hintText: 'Add a person...',
+                        hintText: (group.members.length + newMembers.length) >= 100
+                            ? 'Member limit reached (100 max)'
+                            : 'Add a person...',
                         hintStyle: TextStyle(color: Colors.grey.shade400),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         border: OutlineInputBorder(
@@ -166,6 +193,12 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       child: ElevatedButton(
                         onPressed: () {
                           if (newMembers.isNotEmpty) {
+                            if (group.members.length + newMembers.length > 100) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('A group can have a maximum of 100 members.')),
+                              );
+                              return;
+                            }
                             final updatedMembers = List<String>.from(group.members)..addAll(newMembers);
                             final updatedRoles = Map<String, String>.from(group.roles);
                             for (var m in newMembers) {

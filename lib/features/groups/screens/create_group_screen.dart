@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
@@ -7,6 +8,7 @@ import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/id_utils.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -248,6 +250,15 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   }
 
   void _addMember() {
+    if (_members.length >= 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('A group can have a maximum of 100 members.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     final text = _memberController.text.trim();
     if (text.isNotEmpty && !_members.contains(text)) {
       setState(() {
@@ -277,12 +288,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   }
 
   void _saveGroup() {
-    if (_groupName.trim().isEmpty) {
+    final trimmedName = _groupName.trim();
+    if (trimmedName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a group name')),
       );
       return;
     }
+    if (_members.length > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A group can have a maximum of 100 members.')),
+      );
+      return;
+    }
+    final safeName = trimmedName.length > 255 ? trimmedName.substring(0, 255) : trimmedName;
     
     final groupsProvider = context.read<GroupsProvider>();
     if (widget.existingGroup != null) {
@@ -293,7 +312,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         }
       }
       final updatedGroup = widget.existingGroup!.copyWith(
-        name: _groupName.trim(),
+        name: safeName,
         type: _selectedType,
         currency: _selectedCurrency,
         members: _members,
@@ -305,8 +324,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       groupsProvider.updateGroup(updatedGroup);
     } else {
       final newGroup = GroupModel(
-        id: _groupId,
-        name: _groupName.trim(),
+        id: IdUtils.generateGroupId(safeName),
+        name: safeName,
         type: _selectedType,
         currency: _selectedCurrency,
         members: _members,
@@ -409,9 +428,16 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                   height: 56,
                   child: TextField(
                     controller: _groupNameController,
+                    maxLength: 255,
+                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(255),
+                    ],
+                    buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                     decoration: InputDecoration(
                       hintText: 'Group name',
+                      counterText: '',
                       hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       border: OutlineInputBorder(
@@ -609,7 +635,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+                  Text(
+                    '${_members.length}/100',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: _members.length >= 100 ? Colors.red : Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -621,44 +660,58 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                         focusNode: _memberFocusNode,
                         onSubmitted: (_) => _addMember(),
                         textInputAction: TextInputAction.done,
+                        enabled: _members.length < 100,
                         decoration: InputDecoration(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                          hintText: 'Add a person by name...',
+                          hintText: _members.length >= 100 ? 'Member limit reached (100 max)' : 'Add a person by name...',
                           hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                           border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  GestureDetector(
+                    onTap: _members.length >= 100 ? () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('A group can have a maximum of 100 members.'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    } : _addMember,
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                        borderRadius: BorderRadius.circular(8),
+                        color: _members.length >= 100 ? Colors.grey.shade200 : Colors.grey.shade50,
+                      ),
+                      child: Center(
+                        child: Text(
+                          'Add',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: _members.length >= 100 ? Colors.grey.shade400 : Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            GestureDetector(
-              onTap: _addMember,
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                  borderRadius: BorderRadius.circular(8),
-                  color: Colors.grey.shade50,
-                ),
-                child: const Center(
-                  child: Text('Add', style: TextStyle(fontWeight: FontWeight.w500)),
-                ),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 16),
         // Member Chips (Horizontal Scroll)
         SizedBox(
