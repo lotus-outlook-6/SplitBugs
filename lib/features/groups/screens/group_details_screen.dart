@@ -451,7 +451,16 @@ class GroupDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButtons(BuildContext context, GroupModel group) {
+  Widget _buildActionButtons(BuildContext context, GroupModel group, bool applyExpiryRules) {
+    final myName = StorageService.getString('user_name');
+    final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
+    final currentUserName = group.members.firstWhere(
+      (m) => m.contains(displayName) && m.contains('(You)'), 
+      orElse: () => group.members.isNotEmpty ? group.members.first : 'Me'
+    );
+    final isAdmin = currentUserName == group.members.first || group.roles[currentUserName] == 'Admin';
+    final isLocked = applyExpiryRules && !isAdmin;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16.0),
       child: Row(
@@ -471,16 +480,11 @@ class GroupDetailsScreen extends StatelessWidget {
               ],
             ),
             child: MouseRegion(
-              cursor: SystemMouseCursors.click,
+              cursor: isLocked ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
               child: InkWell(
-                onTap: () {
-                final myName = StorageService.getString('user_name');
-                final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
-                final currentUserName = group.members.firstWhere(
-                  (m) => m.contains(displayName) && m.contains('(You)'), 
-                  orElse: () => group.members.isNotEmpty ? group.members.first : 'Me'
-                );
-
+                onTap: isLocked ? () {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact group admin to make changes')));
+                } : () {
                 final allDebts = BalancesCard.calculatePairwiseDebts(group, currentUserName);
                 
                 if (allDebts.isEmpty) {
@@ -501,10 +505,14 @@ class GroupDetailsScreen extends StatelessWidget {
                   transitionBuilder: (context, animation, secondaryAnimation, child) {
                     final curvedAnimation = CurvedAnimation(
                       parent: animation,
-                      curve: Curves.easeInOutCubic,
+                      curve: Curves.easeOutCubic,
+                      reverseCurve: Curves.easeInCubic,
                     );
-                    return ScaleTransition(
-                      scale: Tween<double>(begin: 0.9, end: 1.0).animate(curvedAnimation),
+                    return SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.0, 0.25),
+                        end: Offset.zero,
+                      ).animate(curvedAnimation),
                       child: FadeTransition(
                         opacity: curvedAnimation,
                         child: child,
@@ -542,9 +550,11 @@ class GroupDetailsScreen extends StatelessWidget {
               ],
             ),
             child: MouseRegion(
-              cursor: SystemMouseCursors.click,
+              cursor: isLocked ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
               child: InkWell(
-                onTap: () {
+                onTap: isLocked ? () {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact group admin to make changes')));
+                } : () {
                 showGeneralDialog(
                   context: context,
                   barrierDismissible: true,
@@ -618,7 +628,20 @@ class GroupDetailsScreen extends StatelessWidget {
           );
         }
 
-        final groupColor = group.avatarColor;
+        final hasPending = BalancesCard.calculatePairwiseDebts(group, '').isNotEmpty;
+        bool isExpired = false;
+        int daysLeft = 0;
+        if (group.endDate != null) {
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          final endDate = DateTime(group.endDate!.year, group.endDate!.month, group.endDate!.day);
+          daysLeft = endDate.difference(today).inDays;
+          if (daysLeft < 0) {
+            isExpired = true;
+          }
+        }
+        final applyExpiryRules = isExpired && hasPending;
+        final groupColor = applyExpiryRules ? Colors.grey.shade600 : group.avatarColor;
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -626,7 +649,7 @@ class GroupDetailsScreen extends StatelessWidget {
             group: group,
             groupColor: groupColor,
             onMembersTap: () => _showMembersList(context, group),
-            actionButtons: _buildActionButtons(context, group),
+            actionButtons: _buildActionButtons(context, group, applyExpiryRules),
           ),
         );
       },
@@ -853,30 +876,73 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    GestureDetector(
-                      onTap: onMembersTap,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.people_outline, color: Colors.white, size: 16),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: onMembersTap,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.people_outline, color: Colors.white, size: 16),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
+                        Builder(
+                          builder: (context) {
+                            final hasPending = BalancesCard.calculatePairwiseDebts(group, '').isNotEmpty;
+                            if (group.endDate != null && hasPending) {
+                              final now = DateTime.now();
+                              final today = DateTime(now.year, now.month, now.day);
+                              final endDate = DateTime(group.endDate!.year, group.endDate!.month, group.endDate!.day);
+                              final daysLeft = endDate.difference(today).inDays;
+                              final isExpired = daysLeft < 0;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(left: 8.0),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.calendar_today_outlined, color: Colors.white, size: 14),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isExpired ? 'Expired' : '$daysLeft days left',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          }
+                        ),
+                      ],
                     ),
                   ],
                 ),

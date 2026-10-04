@@ -138,10 +138,19 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   Future<void> _selectDate(BuildContext context, bool isStart) async {
     final now = DateTime.now();
     final initialDate = isStart ? (_startDate ?? now) : (_endDate ?? _startDate ?? now);
+    
+    DateTime firstDate = DateTime(2000);
+    if (!isStart && _startDate != null) {
+      firstDate = _startDate!;
+    }
+    
+    // Ensure initialDate is not before firstDate (can happen if state changes unexpectedly)
+    final safeInitialDate = initialDate.isBefore(firstDate) ? firstDate : initialDate;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: initialDate,
-      firstDate: DateTime(2000),
+      initialDate: safeInitialDate,
+      firstDate: firstDate,
       lastDate: DateTime(2100),
       builder: (context, child) {
         return Theme(
@@ -509,9 +518,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                       child: Row(
                         children: [
                           Expanded(
-                            child: SizedBox(
-                              height: 52,
-                              child: InkWell(
+                            child: InkWell(
                                 onTap: () => _selectDate(context, true),
                                 borderRadius: BorderRadius.circular(12),
                                 child: IgnorePointer(
@@ -529,6 +536,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
                                       ),
+                                      filled: true,
+                                      fillColor: Colors.white,
                                       enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
@@ -539,15 +548,12 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                                       ),
                                     ),
                                   ),
-                                ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: SizedBox(
-                              height: 52,
-                              child: InkWell(
+                            child: InkWell(
                                 onTap: () => _selectDate(context, false),
                                 borderRadius: BorderRadius.circular(12),
                                 child: IgnorePointer(
@@ -567,6 +573,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
                                       ),
+                                      filled: true,
+                                      fillColor: Colors.white,
                                       enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
@@ -577,7 +585,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
                                       ),
                                     ),
                                   ),
-                                ),
                               ),
                             ),
                           ),

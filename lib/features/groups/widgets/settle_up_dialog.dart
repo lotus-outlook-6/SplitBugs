@@ -1,4 +1,6 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -109,7 +111,22 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
       _currentStep = DialogStep.success;
     });
 
-    await Future.delayed(const Duration(seconds: 3));
+    HapticFeedback.mediumImpact();
+    
+    // Play the exact custom sound right as the checkmark begins
+    try {
+      final player = AudioPlayer();
+      player.play(AssetSource('sounds/tick.wav'));
+    } catch (e) {
+      debugPrint('Error playing sound: $e');
+    }
+    
+    // Add another haptic feedback when the checkmark actually draws
+    Future.delayed(const Duration(milliseconds: 300), () {
+      HapticFeedback.heavyImpact();
+    });
+
+    await Future.delayed(const Duration(seconds: 5));
     if (mounted) {
       Navigator.pop(context);
     }
@@ -139,8 +156,35 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
         alignment: Alignment.topCenter,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 400),
-          switchInCurve: Curves.easeInOutCubic,
-          switchOutCurve: Curves.easeInOutCubic,
+          reverseDuration: const Duration(milliseconds: 100),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeIn,
+          layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
+            return Stack(
+              alignment: Alignment.topCenter,
+              children: <Widget>[
+                ...previousChildren.map((w) => Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: w,
+                )),
+                if (currentChild != null) currentChild,
+              ],
+            );
+          },
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.0, 0.05),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
           child: currentWidget,
         ),
       ),
@@ -150,17 +194,14 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   Widget _buildSuccessState() {
     return Container(
       key: const ValueKey('success'),
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 48.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10B981),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.check, color: Colors.white, size: 48),
+          const Center(
+            child: AnimatedCheckmark(),
           ),
           const SizedBox(height: 24),
           Text(
@@ -180,6 +221,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   Widget _buildAmountState() {
     return Container(
       key: const ValueKey('amount'),
+      width: double.infinity,
       padding: const EdgeInsets.all(24.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -209,7 +251,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
           ),
           const SizedBox(height: 24),
           Text(
-            'Amount to pay:',
+            'Amount paid:',
             style: TextStyle(
               fontWeight: FontWeight.w600,
               color: Colors.grey.shade800,
@@ -281,6 +323,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   Widget _buildSelectionState() {
     return Container(
       key: const ValueKey('selection'),
+      width: double.infinity,
       padding: const EdgeInsets.all(24.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -345,24 +388,31 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                     child: GestureDetector(
                       onTap: _toggleAll,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
+                        color: Colors.transparent, // Ensures the whole area is clickable
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (_selectedDebts.length == widget.allDebts.length)
-                              const Icon(Icons.check, color: Colors.white, size: 16),
-                            if (_selectedDebts.length == widget.allDebts.length)
-                              const SizedBox(width: 4),
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : Colors.white,
+                                borderRadius: BorderRadius.circular(6),
+                                border: _selectedDebts.length == widget.allDebts.length 
+                                    ? null 
+                                    : Border.all(color: Colors.grey.shade400, width: 1.5),
+                              ),
+                              child: _selectedDebts.length == widget.allDebts.length
+                                  ? const Icon(Icons.check, color: Colors.white, size: 14)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
                             Text(
                               'Select all',
                               style: TextStyle(
-                                color: _selectedDebts.length == widget.allDebts.length ? Colors.white : AppTheme.brandColor,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
+                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : Colors.grey.shade600,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
                               ),
                             ),
                           ],
@@ -503,5 +553,93 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
         ],
       ),
     );
+  }
+}
+
+class AnimatedCheckmark extends StatefulWidget {
+  const AnimatedCheckmark({super.key});
+
+  @override
+  State<AnimatedCheckmark> createState() => _AnimatedCheckmarkState();
+}
+
+class _AnimatedCheckmarkState extends State<AnimatedCheckmark> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _checkAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
+    _scaleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.5, curve: Curves.elasticOut),
+    ));
+    _checkAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.3, 0.8, curve: Curves.easeOutCubic),
+    ));
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scaleAnimation,
+      child: Container(
+        width: 88,
+        height: 88,
+        decoration: const BoxDecoration(
+          color: Color(0xFF10B981),
+          shape: BoxShape.circle,
+        ),
+        child: CustomPaint(
+          painter: CheckmarkPainter(progress: _checkAnimation),
+        ),
+      ),
+    );
+  }
+}
+
+class CheckmarkPainter extends CustomPainter {
+  final Animation<double> progress;
+
+  CheckmarkPainter({required this.progress}) : super(repaint: progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress.value == 0) return;
+
+    final paint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 6.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final path = Path();
+    path.moveTo(size.width * 0.28, size.height * 0.53);
+    path.lineTo(size.width * 0.45, size.height * 0.7);
+    path.lineTo(size.width * 0.72, size.height * 0.35);
+
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    
+    final metric = metrics.first;
+    final extractPath = metric.extractPath(0.0, metric.length * progress.value);
+    
+    canvas.drawPath(extractPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CheckmarkPainter oldDelegate) {
+    return oldDelegate.progress.value != progress.value;
   }
 }

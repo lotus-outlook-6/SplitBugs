@@ -51,11 +51,11 @@ class BalancesCard extends StatelessWidget {
         
         final aOwesB = owes[a]![b] ?? 0.0;
         final bOwesA = owes[b]![a] ?? 0.0;
-        final net = aOwesB - bOwesA;
+        final net = double.parse((aOwesB - bOwesA).toStringAsFixed(2));
         
-        if (net > 0.001) {
+        if (net > 0.0) {
           allDebts.add(Debt(from: a, to: b, amount: net));
-        } else if (net < -0.001) {
+        } else if (net < 0.0) {
           allDebts.add(Debt(from: b, to: a, amount: -net));
         }
       }

@@ -8,6 +8,7 @@ import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
+import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
@@ -144,7 +145,20 @@ class GroupsScreen extends StatelessWidget {
                       separatorBuilder: (context, index) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final group = groups[index];
-                        final groupColor = group.avatarColor;
+                        final hasPending = BalancesCard.calculatePairwiseDebts(group, '').isNotEmpty;
+                        bool isExpired = false;
+                        int daysLeft = 0;
+                        if (group.endDate != null) {
+                          final now = DateTime.now();
+                          final today = DateTime(now.year, now.month, now.day);
+                          final endDate = DateTime(group.endDate!.year, group.endDate!.month, group.endDate!.day);
+                          daysLeft = endDate.difference(today).inDays;
+                          if (daysLeft < 0) {
+                            isExpired = true;
+                          }
+                        }
+                        final applyExpiryRules = isExpired && hasPending;
+                        final groupColor = applyExpiryRules ? Colors.grey.shade600 : group.avatarColor;
 
                         return GestureDetector(
                           onTap: () {
@@ -203,9 +217,31 @@ class GroupsScreen extends StatelessWidget {
                                   ],
                                 ),
                                 const SizedBox(height: 20),
-                                Text(
-                                  '${group.members.length} member${group.members.length == 1 ? '' : 's'}',
-                                  style: TextStyle(fontSize: 15, color: secondary),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${group.members.length} member${group.members.length == 1 ? '' : 's'}',
+                                      style: TextStyle(fontSize: 15, color: secondary),
+                                    ),
+                                    if (group.endDate != null && hasPending) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: groupColor.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          isExpired ? 'Expired' : '$daysLeft days left',
+                                          style: TextStyle(
+                                            color: groupColor.withValues(alpha: 0.8),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                                 const SizedBox(height: 8),
                                 _buildOverlappingAvatars(context, group.members),
