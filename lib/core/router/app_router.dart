@@ -21,6 +21,7 @@ import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
+import 'package:splitsbug_app/features/notifications/screens/notifications_screen.dart';
 
 CustomTransitionPage buildPageWithDefaultTransition<T>({
   required BuildContext context,
@@ -70,6 +71,26 @@ final appRouter = GoRouter(
         context: context,
         state: state,
         child: const WelcomeScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/notifications',
+      name: 'notifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      pageBuilder: (context, state) => buildPageWithDefaultTransition(
+        context: context,
+        state: state,
+        child: Scaffold(
+          body: NotificationsScreen(
+            onClose: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/groups');
+              }
+            },
+          ),
+        ),
       ),
     ),
     StatefulShellRoute(

@@ -8,6 +8,9 @@ import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
 import 'package:splitsbug_app/features/notifications/screens/notifications_screen.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 
 class MainScreen extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -64,13 +67,40 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  String _currentTabRoute() {
+    switch (widget.navigationShell.currentIndex) {
+      case 1:
+        return '/activity';
+      case 2:
+        return '/settings';
+      case 0:
+      default:
+        return '/groups';
+    }
+  }
+
+  void _openNotifications() {
+    debugPrint('🔔 NOTIFICATION BELL TAPPED');
+    setState(() {
+      _isNotificationsOpen = true;
+      _showNotificationsPanel = true;
+    });
+    _notifController.forward();
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/notifications'));
+  }
+
+  void _closeNotifications() {
+    setState(() {
+      _isNotificationsOpen = false;
+    });
+    _notifController.reverse();
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse(_currentTabRoute()));
+  }
+
   void _onItemTapped(int index) {
     // Auto-close notifications panel with animation if it's open
     if (_isNotificationsOpen) {
-      setState(() {
-        _isNotificationsOpen = false;
-      });
-      _notifController.reverse();
+      _closeNotifications();
       if (widget.navigationShell.currentIndex == index) {
         return;
       }
@@ -91,6 +121,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   void _switchTab(int index) {
     final wasCreatingGroup = _isCreatingGroup;
+    final wasSearching = _isSearching;
+    if (wasSearching) {
+      context.read<GroupsProvider>().clearSearchQuery();
+      context.read<ActivityProvider>().clearSearchQuery();
+    }
     setState(() {
       _reverse = index < widget.navigationShell.currentIndex;
       _isSearching = false;
@@ -130,10 +165,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_isNotificationsOpen) {
-            setState(() {
-              _isNotificationsOpen = false;
-            });
-            _notifController.reverse();
+            _closeNotifications();
           } else if (_isCreatingGroup) {
             setState(() {
               _isCreatingGroup = false;
@@ -184,12 +216,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   child: SlideTransition(
                     position: _notifSlideAnimation,
                     child: NotificationsScreen(
-                      onClose: () {
-                        setState(() {
-                          _isNotificationsOpen = false;
-                        });
-                        _notifController.reverse();
-                      },
+                      onClose: _closeNotifications,
                     ),
                   ),
                 ),
@@ -428,14 +455,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           const SizedBox(width: 12),
           _buildActionIcon(
             Icons.notifications_none,
-            onPressed: () {
-              debugPrint('🔔 NOTIFICATION BELL TAPPED');
-              setState(() {
-                _isNotificationsOpen = true;
-                _showNotificationsPanel = true;
-              });
-              _notifController.forward();
-            },
+            onPressed: _openNotifications,
           ),
         ];
         break;
@@ -482,7 +502,29 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                       key: const ValueKey('searchBar'),
                       padding: const EdgeInsets.only(left: 16, right: 16),
                       child: AnimatedSearchBar(
+                        initialQuery: widget.navigationShell.currentIndex == 0
+                            ? context.read<GroupsProvider>().searchQuery
+                            : context.read<ActivityProvider>().searchQuery,
+                        onChanged: (query) {
+                          if (widget.navigationShell.currentIndex == 0) {
+                            context.read<GroupsProvider>().setSearchQuery(query);
+                          } else if (widget.navigationShell.currentIndex == 1) {
+                            context.read<ActivityProvider>().setSearchQuery(query);
+                          }
+                        },
+                        onSubmitted: (query) {
+                          if (widget.navigationShell.currentIndex == 0) {
+                            context.read<GroupsProvider>().setSearchQuery(query);
+                          } else if (widget.navigationShell.currentIndex == 1) {
+                            context.read<ActivityProvider>().setSearchQuery(query);
+                          }
+                        },
                         onCancel: () {
+                          if (widget.navigationShell.currentIndex == 0) {
+                            context.read<GroupsProvider>().clearSearchQuery();
+                          } else if (widget.navigationShell.currentIndex == 1) {
+                            context.read<ActivityProvider>().clearSearchQuery();
+                          }
                           setState(() => _isSearching = false);
                         },
                       ),

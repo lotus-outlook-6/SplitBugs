@@ -9,8 +9,37 @@ import 'package:splitsbug_app/features/activity/providers/activity_provider.dart
 class GroupsProvider with ChangeNotifier {
   static const String _groupsKey = 'saved_groups';
   List<GroupModel> _groups = [];
+  String _searchQuery = '';
 
   List<GroupModel> get groups => _groups;
+  String get searchQuery => _searchQuery;
+
+  void setSearchQuery(String query) {
+    if (_searchQuery != query) {
+      _searchQuery = query;
+      notifyListeners();
+    }
+  }
+
+  void clearSearchQuery() {
+    if (_searchQuery.isNotEmpty) {
+      _searchQuery = '';
+      notifyListeners();
+    }
+  }
+
+  List<GroupModel> get filteredGroups {
+    if (_searchQuery.trim().isEmpty) {
+      return _groups;
+    }
+    final query = _searchQuery.trim().toLowerCase();
+    return _groups.where((g) {
+      final nameMatch = g.name.toLowerCase().contains(query);
+      final memberMatch = g.members.any((m) => m.toLowerCase().contains(query));
+      final typeMatch = g.type.toLowerCase().contains(query);
+      return nameMatch || memberMatch || typeMatch;
+    }).toList();
+  }
 
   GroupsProvider() {
     _loadGroups();

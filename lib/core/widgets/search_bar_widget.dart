@@ -3,8 +3,17 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class AnimatedSearchBar extends StatefulWidget {
   final VoidCallback onCancel;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final String? initialQuery;
 
-  const AnimatedSearchBar({super.key, required this.onCancel});
+  const AnimatedSearchBar({
+    super.key,
+    required this.onCancel,
+    this.onChanged,
+    this.onSubmitted,
+    this.initialQuery,
+  });
 
   @override
   State<AnimatedSearchBar> createState() => _AnimatedSearchBarState();
@@ -13,19 +22,24 @@ class AnimatedSearchBar extends StatefulWidget {
 class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
   final FocusNode _focusNode = FocusNode();
   bool _isFocused = false;
-  final TextEditingController _controller = TextEditingController();
+  late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
+    _controller = TextEditingController(text: widget.initialQuery ?? '');
     _focusNode.addListener(() {
-      setState(() {
-        _isFocused = _focusNode.hasFocus;
-      });
+      if (mounted) {
+        setState(() {
+          _isFocused = _focusNode.hasFocus;
+        });
+      }
     });
     // Auto-focus when opened
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
+      if (mounted) {
+        _focusNode.requestFocus();
+      }
     });
   }
 
@@ -70,9 +84,17 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                           color: Color(0xFF1F1F1F),
                           fontWeight: FontWeight.w400,
                         ),
-                        decoration: const InputDecoration(
+                        textInputAction: TextInputAction.search,
+                        onChanged: (val) {
+                          setState(() {});
+                          widget.onChanged?.call(val);
+                        },
+                        onSubmitted: (val) {
+                          widget.onSubmitted?.call(val);
+                        },
+                        decoration: InputDecoration(
                           hintText: 'Search',
-                          hintStyle: TextStyle(
+                          hintStyle: const TextStyle(
                             color: Color(0xFF9CA3AF),
                             fontSize: 15,
                             fontWeight: FontWeight.w400,
@@ -85,6 +107,24 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                           filled: false,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
+                          suffixIcon: _controller.text.isNotEmpty
+                              ? GestureDetector(
+                                  onTap: () {
+                                    _controller.clear();
+                                    widget.onChanged?.call('');
+                                    setState(() {});
+                                  },
+                                  child: const Icon(
+                                    Icons.cancel,
+                                    size: 16,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                                )
+                              : null,
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 24,
+                            minHeight: 24,
+                          ),
                         ),
                       ),
                     ),
@@ -105,8 +145,9 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () {
-                          // Fix: Make the search button clickable (clears text or submits)
-                          _controller.clear();
+                          // Submits search and dismisses keyboard, keeps text!
+                          widget.onSubmitted?.call(_controller.text);
+                          _focusNode.unfocus();
                         },
                         borderRadius: const BorderRadius.only(
                           topRight: Radius.circular(100),
@@ -130,7 +171,11 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
         const SizedBox(width: 10),
         // Cancel button
         TextButton(
-          onPressed: widget.onCancel,
+          onPressed: () {
+            _controller.clear();
+            widget.onChanged?.call('');
+            widget.onCancel();
+          },
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             shape: RoundedRectangleBorder(

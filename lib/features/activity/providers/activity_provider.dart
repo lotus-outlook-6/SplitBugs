@@ -6,8 +6,39 @@ import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
 class ActivityProvider extends ChangeNotifier {
   final String _storageKey = 'global_activity';
   List<ActivityEntry> _activities = [];
+  String _searchQuery = '';
 
   List<ActivityEntry> get activities => _activities;
+  String get searchQuery => _searchQuery;
+
+  void setSearchQuery(String query) {
+    if (_searchQuery != query) {
+      _searchQuery = query;
+      notifyListeners();
+    }
+  }
+
+  void clearSearchQuery() {
+    if (_searchQuery.isNotEmpty) {
+      _searchQuery = '';
+      notifyListeners();
+    }
+  }
+
+  List<ActivityEntry> get filteredActivities {
+    if (_searchQuery.trim().isEmpty) {
+      return _activities;
+    }
+    final query = _searchQuery.trim().toLowerCase();
+    return _activities.where((a) {
+      final textMatch = a.text.toLowerCase().contains(query);
+      final groupMatch = (a.groupName ?? '').toLowerCase().contains(query);
+      final targetMatch = (a.targetName ?? '').toLowerCase().contains(query);
+      final actorMatch = (a.actorName ?? '').toLowerCase().contains(query);
+      final payeeMatch = (a.payeeName ?? '').toLowerCase().contains(query);
+      return textMatch || groupMatch || targetMatch || actorMatch || payeeMatch;
+    }).toList();
+  }
 
   ActivityProvider() {
     _loadActivities();

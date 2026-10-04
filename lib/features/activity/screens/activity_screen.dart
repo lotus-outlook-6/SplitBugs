@@ -464,8 +464,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
     return Consumer2<ActivityProvider, GroupsProvider>(
       builder: (context, activityProvider, groupsProvider, child) {
-        final activities = activityProvider.activities;
+        final activities = activityProvider.filteredActivities;
         final groups = groupsProvider.groups;
+        final isSearching = activityProvider.searchQuery.trim().isNotEmpty;
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -476,7 +477,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
               children: [
                 Text(
-                  activities.isEmpty ? 'No activity to show' : 'Recent Activity',
+                  activities.isEmpty
+                      ? (isSearching ? 'Search Results' : 'No activity to show')
+                      : (isSearching ? 'Search Results' : 'Recent Activity'),
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -495,7 +498,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
                     child: Center(
                       child: Text(
-                        'No activity to display yet.\nActions taken in groups will appear here.',
+                        isSearching
+                            ? 'No activity found matching "${activityProvider.searchQuery}"'
+                            : 'No activity to display yet.\nActions taken in groups will appear here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: secondary,

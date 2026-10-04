@@ -330,7 +330,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Consumer<GroupsProvider>(
         builder: (context, groupsProvider, child) {
-          final groups = groupsProvider.groups;
+          final groups = groupsProvider.filteredGroups;
+          final allGroups = groupsProvider.groups;
+          final isSearching = groupsProvider.searchQuery.trim().isNotEmpty;
           final onSurface = Theme.of(context).colorScheme.onSurface;
           final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
 
@@ -340,7 +342,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
               children: [
-                _buildOverallHeader(context, groups),
+                _buildOverallHeader(context, allGroups),
                 const SizedBox(height: 24),
                 if (groups.isEmpty)
                   DashedBorderContainer(
@@ -352,7 +354,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
                     child: Center(
                       child: Text(
-                        'No groups yet. Create one to get started!',
+                        isSearching
+                            ? 'No groups found matching "${groupsProvider.searchQuery}"'
+                            : 'No groups yet. Create one to get started!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: secondary,
