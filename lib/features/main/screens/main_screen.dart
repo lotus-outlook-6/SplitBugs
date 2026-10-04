@@ -294,6 +294,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                     });
                                     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
                                   }
+                                  // In Activity tab (currentIndex == 1), does nothing as requested
                                 },
                                 child: Center(
                                   child: AnimatedOpacity(
@@ -303,13 +304,23 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                       duration: const Duration(milliseconds: 350),
                                       curve: Curves.easeInOutBack,
                                       tween: Tween<double>(
-                                        end: (_isNotificationsOpen || widget.navigationShell.currentIndex != 0) ? 0.0 : 1.0,
+                                        end: _isNotificationsOpen ? 0.0 : 1.0,
                                       ),
-                                      builder: (context, value, child) {
-                                        return CustomChecklistIcon(
-                                          size: 24.0,
-                                          color: Colors.white,
-                                          progress: value,
+                                      builder: (context, notifVal, _) {
+                                        return TweenAnimationBuilder<double>(
+                                          duration: const Duration(milliseconds: 350),
+                                          curve: Curves.easeInOutBack,
+                                          tween: Tween<double>(
+                                            end: (widget.navigationShell.currentIndex == 1 && !_isNotificationsOpen) ? 1.0 : 0.0,
+                                          ),
+                                          builder: (context, actVal, _) {
+                                            return CustomChecklistIcon(
+                                              size: 24.0,
+                                              color: Colors.white,
+                                              progress: notifVal,
+                                              activityProgress: actVal,
+                                            );
+                                          },
                                         );
                                       },
                                     ),
