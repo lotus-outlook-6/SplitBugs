@@ -37,7 +37,7 @@ class SplitsbugApp extends StatelessWidget {
         // For 'system': follow device preference with white/darkGrey pair
         if (resolved == 'system') {
           return MaterialApp.router(
-            title: 'Splitsbug',
+            title: 'SplitBugs',
             theme: AppTheme.lightWhite,
             darkTheme: AppTheme.darkGrey,
             themeMode: ThemeMode.system,
@@ -53,7 +53,7 @@ class SplitsbugApp extends StatelessWidget {
         final mode = resolved.startsWith('dark_') ? ThemeMode.dark : ThemeMode.light;
 
         return MaterialApp.router(
-          title: 'Splitsbug',
+          title: 'SplitBugs',
           theme: resolvedTheme,
           darkTheme: resolvedTheme,
           themeMode: mode,
