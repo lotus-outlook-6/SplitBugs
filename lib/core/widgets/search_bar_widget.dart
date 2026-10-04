@@ -79,6 +79,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                         autofocus: true, // Fix: Ensure keyboard pops up instantly on mobile
                         cursorColor: AppTheme.brandColor,
                         cursorHeight: 18,
+                        textAlignVertical: TextAlignVertical.center,
                         style: const TextStyle(
                           fontSize: 15,
                           color: Color(0xFF1F1F1F),
@@ -92,9 +93,9 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                         onSubmitted: (val) {
                           widget.onSubmitted?.call(val);
                         },
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           hintText: 'Search',
-                          hintStyle: const TextStyle(
+                          hintStyle: TextStyle(
                             color: Color(0xFF9CA3AF),
                             fontSize: 15,
                             fontWeight: FontWeight.w400,
@@ -106,25 +107,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                           errorBorder: InputBorder.none,
                           filled: false,
                           isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          suffixIcon: _controller.text.isNotEmpty
-                              ? GestureDetector(
-                                  onTap: () {
-                                    _controller.clear();
-                                    widget.onChanged?.call('');
-                                    setState(() {});
-                                  },
-                                  child: const Icon(
-                                    Icons.cancel,
-                                    size: 16,
-                                    color: Color(0xFF9CA3AF),
-                                  ),
-                                )
-                              : null,
-                          suffixIconConstraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
+                          contentPadding: EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
                     ),
@@ -168,26 +151,42 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        // Cancel button
-        TextButton(
-          onPressed: () {
-            _controller.clear();
-            widget.onChanged?.call('');
-            widget.onCancel();
-          },
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(100),
+        const SizedBox(width: 8),
+        // Large circular X button with responsive, perfectly circular hover hit box
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFE5E7EB),
+              width: 1,
             ),
           ),
-          child: const Text(
-            'Cancel',
-            style: TextStyle(
-              color: AppTheme.brandColor,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            color: const Color(0xFFF3F4F6),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkResponse(
+              containedInkWell: true,
+              highlightShape: BoxShape.circle,
+              radius: 20,
+              customBorder: const CircleBorder(),
+              onTap: () {
+                _controller.clear();
+                widget.onChanged?.call('');
+                widget.onCancel();
+              },
+              hoverColor: Colors.black.withValues(alpha: 0.12),
+              splashColor: Colors.black.withValues(alpha: 0.18),
+              child: const Center(
+                child: Icon(
+                  Icons.close,
+                  color: Color(0xFF1F1F1F),
+                  size: 20,
+                ),
+              ),
             ),
           ),
         ),

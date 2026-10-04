@@ -30,7 +30,7 @@ class ActivityProvider extends ChangeNotifier {
       return _activities;
     }
     final query = _searchQuery.trim().toLowerCase();
-    return _activities.where((a) {
+    final matching = _activities.where((a) {
       final textMatch = a.text.toLowerCase().contains(query);
       final groupMatch = (a.groupName ?? '').toLowerCase().contains(query);
       final targetMatch = (a.targetName ?? '').toLowerCase().contains(query);
@@ -38,6 +38,30 @@ class ActivityProvider extends ChangeNotifier {
       final payeeMatch = (a.payeeName ?? '').toLowerCase().contains(query);
       return textMatch || groupMatch || targetMatch || actorMatch || payeeMatch;
     }).toList();
+
+    matching.sort((a, b) {
+      final aScore = _getActivityScore(a, query);
+      final bScore = _getActivityScore(b, query);
+      if (aScore != bScore) {
+        return aScore.compareTo(bScore);
+      }
+      return b.timestamp.compareTo(a.timestamp);
+    });
+
+    return matching;
+  }
+
+  int _getActivityScore(ActivityEntry a, String query) {
+    final target = (a.targetName ?? '').toLowerCase();
+    final group = (a.groupName ?? '').toLowerCase();
+    final text = a.text.toLowerCase();
+
+    if (target.startsWith(query) || group.startsWith(query)) return 0;
+    if (target.split(RegExp(r'\s+')).any((w) => w.startsWith(query)) ||
+        group.split(RegExp(r'\s+')).any((w) => w.startsWith(query))) return 1;
+    if (target.contains(query) || group.contains(query)) return 2;
+    if (text.startsWith(query)) return 3;
+    return 4;
   }
 
   ActivityProvider() {

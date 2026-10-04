@@ -33,12 +33,43 @@ class GroupsProvider with ChangeNotifier {
       return _groups;
     }
     final query = _searchQuery.trim().toLowerCase();
-    return _groups.where((g) {
+    final matching = _groups.where((g) {
       final nameMatch = g.name.toLowerCase().contains(query);
       final memberMatch = g.members.any((m) => m.toLowerCase().contains(query));
       final typeMatch = g.type.toLowerCase().contains(query);
       return nameMatch || memberMatch || typeMatch;
     }).toList();
+
+    matching.sort((a, b) {
+      final aScore = _getMatchScore(a, query);
+      final bScore = _getMatchScore(b, query);
+      if (aScore != bScore) {
+        return aScore.compareTo(bScore);
+      }
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+    return matching;
+  }
+
+  int _getMatchScore(GroupModel group, String query) {
+    final name = group.name.toLowerCase();
+    // 0: Exact name match
+    if (name == query) return 0;
+    // 1: Name starts with query (e.g. "test" starts with "t")
+    if (name.startsWith(query)) return 1;
+    // 2: A word inside the name starts with query (e.g. "another test" has word "test")
+    final words = name.split(RegExp(r'\s+'));
+    if (words.any((w) => w.startsWith(query))) return 2;
+    // 3: Name contains query anywhere
+    if (name.contains(query)) return 3;
+    // 4: Any member name starts with query
+    if (group.members.any((m) => m.toLowerCase().startsWith(query))) return 4;
+    // 5: Any member contains query
+    if (group.members.any((m) => m.toLowerCase().contains(query))) return 5;
+    // 6: Group type starts with query
+    if (group.type.toLowerCase().startsWith(query)) return 6;
+    return 7;
   }
 
   GroupsProvider() {
