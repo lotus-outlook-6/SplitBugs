@@ -111,14 +111,22 @@ class _ActivityScreenState extends State<ActivityScreen> {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+          color: const Color(0xFF10B981).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: const Center(
-          child: Icon(
-            Icons.check,
-            color: Color(0xFF10B981),
-            size: 24,
+        child: Center(
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              color: Color(0xFF10B981),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
         ),
       );

@@ -564,21 +564,36 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
       builder: (context, child) {
         final highlightVal = _highlightAnimation.value;
         final groupColor = widget.group.avatarColor;
-        return Container(
-          decoration: BoxDecoration(
-            color: highlightVal > 0.005
-                ? groupColor.withValues(alpha: 0.12 * highlightVal)
-                : Colors.transparent,
-            border: highlightVal > 0.005
-                ? Border(
-                    left: BorderSide(
+        return Stack(
+          children: [
+            if (highlightVal > 0.005)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    color: groupColor.withValues(alpha: 0.12 * highlightVal),
+                  ),
+                ),
+              ),
+            child!,
+            if (highlightVal > 0.005)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 4,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
                       color: groupColor.withValues(alpha: 0.9 * highlightVal),
-                      width: 4,
+                      borderRadius: const BorderRadius.only(
+                        topRight: Radius.circular(2),
+                        bottomRight: Radius.circular(2),
+                      ),
                     ),
-                  )
-                : null,
-          ),
-          child: child,
+                  ),
+                ),
+              ),
+          ],
         );
       },
       child: Column(
@@ -1014,21 +1029,36 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
       builder: (context, child) {
         final highlightVal = _highlightAnimation.value;
         final groupColor = widget.group.avatarColor;
-        return Container(
-          decoration: BoxDecoration(
-            color: highlightVal > 0.005
-                ? groupColor.withValues(alpha: 0.12 * highlightVal)
-                : Colors.transparent,
-            border: highlightVal > 0.005
-                ? Border(
-                    left: BorderSide(
+        return Stack(
+          children: [
+            if (highlightVal > 0.005)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    color: groupColor.withValues(alpha: 0.12 * highlightVal),
+                  ),
+                ),
+              ),
+            child!,
+            if (highlightVal > 0.005)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 4,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
                       color: groupColor.withValues(alpha: 0.9 * highlightVal),
-                      width: 4,
+                      borderRadius: const BorderRadius.only(
+                        topRight: Radius.circular(2),
+                        bottomRight: Radius.circular(2),
+                      ),
                     ),
-                  )
-                : null,
-          ),
-          child: child,
+                  ),
+                ),
+              ),
+          ],
         );
       },
       child: Column(
