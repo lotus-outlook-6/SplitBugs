@@ -16,6 +16,10 @@ import 'package:splitsbug_app/features/activity/screens/activity_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/groups_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
 import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:provider/provider.dart';
 import 'package:splitsbug_app/features/settings/screens/settings_screen.dart';
 
 CustomTransitionPage buildPageWithDefaultTransition<T>({
@@ -87,6 +91,17 @@ final appRouter = GoRouter(
               builder: (context, state) => const GroupsScreen(key: ValueKey('Groups')),
               routes: [
                 GoRoute(
+                  path: 'create',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  pageBuilder: (context, state) => buildPageWithDefaultTransition(
+                    context: context,
+                    state: state,
+                    child: CreateGroupScreen(
+                      onClose: () => context.pop(),
+                    ),
+                  ),
+                ),
+                GoRoute(
                   path: ':id',
                   parentNavigatorKey: _rootNavigatorKey,
                   pageBuilder: (context, state) => buildSharedAxisTransitionPage(
@@ -107,6 +122,56 @@ final appRouter = GoRouter(
                           groupId: state.pathParameters['id']!,
                         ),
                       ),
+                      routes: [
+                        GoRoute(
+                          path: 'edit',
+                          parentNavigatorKey: _rootNavigatorKey,
+                          pageBuilder: (context, state) {
+                            final groupId = state.pathParameters['id']!;
+                            return buildSharedAxisTransitionPage(
+                              context: context,
+                              state: state,
+                              child: Builder(
+                                builder: (context) {
+                                  final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
+                                  final group = groupsProvider.groups.cast<GroupModel?>().firstWhere(
+                                        (g) => g?.id == groupId,
+                                        orElse: () => null,
+                                      );
+                                  return CreateGroupScreen(
+                                    existingGroup: group,
+                                    onClose: () => context.pop(),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    GoRoute(
+                      path: 'edit',
+                      parentNavigatorKey: _rootNavigatorKey,
+                      pageBuilder: (context, state) {
+                        final groupId = state.pathParameters['id']!;
+                        return buildSharedAxisTransitionPage(
+                          context: context,
+                          state: state,
+                          child: Builder(
+                            builder: (context) {
+                              final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
+                              final group = groupsProvider.groups.cast<GroupModel?>().firstWhere(
+                                    (g) => g?.id == groupId,
+                                    orElse: () => null,
+                                  );
+                              return CreateGroupScreen(
+                                existingGroup: group,
+                                onClose: () => context.pop(),
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

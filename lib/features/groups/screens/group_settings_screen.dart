@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
@@ -663,12 +664,16 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                     ),
                     InkWell(
                       onTap: () {
+                        SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/edit'));
                         Navigator.push(context, MaterialPageRoute(
                           builder: (context) => CreateGroupScreen(
                             existingGroup: group,
                             onClose: () => Navigator.pop(context),
                           ),
-                        ));
+                          settings: RouteSettings(name: '/groups/${group.id}/edit'),
+                        )).then((_) {
+                          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
+                        });
                       },
                       borderRadius: BorderRadius.circular(24),
                       child: Container(

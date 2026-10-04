@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -130,6 +131,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             setState(() {
               _isCreatingGroup = false;
             });
+            SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups'));
           }
         },
         child: LayoutBuilder(
@@ -216,6 +218,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                 setState(() {
                                   _isCreatingGroup = false;
                                 });
+                                SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups'));
                               },
                             )
                           : Material(
@@ -226,6 +229,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                     setState(() {
                                       _isCreatingGroup = true;
                                     });
+                                    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
                                   }
                                 },
                                 child: Center(

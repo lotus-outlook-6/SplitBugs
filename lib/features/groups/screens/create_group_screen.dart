@@ -342,7 +342,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onSurface),
+                icon: Icon(
+                  widget.existingGroup != null ? Icons.arrow_back : Icons.close,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
                 onPressed: widget.onClose,
               ),
               Text(
