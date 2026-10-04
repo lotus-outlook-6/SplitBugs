@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/widgets/add_expense_dialog.dart';
@@ -722,16 +724,16 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
               child: Column(
                 children: [
                   _SlideInCard(
-                    delayMs: 30,
+                    delayMs: 80,
                     child: widget.actionButtons,
                   ),
                   _SlideInCard(
-                    delayMs: 80,
+                    delayMs: 140,
                     child: BalancesCard(group: widget.group),
                   ),
                   const SizedBox(height: 16),
                   _SlideInCard(
-                    delayMs: 140,
+                    delayMs: 200,
                     child: ActivityCard(
                       group: widget.group,
                       parentScrollController: _scrollController,
@@ -739,7 +741,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
                   ),
                   const SizedBox(height: 16),
                   _SlideInCard(
-                    delayMs: 200,
+                    delayMs: 260,
                     child: CommentsCard(
                       key: _commentsKey,
                       group: widget.group,
@@ -819,7 +821,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 InkWell(
-                  onTap: () => context.pop(),
+                  onTap: () => Navigator.of(context).pop(),
                   borderRadius: BorderRadius.circular(24),
                   child: Container(
                     width: 40,
@@ -834,7 +836,17 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
                 InkWell(
-                  onTap: () => context.go('/groups/${group.id}/settings'),
+                  onTap: () {
+                    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => GroupSettingsScreen(groupId: group.id),
+                        settings: RouteSettings(name: '/groups/${group.id}/settings'),
+                      ),
+                    ).then((_) {
+                      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}'));
+                    });
+                  },
                   borderRadius: BorderRadius.circular(24),
                   child: Container(
                     width: 40,
