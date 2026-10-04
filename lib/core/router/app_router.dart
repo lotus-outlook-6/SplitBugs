@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/router/route_observers.dart';
+export 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/features/auth/screens/welcome_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/login_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/signup_screen.dart';
@@ -58,16 +60,59 @@ CustomTransitionPage buildSharedAxisTransitionPage<T>({
   );
 }
 
+CustomTransitionPage buildAuthTransitionPage<T>({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 320),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final forwardCurved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final secondaryCurved = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(forwardCurved),
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: Offset.zero,
+            end: const Offset(-0.25, 0.0),
+          ).animate(secondaryCurved),
+          child: FadeTransition(
+            opacity: forwardCurved,
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
+  observers: [authRouteObserver],
   initialLocation: '/welcome',
   routes: [
     GoRoute(
       path: '/welcome',
       name: 'welcome',
-      pageBuilder: (context, state) => buildPageWithDefaultTransition(
+      pageBuilder: (context, state) => buildAuthTransitionPage(
         context: context,
         state: state,
         child: const WelcomeScreen(),
@@ -293,7 +338,7 @@ final appRouter = GoRouter(
           final map = state.extra as Map<String, dynamic>;
           email = map['email'] as String?;
         }
-        return buildPageWithDefaultTransition(
+        return buildAuthTransitionPage(
           context: context,
           state: state,
           child: LoginScreen(animateLogo: animateLogo, prefilledEmail: email),
@@ -305,7 +350,7 @@ final appRouter = GoRouter(
       name: 'signup',
       pageBuilder: (context, state) {
         final animateLogo = state.extra == true;
-        return buildPageWithDefaultTransition(
+        return buildAuthTransitionPage(
           context: context,
           state: state,
           child: SignupScreen(animateLogo: animateLogo),

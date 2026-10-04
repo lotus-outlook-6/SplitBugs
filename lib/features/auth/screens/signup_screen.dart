@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/router/route_observers.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
@@ -15,7 +16,7 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RouteAware {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _dobController = TextEditingController();
@@ -23,6 +24,12 @@ class _SignupScreenState extends State<SignupScreen>
   final _passwordController = TextEditingController();
 
   late AnimationController _animationController;
+  late Animation<double> _createAnimation;
+  late Animation<double> _anAnimation;
+  late Animation<double> _accountAnimation;
+  late Animation<double> _subtitleAnimation;
+  late ScrollController _scrollController;
+  bool _isScrolled = false;
   bool _isPopping = false;
   bool _obscurePassword = true;
 
@@ -67,12 +74,47 @@ class _SignupScreenState extends State<SignupScreen>
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
+    _scrollController.addListener(() {
+      final isScrolled = _scrollController.hasClients && _scrollController.offset > 70;
+      if (isScrolled != _isScrolled) {
+        setState(() {
+          _isScrolled = isScrolled;
+        });
+      }
+    });
+
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 1200),
     );
+
+    _createAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: const Interval(0.05, 0.45, curve: Curves.easeOutCubic),
+    );
+
+    _anAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: const Interval(0.18, 0.58, curve: Curves.easeOutCubic),
+    );
+
+    _accountAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: const Interval(0.30, 0.70, curve: Curves.easeOutCubic),
+    );
+
+    _subtitleAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: const Interval(0.42, 0.85, curve: Curves.easeOutCubic),
+    );
+
     _animationController.forward();
     _passwordController.addListener(_validatePassword);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
+    });
   }
 
   void _validatePassword() {
@@ -172,8 +214,25 @@ class _SignupScreenState extends State<SignupScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<void>) {
+      authRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _animationController.forward(from: 0.0);
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
+  }
+
+  @override
   void dispose() {
+    authRouteObserver.unsubscribe(this);
     _animationController.dispose();
+    _scrollController.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _dobController.dispose();
@@ -229,22 +288,23 @@ class _SignupScreenState extends State<SignupScreen>
           behavior: SnackBarBehavior.floating,
         ),
       );
+      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
       context.go('/login', extra: {'email': email});
     }
   }
 
   // Helper method for staggered slide-down animations
   Widget _buildAnimatedFormElement(Widget child, int index) {
-    final startDelay = index * 0.08;
+    final startDelay = (0.45 + (index * 0.05)).clamp(0.0, 0.90);
+    final endDelay = (startDelay + 0.32).clamp(0.0, 1.0);
     final animation = CurvedAnimation(
       parent: _animationController,
-      curve: Interval(startDelay, 1.0, curve: Curves.easeOutCubic),
-      reverseCurve: Interval(0.0, 1.0 - startDelay, curve: Curves.easeInCubic),
+      curve: Interval(startDelay, endDelay, curve: Curves.easeOutCubic),
     );
 
     return SlideTransition(
       position: Tween<Offset>(
-        begin: const Offset(0, -0.5),
+        begin: const Offset(0, -0.25),
         end: Offset.zero,
       ).animate(animation),
       child: FadeTransition(opacity: animation, child: child),
@@ -277,187 +337,384 @@ class _SignupScreenState extends State<SignupScreen>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _isPopping,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        if (widget.animateLogo) {
-          await _animationController.reverse();
-        }
-        if (context.mounted) {
-          setState(() {
-            _isPopping = true;
-          });
-          Future.microtask(() {
-            if (context.mounted) {
-              context.pop();
-            }
-          });
-        }
-      },
-      child: Scaffold(
-        body: Stack(
-          children: [
-            // Background Gradient
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Color(0xFF5B21B6), AppTheme.brandColor],
-                ),
-              ),
-            ),
+  void _showCountryPicker(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      enableDrag: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        String searchQuery = '';
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filteredCountries = _countries.where((c) {
+              return c['name']!.toLowerCase().contains(searchQuery.toLowerCase()) ||
+                  c['code']!.contains(searchQuery);
+            }).toList();
 
-            // Background Abstract Shapes
-            Positioned(
-              top: -100,
-              right: -50,
-              child: Transform.rotate(
-                angle: -0.5,
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: SafeArea(
                 child: Container(
-                  width: 150,
-                  height: 400,
+                  height: MediaQuery.of(context).size.height * 0.72,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(100),
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      // Centered Pill Drag Handle
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(top: 12, bottom: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Select Country',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // Search field
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: 'Search countries...',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                            ),
+                          ),
+                          onChanged: (val) {
+                            setModalState(() {
+                              searchQuery = val;
+                            });
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // Country Card List
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                          itemCount: filteredCountries.length,
+                          itemBuilder: (context, index) {
+                            final country = filteredCountries[index];
+                            final isSelected = country['code'] == _selectedCountryCode;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppTheme.brandColor.withValues(alpha: 0.08)
+                                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                                border: isSelected
+                                    ? Border.all(color: AppTheme.brandColor, width: 1.5)
+                                    : null,
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                title: Text(
+                                  country['name']!,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                trailing: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.brandColor.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    country['code']!,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: AppTheme.brandColor,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                onTap: () {
+                                  setState(() => _selectedCountryCode = country['code']!);
+                                  Navigator.pop(context);
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
+            );
+          },
+        );
+      },
+    );
+  }
 
-            // Animated Logo (Sliding up from behind) - Hidden behind full screen card
-            Positioned(
-              top:
-                  MediaQuery.of(context).padding.top +
-                          (MediaQuery.of(context).size.height * 0.22 - 110) /
-                              2 >
-                      MediaQuery.of(context).padding.top
-                  ? MediaQuery.of(context).padding.top +
-                        (MediaQuery.of(context).size.height * 0.22 - 110) / 2
-                  : MediaQuery.of(context).padding.top + 16,
-              left: 0,
-              right: 0,
-              child: SlideTransition(
-                position:
-                    Tween<Offset>(
-                      begin: widget.animateLogo
-                          ? const Offset(0, 3.5)
-                          : Offset.zero,
-                      end: Offset.zero,
-                    ).animate(
-                      CurvedAnimation(
-                        parent: _animationController,
-                        curve: Curves.easeOutCubic,
-                        reverseCurve: Curves.easeInCubic,
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (context.mounted) {
+          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/login');
+          }
+        }
+      },
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leadingWidth: 68,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 20),
+            child: Center(
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.scaffoldBackgroundColor,
+                  border: Border.all(color: theme.dividerColor, width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: theme.colorScheme.onSurface,
+                    size: 22,
+                  ),
+                  onPressed: () {
+                    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/login');
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+          title: AnimatedOpacity(
+            opacity: _isScrolled ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              'Create an account',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+          centerTitle: true,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1.0),
+            child: AnimatedOpacity(
+              opacity: _isScrolled ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              child: Divider(
+                height: 1,
+                thickness: 1,
+                color: theme.dividerColor,
+              ),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.only(
+              left: 28.0,
+              right: 28.0,
+              top: 12.0,
+              bottom: 40.0 + MediaQuery.of(context).padding.bottom + 16.0,
+            ),
+            child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Brand Logo Badge
+                    Center(
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: theme.dividerColor,
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: SvgPicture.asset(
+                          'assets/images/logo-symbol.svg',
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: GestureDetector(
-                    onTap: () => context.go('/welcome'),
-                    child: Container(
-                      width: 110,
-                      height: 110,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Transform.translate(
-                          offset: const Offset(
-                            0,
-                            5,
-                          ), // Visually center the cropped logo
-                          child: SizedBox(
-                            width: 60,
-                            height: 60, // Constrain height to clip the wordmark
-                            child: ClipRect(
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: SvgPicture.asset(
-                                  'assets/images/logo-symbol.svg',
-                                  width: 60,
-                                  fit: BoxFit.fitWidth,
-                                ),
+
+                    const SizedBox(height: 24),
+
+                    // Word-by-word slide-down animation for "Create an account"
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, -0.65),
+                            end: Offset.zero,
+                          ).animate(_createAnimation),
+                          child: FadeTransition(
+                            opacity: _createAnimation,
+                            child: Text(
+                              'Create ',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 28,
+                                letterSpacing: -0.5,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // Bottom White Card with Hero (Full Screen)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: Hero(
-                tag: 'auth_background',
-                child: Material(
-                  color: Colors.white,
-                  child: SizedBox(
-                    height: MediaQuery.of(context)
-                        .size
-                        .height, // Full screen morph
-                    // Removed decoration since Material provides the white background
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.only(
-                        left: 32.0,
-                        right: 32.0,
-                        top: MediaQuery.of(context).padding.top + 24.0,
-                        bottom: 32.0,
-                      ),
-                      child: AutofillGroup(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                          _buildAnimatedFormElement(
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Transform.translate(
-                                offset: const Offset(-12, 0), // Pull it left so it visually aligns with the 32px padding margin
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.arrow_back,
-                                    color: Colors.black87,
-                                  ),
-                                  onPressed: () => context.go('/welcome'),
-                                ),
+                        SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, -0.65),
+                            end: Offset.zero,
+                          ).animate(_anAnimation),
+                          child: FadeTransition(
+                            opacity: _anAnimation,
+                            child: Text(
+                              'an ',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 28,
+                                letterSpacing: -0.5,
                               ),
                             ),
-                            0,
                           ),
-                          _buildAnimatedFormElement(
-                            Column(
-                              children: [
-                                Text(
-                                  'Create an account',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium
-                                      ?.copyWith(
-                                        color: AppTheme.brandDeepColor,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Join SplitBugs to track expenses',
-                                  style: TextStyle(color: Colors.grey[600]),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
+                        ),
+                        SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, -0.65),
+                            end: Offset.zero,
+                          ).animate(_accountAnimation),
+                          child: FadeTransition(
+                            opacity: _accountAnimation,
+                            child: Text(
+                              'account',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: theme.colorScheme.onSurface,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 28,
+                                letterSpacing: -0.5,
+                              ),
                             ),
-                            0,
                           ),
-                          const SizedBox(height: 24),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // Left-to-right wipe reveal for "Join SplitBugs to track expenses"
+                    AnimatedBuilder(
+                      animation: _subtitleAnimation,
+                      builder: (context, child) {
+                        final progress = _subtitleAnimation.value;
+                        return Opacity(
+                          opacity: progress.clamp(0.0, 1.0),
+                          child: ShaderMask(
+                            shaderCallback: (bounds) {
+                              final leadEdge = (progress * 1.3).clamp(0.0, 1.0);
+                              final trailEdge = (progress * 1.3 - 0.28).clamp(0.0, 1.0);
+                              return LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: const [Colors.black, Colors.black, Colors.transparent],
+                                stops: [0.0, trailEdge, leadEdge],
+                              ).createShader(bounds);
+                            },
+                            blendMode: BlendMode.dstIn,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Text(
+                        'Join SplitBugs to track expenses',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: secondaryTextColor,
+                          fontSize: 15,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
 
                           // Name Field
                           _buildAnimatedFormElement(
@@ -604,141 +861,10 @@ class _SignupScreenState extends State<SignupScreen>
                                 TextField(
                                   controller: _contactController,
                                   decoration: InputDecoration(
-                                    prefixIcon: InkWell(
-                                      onTap: () {
-                                        showModalBottomSheet(
-                                          context: context,
-                                          isScrollControlled: true,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (context) {
-                                            String searchQuery = '';
-                                            return StatefulBuilder(
-                                              builder: (context, setModalState) {
-                                                final filteredCountries =
-                                                    _countries.where((c) {
-                                                      return c['name']!
-                                                              .toLowerCase()
-                                                              .contains(
-                                                                searchQuery
-                                                                    .toLowerCase(),
-                                                              ) ||
-                                                          c['code']!.contains(
-                                                            searchQuery,
-                                                          );
-                                                    }).toList();
-
-                                                return Container(
-                                                  height:
-                                                      MediaQuery.of(context)
-                                                          .size
-                                                          .height *
-                                                      0.75,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        Theme.of(context).colorScheme.surface,
-                                                    borderRadius:
-                                                        const BorderRadius.vertical(
-                                                          top: Radius.circular(
-                                                            24,
-                                                          ),
-                                                        ),
-                                                  ),
-                                                  child: Column(
-                                                    children: [
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsets.all(
-                                                              16.0,
-                                                            ),
-                                                        child: Row(
-                                                          mainAxisAlignment:
-                                                              MainAxisAlignment
-                                                                  .spaceBetween,
-                                                          children: [
-                                                            const Text(
-                                                              'Select Country',
-                                                              style: TextStyle(
-                                                                fontSize: 18,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                              ),
-                                                            ),
-                                                            IconButton(
-                                                              icon: const Icon(
-                                                                Icons.close,
-                                                              ),
-                                                              onPressed: () =>
-                                                                  Navigator.pop(
-                                                                    context,
-                                                                  ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 16.0,
-                                                            ),
-                                                        child: TextField(
-                                                          decoration:
-                                                              const InputDecoration(
-                                                                hintText: 'Search country...',
-                                                                prefixIcon: Icon(
-                                                                  Icons.search,
-                                                                ),
-                                                              ),
-                                                          onChanged: (val) {
-                                                            setModalState(() {
-                                                              searchQuery = val;
-                                                            });
-                                                          },
-                                                        ),
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 16,
-                                                      ),
-                                                      Expanded(
-                                                        child: ListView.builder(
-                                                          itemCount:
-                                                              filteredCountries
-                                                                  .length,
-                                                          itemBuilder: (context, index) {
-                                                            final country =
-                                                                filteredCountries[index];
-                                                            return ListTile(
-                                                              title: Text(
-                                                                country['name']!,
-                                                              ),
-                                                              trailing: Text(
-                                                                country['code']!,
-                                                                style: const TextStyle(
-                                                                  color: Colors
-                                                                      .grey,
-                                                                ),
-                                                              ),
-                                                              onTap: () {
-                                                                setState(
-                                                                  () => _selectedCountryCode =
-                                                                      country['code']!,
-                                                                );
-                                                                Navigator.pop(
-                                                                  context,
-                                                                );
-                                                              },
-                                                            );
-                                                          },
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
-                                            );
-                                          },
-                                        );
-                                      },
+                                    prefixIcon: MouseRegion(
+                                      cursor: SystemMouseCursors.click,
+                                      child: InkWell(
+                                        onTap: () => _showCountryPicker(context),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12.0,
@@ -769,7 +895,8 @@ class _SignupScreenState extends State<SignupScreen>
                                         ),
                                       ),
                                     ),
-                                    hintText: 'XXXXXXXXXX',
+                                  ),
+                                  hintText: 'XXXXXXXXXX',
                                   ),
                                   keyboardType: TextInputType.phone,
                                   autofillHints: const [AutofillHints.telephoneNumberNational],
@@ -855,7 +982,22 @@ class _SignupScreenState extends State<SignupScreen>
                           _buildAnimatedFormElement(
                             ElevatedButton(
                               onPressed: _signup,
-                              child: const Text('Sign up'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.brandColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: Text(
+                                'Sign up',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                             7,
                           ),
@@ -865,20 +1007,22 @@ class _SignupScreenState extends State<SignupScreen>
                           _buildAnimatedFormElement(
                             Row(
                               children: [
-                                const Expanded(child: Divider()),
+                                Expanded(child: Divider(color: theme.dividerColor)),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16.0,
                                   ),
                                   child: Text(
                                     'OR SIGN UP WITH',
-                                    style: TextStyle(
-                                      color: Colors.grey[500],
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: secondaryTextColor.withValues(alpha: 0.7),
                                       fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
                                 ),
-                                const Expanded(child: Divider()),
+                                Expanded(child: Divider(color: theme.dividerColor)),
                               ],
                             ),
                             8,
@@ -887,44 +1031,40 @@ class _SignupScreenState extends State<SignupScreen>
 
                           // Google Sign Up Button
                           _buildAnimatedFormElement(
-                            SizedBox(
-                              width: double.infinity,
-                              height: 40, // Standard Google button height
-                              child: OutlinedButton(
-                                onPressed: () {},
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      12,
-                                    ), // Match app theme curve
-                                  ),
-                                  side: const BorderSide(
-                                    color: Color(0xFF747775),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Image.asset(
-                                      'assets/images/google-logo.png',
-                                      width: 30,
-                                      height: 30,
+                            MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: OutlinedButton(
+                                  onPressed: () {},
+                                  style: OutlinedButton.styleFrom(
+                                    side: BorderSide(color: theme.dividerColor),
+                                    backgroundColor: theme.colorScheme.surface,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
                                     ),
-                                    const SizedBox(width: 4), // Adjusted gap to compensate for the invisible padding in the PNG
-                                    Text(
-                                      'Sign up with Google',
-                                      style: GoogleFonts.roboto(
-                                        textStyle: const TextStyle(
-                                          color: Color(0xFF1F1F1F),
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 14, // Google uses 14px for 40px button
+                                    elevation: 0,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Image.asset(
+                                        'assets/images/google-logo.png',
+                                        width: 26,
+                                        height: 26,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'Sign up with Google',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          color: theme.colorScheme.onSurface,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -940,19 +1080,37 @@ class _SignupScreenState extends State<SignupScreen>
                               children: [
                                 Text(
                                   "Already have an account? ",
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: secondaryTextColor,
+                                    fontSize: 14,
+                                  ),
                                 ),
-                                GestureDetector(
-                                  onTap: () => context.go('/login'),
-                                  child: Text(
-                                    'Log in',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
+                                      if (context.canPop()) {
+                                        context.pop();
+                                      } else {
+                                        context.go('/login');
+                                      }
+                                    },
+                                    behavior: HitTestBehavior.opaque,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6.0,
+                                        horizontal: 2.0,
+                                      ),
+                                      child: Text(
+                                        'Log in',
+                                        style: GoogleFonts.plusJakartaSans(
                                           color: AppTheme.brandColor,
                                           fontWeight: FontWeight.bold,
+                                          fontSize: 14,
                                         ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -963,11 +1121,7 @@ class _SignupScreenState extends State<SignupScreen>
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          ],
+
         ),
       ),
     );
