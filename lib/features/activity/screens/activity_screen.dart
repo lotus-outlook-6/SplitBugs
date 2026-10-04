@@ -271,7 +271,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            DateFormat('MMM dd, hh:mm a').format(activity.timestamp),
+                            DateFormat('h:mm a').format(activity.timestamp),
                             style: TextStyle(
                               fontSize: 12,
                               color: secondary.withValues(alpha: 0.75),
@@ -457,6 +457,38 @@ class _ActivityScreenState extends State<ActivityScreen> {
     );
   }
 
+  String _formatDateHeader(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final itemDate = DateTime(date.year, date.month, date.day);
+    final difference = today.difference(itemDate).inDays;
+
+    if (difference == 0) {
+      return 'Today, ${DateFormat('MMMM d').format(date)}';
+    } else if (difference == 1) {
+      return 'Yesterday, ${DateFormat('MMMM d').format(date)}';
+    } else if (date.year == now.year) {
+      return DateFormat('MMMM d').format(date);
+    } else {
+      return DateFormat('MMMM d, yyyy').format(date);
+    }
+  }
+
+  Widget _buildDateHeader(String label, Color onSurface, {bool isFirst = false}) {
+    return Padding(
+      padding: EdgeInsets.only(top: isFirst ? 0 : 20, bottom: 12),
+      child: Text(
+        label,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: onSurface.withValues(alpha: 0.85),
+          letterSpacing: -0.3,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
@@ -468,6 +500,94 @@ class _ActivityScreenState extends State<ActivityScreen> {
         final groups = groupsProvider.groups;
         final isSearching = activityProvider.searchQuery.trim().isNotEmpty;
 
+        // Group activities by date
+        final Map<DateTime, List<ActivityEntry>> groupedActivities = {};
+        for (final activity in activities) {
+          final day = DateTime(
+            activity.timestamp.year,
+            activity.timestamp.month,
+            activity.timestamp.day,
+          );
+          groupedActivities.putIfAbsent(day, () => []).add(activity);
+        }
+
+        final List<Widget> listChildren = [];
+
+        if (isSearching) {
+          listChildren.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                'Search Results',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: onSurface,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+          );
+        }
+
+        if (activities.isEmpty) {
+          listChildren.add(
+            DashedBorderContainer(
+              color: Colors.grey.withValues(alpha: 0.4),
+              strokeWidth: 1.5,
+              borderRadius: 16.0,
+              dashPattern: const [6.0, 4.0],
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+              child: Center(
+                child: Text(
+                  isSearching
+                      ? 'No activity found matching "${activityProvider.searchQuery}"'
+                      : 'No activity to display yet.\nActions taken in groups will appear here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: secondary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          );
+        } else {
+          int sectionIndex = 0;
+          groupedActivities.forEach((date, dayActivities) {
+            final headerText = _formatDateHeader(date);
+            listChildren.add(
+              _buildDateHeader(
+                headerText,
+                onSurface,
+                isFirst: sectionIndex == 0 && !isSearching,
+              ),
+            );
+
+            for (final activity in dayActivities) {
+              GroupModel? group;
+              try {
+                group = groups.firstWhere((g) => g.id == activity.groupId);
+              } catch (_) {
+                group = null;
+              }
+              listChildren.add(
+                _buildActivityCard(
+                  context,
+                  activity,
+                  group,
+                  onSurface,
+                  secondary,
+                ),
+              );
+            }
+            sectionIndex++;
+          });
+        }
+
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: Scrollbar(
@@ -475,59 +595,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             child: ListView(
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
-              children: [
-                Text(
-                  activities.isEmpty
-                      ? (isSearching ? 'Search Results' : 'No activity to show')
-                      : (isSearching ? 'Search Results' : 'Recent Activity'),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: onSurface,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                if (activities.isEmpty)
-                  DashedBorderContainer(
-                    color: Colors.grey.withValues(alpha: 0.4),
-                    strokeWidth: 1.5,
-                    borderRadius: 16.0,
-                    dashPattern: const [6.0, 4.0],
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-                    child: Center(
-                      child: Text(
-                        isSearching
-                            ? 'No activity found matching "${activityProvider.searchQuery}"'
-                            : 'No activity to display yet.\nActions taken in groups will appear here.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: secondary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          height: 1.5,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  ...activities.map((activity) {
-                    GroupModel? group;
-                    try {
-                      group = groups.firstWhere((g) => g.id == activity.groupId);
-                    } catch (_) {
-                      group = null;
-                    }
-                    return _buildActivityCard(
-                      context,
-                      activity,
-                      group,
-                      onSurface,
-                      secondary,
-                    );
-                  }),
-              ],
+              children: listChildren,
             ),
           ),
         );

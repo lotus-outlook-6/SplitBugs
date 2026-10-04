@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:flutter/rendering.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class MainScreen extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -61,10 +63,42 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     });
   }
 
+  OverlayEntry? _toastEntry;
+
   @override
   void dispose() {
+    if (_toastEntry?.mounted ?? false) {
+      _toastEntry?.remove();
+    }
+    _toastEntry = null;
     _notifController.dispose();
     super.dispose();
+  }
+
+  void _showFadeToast(String message) {
+    if (_toastEntry?.mounted ?? false) {
+      _toastEntry?.remove();
+    }
+    _toastEntry = null;
+
+    final overlay = Overlay.of(context);
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => _AndroidToast(
+        message: message,
+        onDismissed: () {
+          if (_toastEntry == entry) {
+            _toastEntry = null;
+          }
+          if (entry.mounted) {
+            entry.remove();
+          }
+        },
+      ),
+    );
+
+    _toastEntry = entry;
+    overlay.insert(entry);
   }
 
   String _currentTabRoute() {
@@ -180,33 +214,63 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               children: [
               // Main content (AppBar + Tab content)
               Positioned.fill(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SafeArea(
-                      bottom: false,
-                      child: _buildAppBar(),
-                    ),
-                    Expanded(
-                      child: PageTransitionSwitcher(
-                        duration: const Duration(milliseconds: 400),
-                        reverse: _reverse,
-                        transitionBuilder: (
-                          Widget child,
-                          Animation<double> primaryAnimation,
-                          Animation<double> secondaryAnimation,
-                        ) {
-                          return FadeThroughTransition(
-                            animation: primaryAnimation,
-                            secondaryAnimation: secondaryAnimation,
-                            fillColor: Colors.transparent, // Prevents slight tint color during transitions
-                            child: child,
-                          );
-                        },
-                        child: widget.children[widget.navigationShell.currentIndex],
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (widget.navigationShell.currentIndex == 1 &&
+                        !_isNotificationsOpen &&
+                        !_isCreatingGroup) {
+                      if (notification.metrics.axis == Axis.vertical) {
+                        if (notification is UserScrollNotification) {
+                          if (notification.direction == ScrollDirection.reverse) {
+                            // User scrolls down -> filter button disappears
+                            if (!_hideFab) {
+                              setState(() => _hideFab = true);
+                            }
+                          } else if (notification.direction == ScrollDirection.forward) {
+                            // User scrolls up -> filter button appears
+                            if (_hideFab) {
+                              setState(() => _hideFab = false);
+                            }
+                          }
+                        }
+                        // Reappear when coming to the top
+                        if (notification.metrics.pixels <= 15) {
+                          if (_hideFab) {
+                            setState(() => _hideFab = false);
+                          }
+                        }
+                      }
+                    }
+                    return false;
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SafeArea(
+                        bottom: false,
+                        child: _buildAppBar(),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: PageTransitionSwitcher(
+                          duration: const Duration(milliseconds: 400),
+                          reverse: _reverse,
+                          transitionBuilder: (
+                            Widget child,
+                            Animation<double> primaryAnimation,
+                            Animation<double> secondaryAnimation,
+                          ) {
+                            return FadeThroughTransition(
+                              animation: primaryAnimation,
+                              secondaryAnimation: secondaryAnimation,
+                              fillColor: Colors.transparent, // Prevents slight tint color during transitions
+                              child: child,
+                            );
+                          },
+                          child: widget.children[widget.navigationShell.currentIndex],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -293,8 +357,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                       _isCreatingGroup = true;
                                     });
                                     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
+                                  } else if (widget.navigationShell.currentIndex == 1) {
+                                    HapticFeedback.lightImpact();
+                                    _showFadeToast('Feature in development');
                                   }
-                                  // In Activity tab (currentIndex == 1), does nothing as requested
                                 },
                                 child: Center(
                                   child: AnimatedOpacity(
@@ -582,3 +648,100 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     );
   }
 }
+
+class _AndroidToast extends StatefulWidget {
+  final String message;
+  final VoidCallback onDismissed;
+
+  const _AndroidToast({
+    required this.message,
+    required this.onDismissed,
+  });
+
+  @override
+  State<_AndroidToast> createState() => _AndroidToastState();
+}
+
+class _AndroidToastState extends State<_AndroidToast>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeIn,
+    );
+
+    _controller.forward();
+
+    // Hold for 2 seconds, then smoothly fade out
+    Future.delayed(const Duration(milliseconds: 2000), () {
+      if (mounted) {
+        _controller.reverse().then((_) {
+          if (mounted) {
+            widget.onDismissed();
+          }
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    return Positioned(
+      bottom: bottomInset + 84,
+      left: 24,
+      right: 24,
+      child: IgnorePointer(
+        ignoring: true,
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E2E6),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  widget.message,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: const Color(0xFF1C1B1F),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
