@@ -65,19 +65,24 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _onItemTapped(int index) {
-    if (widget.navigationShell.currentIndex == index) {
-      return;
-    }
-
     // Auto-close notifications panel with animation if it's open
     if (_isNotificationsOpen) {
-      _isNotificationsOpen = false;
+      setState(() {
+        _isNotificationsOpen = false;
+      });
       _notifController.reverse();
+      if (widget.navigationShell.currentIndex == index) {
+        return;
+      }
       // Small delay to let animation start before switching tabs
       Future.delayed(const Duration(milliseconds: 100), () {
         if (!mounted) return;
         _switchTab(index);
       });
+      return;
+    }
+
+    if (widget.navigationShell.currentIndex == index) {
       return;
     }
 
@@ -125,7 +130,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_isNotificationsOpen) {
-            _isNotificationsOpen = false;
+            setState(() {
+              _isNotificationsOpen = false;
+            });
             _notifController.reverse();
           } else if (_isCreatingGroup) {
             setState(() {
@@ -171,7 +178,23 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // 2. White background block during morph
+              // 2. Notifications Panel Overlay (behind FAB so FAB remains accessible on top)
+              if (_showNotificationsPanel)
+                Positioned.fill(
+                  child: SlideTransition(
+                    position: _notifSlideAnimation,
+                    child: NotificationsScreen(
+                      onClose: () {
+                        setState(() {
+                          _isNotificationsOpen = false;
+                        });
+                        _notifController.reverse();
+                      },
+                    ),
+                  ),
+                ),
+
+              // 3. White background block during morph
               if (_isCreatingGroup)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -181,7 +204,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   ),
                 ),
 
-              // 3. Morphing FAB -> Screen
+              // 4. Morphing FAB -> Screen
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 550),
                 curve: Curves.easeInOutCubic,
@@ -190,7 +213,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 width: _isCreatingGroup ? constraints.maxWidth : 56,
                 height: _isCreatingGroup ? constraints.maxHeight : 56,
                 child: AnimatedScale(
-                  scale: _hideFab ? 0.0 : 1.0,
+                  scale: (_hideFab && !_isNotificationsOpen) ? 0.0 : 1.0,
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeInOut,
                   child: AnimatedContainer(
@@ -225,6 +248,19 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                               color: Colors.transparent,
                               child: InkWell(
                                 onTap: () {
+                                  if (_isNotificationsOpen) {
+                                    HapticFeedback.lightImpact();
+                                    ScaffoldMessenger.of(context).clearSnackBars();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: const Text('Notifications marked as read'),
+                                        behavior: SnackBarBehavior.floating,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
+                                    return;
+                                  }
                                   if (widget.navigationShell.currentIndex == 0) {
                                     setState(() {
                                       _isCreatingGroup = true;
@@ -234,14 +270,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                 },
                                 child: Center(
                                   child: AnimatedOpacity(
-                                    opacity: widget.navigationShell.currentIndex == 2 ? 0.0 : 1.0,
+                                    opacity: (widget.navigationShell.currentIndex == 2 && !_isNotificationsOpen) ? 0.0 : 1.0,
                                     duration: const Duration(milliseconds: 200),
                                     child: TweenAnimationBuilder<double>(
                                       duration: const Duration(milliseconds: 350),
                                       curve: Curves.easeInOutBack,
                                       tween: Tween<double>(
-                                        begin: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
-                                        end: widget.navigationShell.currentIndex == 0 ? 1.0 : 0.0,
+                                        end: (_isNotificationsOpen || widget.navigationShell.currentIndex != 0) ? 0.0 : 1.0,
                                       ),
                                       builder: (context, value, child) {
                                         return CustomChecklistIcon(
@@ -259,20 +294,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              
-              // Notifications Panel Overlay
-              if (_showNotificationsPanel)
-                Positioned.fill(
-                  child: SlideTransition(
-                    position: _notifSlideAnimation,
-                    child: NotificationsScreen(
-                      onClose: () {
-                        _isNotificationsOpen = false;
-                        _notifController.reverse();
-                      },
-                    ),
-                  ),
-                ),
             ],
           );
         },
