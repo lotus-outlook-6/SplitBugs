@@ -26,6 +26,12 @@ class _ActivityCardState extends State<ActivityCard> {
   final Set<String> _expandedExpenseIds = {};
 
   void _confirmDelete(BuildContext context, ExpenseModel expense) {
+    final isPayment = expense.description == 'Payment';
+    final title = isPayment ? 'Delete Payment?' : 'Delete Expense?';
+    final msg = isPayment 
+        ? 'Are you sure you want to delete this payment? This will update balances for everyone involved.'
+        : 'Are you sure you want to delete this expense? This will update balances for everyone involved.';
+
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -35,9 +41,9 @@ class _ActivityCardState extends State<ActivityCard> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Delete Expense?',
-                style: TextStyle(
+              Text(
+                title,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Colors.black,
@@ -45,9 +51,9 @@ class _ActivityCardState extends State<ActivityCard> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Are you sure you want to delete this expense? This will update balances for everyone involved.',
-                style: TextStyle(
+              Text(
+                msg,
+                style: const TextStyle(
                   fontSize: 15,
                   color: Color(0xFF6B7280),
                   height: 1.5,
@@ -135,6 +141,98 @@ class _ActivityCardState extends State<ActivityCard> {
     }
     final cleaned = currency.replaceAll(RegExp(r'[\(\)]'), '').trim();
     return cleaned.isNotEmpty ? cleaned : '₹';
+  }
+
+  void _confirmBatchDelete(BuildContext context, List<ExpenseModel> payments) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                payments.length > 1 ? 'Delete Payments?' : 'Delete Payment?',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                payments.length > 1 
+                    ? 'Are you sure you want to delete all ${payments.length} payments? This will update balances for everyone involved.'
+                    : 'Are you sure you want to delete this payment? This will update balances for everyone involved.',
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: Color(0xFF6B7280),
+                  height: 1.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: Color(0xFFE5E7EB)),
+                        ),
+                      ),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
+                        final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+                        for (final payment in payments) {
+                          groupsProvider.deleteExpense(widget.group.id, payment.id, activityProvider);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEF4444),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -227,6 +325,7 @@ class _ActivityCardState extends State<ActivityCard> {
                     group: widget.group,
                     currencySymbol: _cleanCurrencySymbol(widget.group.currency),
                     onDelete: _confirmDelete,
+                    onBatchDelete: _confirmBatchDelete,
                     parentScrollController: widget.parentScrollController,
                   );
                 } else {
@@ -567,7 +666,8 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
 
 class _DeleteExpenseButton extends StatefulWidget {
   final VoidCallback onTap;
-  const _DeleteExpenseButton({required this.onTap});
+  final String label;
+  const _DeleteExpenseButton({required this.onTap, this.label = 'Delete Expense'});
 
   @override
   State<_DeleteExpenseButton> createState() => _DeleteExpenseButtonState();
@@ -588,16 +688,16 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(
+          children: [
+            const Icon(
               Icons.delete_outline_rounded,
               color: Color(0xFFEF4444),
               size: 18,
             ),
-            SizedBox(width: 6),
+            const SizedBox(width: 6),
             Text(
-              'Delete Expense',
-              style: TextStyle(
+              widget.label,
+              style: const TextStyle(
                 color: Color(0xFFEF4444),
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -615,6 +715,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
   final GroupModel group;
   final String currencySymbol;
   final void Function(BuildContext, ExpenseModel) onDelete;
+  final void Function(BuildContext, List<ExpenseModel>) onBatchDelete;
   final ScrollController? parentScrollController;
 
   const _GroupedPaymentsTileItem({
@@ -623,6 +724,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
     required this.group,
     required this.currencySymbol,
     required this.onDelete,
+    required this.onBatchDelete,
     this.parentScrollController,
   }) : super(key: key);
 
@@ -904,6 +1006,19 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                         ),
                       );
                     }).toList(),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12, bottom: 8),
+                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _DeleteExpenseButton(
+                        onTap: () {
+                          widget.onBatchDelete(context, widget.payments.toList());
+                        },
+                        label: widget.payments.length > 1 ? 'Delete Payments' : 'Delete Payment',
+                      ),
+                    ),
                   ],
                 ),
               ),
