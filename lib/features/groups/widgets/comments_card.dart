@@ -7,6 +7,7 @@ import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:intl/intl.dart';
 
 class CommentsCard extends StatefulWidget {
@@ -61,6 +62,19 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
         });
       }
     });
+  }
+
+  void expandComments() {
+    if (!_isExpanded) {
+      setState(() {
+        _isExpanded = true;
+      });
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0.0);
+      }
+      _scrollToEnsureVisible();
+      _animationController.forward();
+    }
   }
 
   void closeComments() {
@@ -165,7 +179,8 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
     );
 
     final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
-    groupsProvider.addComment(widget.group.id, comment);
+    final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+    groupsProvider.addComment(widget.group.id, comment, activityProvider);
 
     _commentController.clear();
     FocusScope.of(context).unfocus();

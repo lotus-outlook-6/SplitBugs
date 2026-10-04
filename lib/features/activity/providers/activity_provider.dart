@@ -32,13 +32,33 @@ class ActivityProvider extends ChangeNotifier {
     await StorageService.setString(_storageKey, encoded);
   }
 
-  void logActivity(String groupId, String text, {String? expenseId}) {
+  void logActivity(
+    String groupId,
+    String text, {
+    String? expenseId,
+    String? type,
+    String? groupName,
+    String? targetName,
+    double? amount,
+    String? currency,
+    String? actorName,
+    String? payeeName,
+    String? extraData,
+  }) {
     final newEntry = ActivityEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       groupId: groupId,
       text: text,
       timestamp: DateTime.now(),
       expenseId: expenseId,
+      type: type,
+      groupName: groupName,
+      targetName: targetName,
+      amount: amount,
+      currency: currency,
+      actorName: actorName,
+      payeeName: payeeName,
+      extraData: extraData,
     );
     _activities.insert(0, newEntry); // prepend
     _saveActivities();

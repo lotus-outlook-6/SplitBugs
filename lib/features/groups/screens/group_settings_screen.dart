@@ -646,7 +646,15 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
             );
 
         if (group == null) {
-          return const Scaffold(body: Center(child: Text('Group not found')));
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              context.go('/groups');
+            }
+          });
+          return Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            body: const SizedBox.shrink(),
+          );
         }
 
         final groupColor = group.avatarColor;
@@ -848,10 +856,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       width: double.infinity,
                       height: 50,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          groupsProvider.deleteGroup(group.id);
-                          context.go('/groups');
-                        },
+                        onPressed: () => _confirmDeleteGroup(context, group, groupsProvider),
                         icon: const Icon(Icons.delete_outline, size: 20),
                         label: const Text('Delete group', style: TextStyle(fontSize: 16)),
                         style: ElevatedButton.styleFrom(
@@ -869,6 +874,109 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _confirmDeleteGroup(BuildContext context, GroupModel group, GroupsProvider groupsProvider) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Delete Group?',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Are you sure you want to delete "${group.name}"? This will delete all expenses and records associated with this group.',
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: Color(0xFF6B7280),
+                  height: 1.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        side: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+                        activityProvider.logActivity(
+                          group.id,
+                          'You deleted the group "${group.name}"',
+                          type: 'group_deleted',
+                          groupName: group.name,
+                          actorName: 'You',
+                        );
+                        Navigator.pop(dialogContext);
+                        context.go('/groups');
+                        groupsProvider.deleteGroup(group.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Group "${group.name}" deleted'),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: Colors.black87,
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEF4444),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

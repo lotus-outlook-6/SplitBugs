@@ -1,33 +1,477 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:splitsbug_app/core/widgets/dashed_border.dart';
-import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/widgets/dashed_border.dart';
+import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/groups/models/group_model.dart';
 
-class ActivityScreen extends StatelessWidget {
+class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
+
+  @override
+  State<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+class _ActivityScreenState extends State<ActivityScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  String _cleanCurrencySymbol(String currency) {
+    if (currency.contains('AUD') || currency.contains('A\$')) return 'A\$';
+    if (currency.contains('CAD') || currency.contains('C\$')) return 'C\$';
+    final matchInParen = RegExp(r'\((.*?)\)').firstMatch(currency);
+    if (matchInParen != null) {
+      return matchInParen.group(1)!;
+    }
+    final match = RegExp(r'[\u20B9$€£¥]').firstMatch(currency);
+    if (match != null) {
+      return match.group(0)!;
+    }
+    return currency;
+  }
+
+  Widget _buildTypeIcon(String type, Color color, {double size = 20}) {
+    switch (type) {
+      case 'Home':
+        return Icon(Icons.home_outlined, color: color, size: size);
+      case 'Couple':
+        return Icon(Icons.favorite_border, color: color, size: size);
+      case 'Other':
+        return Icon(Icons.list, color: color, size: size);
+      case 'Trip':
+      default:
+        return HollowAirplaneIcon(color: color, size: size, strokeWidth: 1.5);
+    }
+  }
+
+  void _onActivityTap(BuildContext context, ActivityEntry activity, GroupModel? group) {
+    if (activity.groupId.isEmpty) return;
+
+    if (activity.type == 'group_deleted' || group == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This group has been deleted'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    String? targetExpenseId = activity.expenseId;
+    if (targetExpenseId == null || targetExpenseId.isEmpty) {
+      if (activity.targetName != null) {
+        final match = group.expenses.where((e) =>
+          e.description.trim().toLowerCase() == activity.targetName!.trim().toLowerCase()
+        ).firstOrNull;
+        if (match != null) {
+          targetExpenseId = match.id;
+        }
+      }
+    }
+
+    if (targetExpenseId != null && targetExpenseId.isNotEmpty) {
+      context.push('/groups/${activity.groupId}?expenseId=$targetExpenseId');
+    } else if (activity.type == 'payment_settled') {
+      context.push('/groups/${activity.groupId}?settleUp=true');
+    } else if (activity.type == 'comment_added') {
+      context.push('/groups/${activity.groupId}?comments=true');
+    } else {
+      context.push('/groups/${activity.groupId}');
+    }
+  }
+
+  Widget _buildActivityCard(
+    BuildContext context,
+    ActivityEntry activity,
+    GroupModel? group,
+    Color onSurface,
+    Color secondary,
+  ) {
+    final groupColor = group?.avatarColor ??
+        ColorUtils.getColorForString(activity.groupName ?? activity.groupId);
+    final groupName = group?.name ?? activity.groupName ?? 'Group';
+    final groupType = group?.type ?? 'Trip';
+
+    // Natural avatar matching Groups tab
+    Widget avatarWidget;
+    if (activity.type == 'payment_settled') {
+      avatarWidget = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.check,
+            color: Color(0xFF10B981),
+            size: 24,
+          ),
+        ),
+      );
+    } else if (activity.type == 'group_created') {
+      avatarWidget = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: groupColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(
+          child: Text(
+            groupName.isNotEmpty ? groupName[0].toUpperCase() : 'G',
+            style: TextStyle(
+              color: groupColor,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+    } else if (activity.type == 'group_deleted') {
+      avatarWidget = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Center(
+          child: Icon(
+            Icons.delete_outline,
+            color: Color(0xFFEF4444),
+            size: 22,
+          ),
+        ),
+      );
+    } else if (activity.type == 'comment_added') {
+      avatarWidget = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: groupColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.chat_bubble_outline,
+            color: groupColor,
+            size: 22,
+          ),
+        ),
+      );
+    } else {
+      // Expense added / default
+      avatarWidget = Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: groupColor.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.receipt_long_outlined,
+            color: groupColor,
+            size: 22,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: groupColor.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: groupColor.withValues(alpha: 0.1),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _onActivityTap(context, activity, group),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                avatarWidget,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Row: Group name on left, Group type icon on top-right (no chevron arrow)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              groupName,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _buildTypeIcon(
+                            groupType,
+                            secondary.withValues(alpha: 0.5),
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      // Activity description
+                      _buildActivityText(activity, groupName, onSurface, groupColor),
+                      const SizedBox(height: 8),
+                      // Timestamp
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.access_time,
+                            size: 13,
+                            color: secondary.withValues(alpha: 0.6),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            DateFormat('MMM dd, hh:mm a').format(activity.timestamp),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: secondary.withValues(alpha: 0.75),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivityText(
+    ActivityEntry activity,
+    String groupName,
+    Color onSurface,
+    Color groupColor,
+  ) {
+    if (activity.type == 'group_created') {
+      return RichText(
+        text: TextSpan(
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: onSurface,
+            height: 1.4,
+          ),
+          children: [
+            const TextSpan(text: 'You created the group '),
+            TextSpan(
+              text: groupName,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (activity.type == 'group_deleted') {
+      return RichText(
+        text: TextSpan(
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: onSurface,
+            height: 1.4,
+          ),
+          children: [
+            const TextSpan(text: 'You deleted the group '),
+            TextSpan(
+              text: groupName,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (activity.type == 'payment_settled') {
+      final actor = activity.actorName ?? 'Someone';
+      final payee = activity.payeeName;
+      final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
+      final amount = activity.amount != null
+          ? '$cur${activity.amount!.toStringAsFixed(2)}'
+          : '';
+
+      return RichText(
+        text: TextSpan(
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: onSurface,
+            height: 1.4,
+          ),
+          children: [
+            TextSpan(
+              text: actor,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const TextSpan(text: ' paid '),
+            if (payee != null && payee.isNotEmpty) ...[
+              TextSpan(
+                text: '$payee ',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ],
+            TextSpan(
+              text: amount,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF10B981),
+              ),
+            ),
+            const TextSpan(text: ' for Payment'),
+          ],
+        ),
+      );
+    }
+
+    if (activity.type == 'expense_added') {
+      final actor = activity.actorName ?? 'Someone';
+      final title = activity.targetName ?? 'an expense';
+      final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
+      final amount = activity.amount != null
+          ? '$cur${activity.amount!.toStringAsFixed(2)}'
+          : '';
+
+      return RichText(
+        text: TextSpan(
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: onSurface,
+            height: 1.4,
+          ),
+          children: [
+            TextSpan(
+              text: actor,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const TextSpan(text: ' added '),
+            TextSpan(
+              text: title,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            if (amount.isNotEmpty) ...[
+              const TextSpan(text: ' ('),
+              TextSpan(
+                text: amount,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: groupColor,
+                ),
+              ),
+              const TextSpan(text: ')'),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (activity.type == 'comment_added') {
+      final actor = activity.actorName ?? 'Someone';
+      final commentMsg = activity.extraData ?? activity.text;
+
+      return RichText(
+        text: TextSpan(
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 14,
+            color: onSurface,
+            height: 1.4,
+          ),
+          children: [
+            TextSpan(
+              text: actor,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const TextSpan(text: ' commented: '),
+            TextSpan(
+              text: '"$commentMsg"',
+              style: const TextStyle(
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Default fallback
+    return Text(
+      activity.text,
+      style: GoogleFonts.plusJakartaSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: onSurface,
+        height: 1.4,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
 
-    return Consumer<ActivityProvider>(
-      builder: (context, activityProvider, child) {
+    return Consumer2<ActivityProvider, GroupsProvider>(
+      builder: (context, activityProvider, groupsProvider, child) {
         final activities = activityProvider.activities;
-        
+        final groups = groupsProvider.groups;
+
         return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: Scrollbar(
+            controller: _scrollController,
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
               children: [
                 Text(
                   activities.isEmpty ? 'No activity to show' : 'Recent Activity',
-                  style: TextStyle(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 24,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                     color: onSurface,
                     letterSpacing: -0.5,
                   ),
@@ -43,68 +487,33 @@ class ActivityScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
                     child: Center(
                       child: Text(
-                        'No activity to display.',
+                        'No activity to display yet.\nActions taken in groups will appear here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: secondary,
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w500,
+                          height: 1.5,
                         ),
                       ),
                     ),
                   )
                 else
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: activities.length,
-                      itemBuilder: (context, index) {
-                        final activity = activities[index];
-                        final text = activity.text.toLowerCase();
-                        
-                        Color bgColor = Colors.white;
-                        Color borderColor = Colors.grey.shade200;
-                        
-                        if (text.contains('removed')) {
-                          bgColor = Colors.red.shade50;
-                          borderColor = Colors.red.shade200;
-                        } else if (text.contains('upgraded') || text.contains('promoted') || text.contains('admin') || text.contains('editor')) {
-                          bgColor = Colors.green.shade50;
-                          borderColor = Colors.green.shade200;
-                        }
-                        
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: bgColor,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                activity.text,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                DateFormat('MMM dd, hh:mm a').format(activity.timestamp),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                  ...activities.map((activity) {
+                    GroupModel? group;
+                    try {
+                      group = groups.firstWhere((g) => g.id == activity.groupId);
+                    } catch (_) {
+                      group = null;
+                    }
+                    return _buildActivityCard(
+                      context,
+                      activity,
+                      group,
+                      onSurface,
+                      secondary,
+                    );
+                  }),
               ],
             ),
           ),

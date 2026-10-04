@@ -9,6 +9,7 @@ import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -336,6 +337,16 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         avatarColorValue: _avatarColor.toARGB32(),
       );
       groupsProvider.addGroup(newGroup);
+      try {
+        final activityProvider = context.read<ActivityProvider>();
+        activityProvider.logActivity(
+          newGroup.id,
+          'You created the group "${newGroup.name}"',
+          type: 'group_created',
+          groupName: newGroup.name,
+          actorName: 'You',
+        );
+      } catch (_) {}
     }
     widget.onClose();
   }

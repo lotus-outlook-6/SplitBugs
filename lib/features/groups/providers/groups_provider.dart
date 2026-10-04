@@ -88,10 +88,24 @@ class GroupsProvider with ChangeNotifier {
       
       _groups[index] = group.copyWith(expenses: newExpenses);
       
+      final isPayment = expense.description.trim().toLowerCase() == 'payment';
+      final payer = expense.paidBy;
+      final payee = expense.splitWith.isNotEmpty ? expense.splitWith.first : '';
+      final text = isPayment
+          ? '$payer paid $payee ${expense.currency}${expense.amount.toStringAsFixed(2)} for Payment'
+          : '$payer added ${expense.description} (${expense.currency}${expense.amount.toStringAsFixed(2)})';
+
       activityProvider.logActivity(
         groupId,
-        '${expense.paidBy} paid ${expense.currency}${expense.amount.toStringAsFixed(2)} for ${expense.description}',
+        text,
         expenseId: expense.id,
+        type: isPayment ? 'payment_settled' : 'expense_added',
+        groupName: group.name,
+        targetName: expense.description,
+        amount: expense.amount,
+        currency: expense.currency,
+        actorName: payer,
+        payeeName: isPayment ? payee : null,
       );
       
       notifyListeners();
@@ -114,13 +128,22 @@ class GroupsProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addComment(String groupId, CommentEntry comment) async {
+  Future<void> addComment(String groupId, CommentEntry comment, [ActivityProvider? activityProvider]) async {
     final index = _groups.indexWhere((g) => g.id == groupId);
     if (index != -1) {
       final group = _groups[index];
       final newComments = List<CommentEntry>.from(group.comments)..add(comment);
       
       _groups[index] = group.copyWith(comments: newComments);
+      
+      activityProvider?.logActivity(
+        groupId,
+        '${comment.authorName} commented: "${comment.text}"',
+        type: 'comment_added',
+        groupName: group.name,
+        actorName: comment.authorName,
+        extraData: comment.text,
+      );
       
       notifyListeners();
       await _saveGroups();

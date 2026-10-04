@@ -12,10 +12,13 @@ class ActivityCard extends StatefulWidget {
   final GroupModel group;
   final ScrollController? parentScrollController;
 
+  final String? initialExpandedExpenseId;
+
   const ActivityCard({
     Key? key, 
     required this.group,
     this.parentScrollController,
+    this.initialExpandedExpenseId,
   }) : super(key: key);
 
   @override
@@ -24,6 +27,23 @@ class ActivityCard extends StatefulWidget {
 
 class _ActivityCardState extends State<ActivityCard> {
   final Set<String> _expandedExpenseIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialExpandedExpenseId != null) {
+      _expandedExpenseIds.add(widget.initialExpandedExpenseId!);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ActivityCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialExpandedExpenseId != null &&
+        widget.initialExpandedExpenseId != oldWidget.initialExpandedExpenseId) {
+      _expandedExpenseIds.add(widget.initialExpandedExpenseId!);
+    }
+  }
 
   void _confirmDelete(BuildContext context, ExpenseModel expense) {
     final isPayment = expense.description == 'Payment';
@@ -319,6 +339,8 @@ class _ActivityCardState extends State<ActivityCard> {
               itemBuilder: (context, index) {
                 final item = displayItems[index];
                 if (item is List<ExpenseModel>) {
+                  final isTarget = widget.initialExpandedExpenseId != null &&
+                      item.any((p) => p.id == widget.initialExpandedExpenseId);
                   return _GroupedPaymentsTileItem(
                     key: ValueKey('payment_group_${item.first.id}'),
                     payments: item,
@@ -327,9 +349,11 @@ class _ActivityCardState extends State<ActivityCard> {
                     onDelete: _confirmDelete,
                     onBatchDelete: _confirmBatchDelete,
                     parentScrollController: widget.parentScrollController,
+                    initiallyExpanded: isTarget,
                   );
                 } else {
                   final expense = item as ExpenseModel;
+                  final isTarget = widget.initialExpandedExpenseId == expense.id;
                   return _ExpenseTileItem(
                     key: ValueKey(expense.id),
                     expense: expense,
@@ -337,6 +361,7 @@ class _ActivityCardState extends State<ActivityCard> {
                     currencySymbol: _cleanCurrencySymbol(expense.currency),
                     onDelete: _confirmDelete,
                     parentScrollController: widget.parentScrollController,
+                    initiallyExpanded: isTarget,
                   );
                 }
               },
@@ -353,6 +378,7 @@ class _ExpenseTileItem extends StatefulWidget {
   final String currencySymbol;
   final void Function(BuildContext, ExpenseModel) onDelete;
   final ScrollController? parentScrollController;
+  final bool initiallyExpanded;
 
   const _ExpenseTileItem({
     Key? key,
@@ -361,6 +387,7 @@ class _ExpenseTileItem extends StatefulWidget {
     required this.currencySymbol,
     required this.onDelete,
     this.parentScrollController,
+    this.initiallyExpanded = false,
   }) : super(key: key);
 
   @override
@@ -368,11 +395,13 @@ class _ExpenseTileItem extends StatefulWidget {
 }
 
 class _ExpenseTileItemState extends State<_ExpenseTileItem>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _rotationAnimation;
+  late final AnimationController _highlightController;
+  late final Animation<double> _highlightAnimation;
   bool _isExpanded = false;
 
   @override
@@ -399,11 +428,75 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
         curve: Curves.easeInOutCubic,
       ),
     );
+
+    _highlightController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2500),
+    );
+    _highlightAnimation = CurvedAnimation(
+      parent: _highlightController,
+      curve: Curves.easeOut,
+    );
+
+    if (widget.initiallyExpanded) {
+      _isExpanded = true;
+      _controller.value = 1.0;
+      _highlightController.value = 1.0;
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          _highlightController.reverse();
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) {
+            Scrollable.ensureVisible(
+              context,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOutCubic,
+              alignment: 0.3,
+            );
+          }
+        });
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ExpenseTileItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initiallyExpanded && !oldWidget.initiallyExpanded) {
+      if (!_isExpanded) {
+        setState(() {
+          _isExpanded = true;
+          _controller.value = 1.0;
+        });
+      }
+      _highlightController.value = 1.0;
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          _highlightController.reverse();
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) {
+            Scrollable.ensureVisible(
+              context,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOutCubic,
+              alignment: 0.3,
+            );
+          }
+        });
+      });
+    }
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _highlightController.dispose();
     super.dispose();
   }
 
@@ -466,7 +559,29 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
             ? expense.splitWith.join(', ')
             : '${expense.splitWith.take(2).join(', ')} + ${expense.splitWith.length - 2} more';
 
-    return Column(
+    return AnimatedBuilder(
+      animation: _highlightAnimation,
+      builder: (context, child) {
+        final highlightVal = _highlightAnimation.value;
+        final groupColor = widget.group.avatarColor;
+        return Container(
+          decoration: BoxDecoration(
+            color: highlightVal > 0.005
+                ? groupColor.withValues(alpha: 0.12 * highlightVal)
+                : Colors.transparent,
+            border: highlightVal > 0.005
+                ? Border(
+                    left: BorderSide(
+                      color: groupColor.withValues(alpha: 0.9 * highlightVal),
+                      width: 4,
+                    ),
+                  )
+                : null,
+          ),
+          child: child,
+        );
+      },
+      child: Column(
       children: [
         InkWell(
           onTap: _toggleExpand,
@@ -660,8 +775,9 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
             ),
         ),
       ],
-    );
-  }
+    ),
+  );
+}
 }
 
 class _DeleteExpenseButton extends StatefulWidget {
@@ -717,6 +833,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
   final void Function(BuildContext, ExpenseModel) onDelete;
   final void Function(BuildContext, List<ExpenseModel>) onBatchDelete;
   final ScrollController? parentScrollController;
+  final bool initiallyExpanded;
 
   const _GroupedPaymentsTileItem({
     Key? key,
@@ -726,6 +843,7 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
     required this.onDelete,
     required this.onBatchDelete,
     this.parentScrollController,
+    this.initiallyExpanded = false,
   }) : super(key: key);
 
   @override
@@ -733,11 +851,13 @@ class _GroupedPaymentsTileItem extends StatefulWidget {
 }
 
 class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _expandAnimation;
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _rotationAnimation;
+  late final AnimationController _highlightController;
+  late final Animation<double> _highlightAnimation;
   bool _isExpanded = false;
 
   @override
@@ -761,11 +881,75 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
         curve: Curves.easeInOutCubic,
       ),
     );
+
+    _highlightController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2500),
+    );
+    _highlightAnimation = CurvedAnimation(
+      parent: _highlightController,
+      curve: Curves.easeOut,
+    );
+
+    if (widget.initiallyExpanded) {
+      _isExpanded = true;
+      _controller.value = 1.0;
+      _highlightController.value = 1.0;
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          _highlightController.reverse();
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) {
+            Scrollable.ensureVisible(
+              context,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOutCubic,
+              alignment: 0.3,
+            );
+          }
+        });
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(_GroupedPaymentsTileItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initiallyExpanded && !oldWidget.initiallyExpanded) {
+      if (!_isExpanded) {
+        setState(() {
+          _isExpanded = true;
+          _controller.value = 1.0;
+        });
+      }
+      _highlightController.value = 1.0;
+      Future.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          _highlightController.reverse();
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) {
+            Scrollable.ensureVisible(
+              context,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOutCubic,
+              alignment: 0.3,
+            );
+          }
+        });
+      });
+    }
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _highlightController.dispose();
     super.dispose();
   }
 
@@ -825,7 +1009,29 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
     final totalAmount = widget.payments.fold(0.0, (sum, p) => sum + p.amount);
     final paymentCount = widget.payments.length;
 
-    return Column(
+    return AnimatedBuilder(
+      animation: _highlightAnimation,
+      builder: (context, child) {
+        final highlightVal = _highlightAnimation.value;
+        final groupColor = widget.group.avatarColor;
+        return Container(
+          decoration: BoxDecoration(
+            color: highlightVal > 0.005
+                ? groupColor.withValues(alpha: 0.12 * highlightVal)
+                : Colors.transparent,
+            border: highlightVal > 0.005
+                ? Border(
+                    left: BorderSide(
+                      color: groupColor.withValues(alpha: 0.9 * highlightVal),
+                      width: 4,
+                    ),
+                  )
+                : null,
+          ),
+          child: child,
+        );
+      },
+      child: Column(
       children: [
         InkWell(
           onTap: _toggleExpand,
@@ -1025,6 +1231,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
             ),
         ),
       ],
-    );
-  }
+    ),
+  );
+}
 }

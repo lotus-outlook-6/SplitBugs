@@ -18,8 +18,17 @@ import 'package:splitsbug_app/features/groups/widgets/settle_up_dialog.dart';
 
 class GroupDetailsScreen extends StatelessWidget {
   final String groupId;
+  final String? initialExpenseId;
+  final bool openSettleUp;
+  final bool openComments;
 
-  const GroupDetailsScreen({super.key, required this.groupId});
+  const GroupDetailsScreen({
+    super.key,
+    required this.groupId,
+    this.initialExpenseId,
+    this.openSettleUp = false,
+    this.openComments = false,
+  });
 
   void _showMembersList(BuildContext context, GroupModel group) {
     showModalBottomSheet(
@@ -625,8 +634,14 @@ class GroupDetailsScreen extends StatelessWidget {
             );
 
         if (group == null) {
-          return const Scaffold(
-            body: Center(child: Text('Group not found')),
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              context.go('/groups');
+            }
+          });
+          return Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            body: const SizedBox.shrink(),
           );
         }
 
@@ -652,6 +667,9 @@ class GroupDetailsScreen extends StatelessWidget {
             groupColor: groupColor,
             onMembersTap: () => _showMembersList(context, group),
             actionButtons: _buildActionButtons(context, group, applyExpiryRules),
+            initialExpenseId: initialExpenseId,
+            openSettleUp: openSettleUp,
+            openComments: openComments,
           ),
         );
       },
@@ -664,12 +682,18 @@ class _GroupDetailsScrollBody extends StatefulWidget {
   final Color groupColor;
   final VoidCallback onMembersTap;
   final Widget actionButtons;
+  final String? initialExpenseId;
+  final bool openSettleUp;
+  final bool openComments;
 
   const _GroupDetailsScrollBody({
     required this.group,
     required this.groupColor,
     required this.onMembersTap,
     required this.actionButtons,
+    this.initialExpenseId,
+    this.openSettleUp = false,
+    this.openComments = false,
   });
 
   @override
@@ -679,6 +703,47 @@ class _GroupDetailsScrollBody extends StatefulWidget {
 class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<CommentsCardState> _commentsKey = GlobalKey<CommentsCardState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openSettleUp || widget.openComments) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.openSettleUp) {
+          final myName = StorageService.getString('user_name') ?? 'You';
+          String userIdentifier = '$myName (You)';
+          for (final m in widget.group.members) {
+            if (m.endsWith('(You)')) {
+              userIdentifier = m;
+              break;
+            }
+          }
+          final allDebts = BalancesCard.calculatePairwiseDebts(widget.group, userIdentifier);
+          if (allDebts.isNotEmpty) {
+            showGeneralDialog(
+              context: context,
+              barrierDismissible: true,
+              barrierLabel: 'Dismiss',
+              transitionDuration: const Duration(milliseconds: 300),
+              pageBuilder: (context, animation, secondaryAnimation) {
+                return SettleUpDialog(group: widget.group, allDebts: allDebts);
+              },
+            );
+          }
+        } else if (widget.openComments) {
+          _commentsKey.currentState?.expandComments();
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOut,
+            );
+          }
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -737,6 +802,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
                     child: ActivityCard(
                       group: widget.group,
                       parentScrollController: _scrollController,
+                      initialExpandedExpenseId: widget.initialExpenseId,
                     ),
                   ),
                   const SizedBox(height: 16),

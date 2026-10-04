@@ -109,6 +109,9 @@ final appRouter = GoRouter(
                     state: state,
                     child: GroupDetailsScreen(
                       groupId: state.pathParameters['id']!,
+                      initialExpenseId: state.uri.queryParameters['expenseId'],
+                      openSettleUp: state.uri.queryParameters['settleUp'] == 'true',
+                      openComments: state.uri.queryParameters['comments'] == 'true',
                     ),
                   ),
                   routes: [
