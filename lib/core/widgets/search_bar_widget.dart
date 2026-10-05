@@ -109,31 +109,46 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                 ),
               ),
             ),
-            // Close (X) button INSIDE the search bar, right before the divider
-            Material(
-              color: Colors.transparent,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  _controller.clear();
-                  widget.onChanged?.call('');
-                  widget.onCancel();
-                },
+            // Close (X) button with generous hitbox and the exact look as previously
+            SizedBox(
+              width: 44,
+              height: barHeight,
+              child: Center(
                 child: Container(
-                  width: 28,
-                  height: 28,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: const BoxDecoration(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFFF3F4F6),
+                    color: const Color(0xFFF3F4F6),
+                    border: Border.all(
+                      color: const Color(0xFFE5E7EB),
+                      width: 1.0,
+                    ),
                   ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.close,
-                      color: Color(0xFF4B5563),
-                      size: 16,
+                  clipBehavior: Clip.antiAlias,
+                  child: Material(
+                    color: Colors.transparent,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkResponse(
+                      containedInkWell: true,
+                      highlightShape: BoxShape.circle,
+                      radius: 18,
+                      customBorder: const CircleBorder(),
+                      hoverColor: Colors.black.withValues(alpha: 0.12),
+                      splashColor: Colors.black.withValues(alpha: 0.18),
+                      onTap: () {
+                        _controller.clear();
+                        widget.onChanged?.call('');
+                        widget.onCancel();
+                      },
+                      child: const Center(
+                        child: Icon(
+                          Icons.close,
+                          color: Color(0xFF1F1F1F),
+                          size: 18,
+                        ),
+                      ),
                     ),
                   ),
                 ),

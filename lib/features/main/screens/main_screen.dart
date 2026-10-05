@@ -384,37 +384,30 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // 2. Notifications Panel Overlay (Reveals from top down, pinned to top bar)
+              // 2. Notifications Panel Overlay (True SLIDE animation sliding in from top)
               if (_showNotificationsPanel)
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: _notifController,
                     builder: (context, child) {
                       if (_notifController.value <= 0.0) return const SizedBox.shrink();
-                      final currentHeight = MediaQuery.of(context).size.height * _notifController.value;
+                      final screenHeight = MediaQuery.of(context).size.height;
+                      final slideOffset = -screenHeight * (1.0 - _notifController.value);
                       return Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            height: currentHeight,
-                            child: ClipRect(
-                              child: OverflowBox(
-                                minHeight: MediaQuery.of(context).size.height,
-                                maxHeight: MediaQuery.of(context).size.height,
-                                alignment: Alignment.topCenter,
-                                child: child,
-                              ),
+                          Positioned.fill(
+                            child: Transform.translate(
+                              offset: Offset(0, slideOffset),
+                              child: child,
                             ),
                           ),
                           if (_notifController.value < 1.0)
                             Positioned(
-                              top: currentHeight - 1,
+                              top: screenHeight + slideOffset,
                               left: 0,
                               right: 0,
-                              height: 14,
+                              height: 16,
                               child: IgnorePointer(
                                 child: Container(
                                   decoration: BoxDecoration(
