@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 export 'package:splitsbug_app/core/router/route_observers.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/features/auth/screens/welcome_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/login_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/signup_screen.dart';
@@ -68,33 +69,69 @@ CustomTransitionPage buildAuthTransitionPage<T>({
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 320),
-    reverseTransitionDuration: const Duration(milliseconds: 280),
+    transitionDuration: const Duration(milliseconds: 620),
+    reverseTransitionDuration: const Duration(milliseconds: 540),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final forwardCurved = CurvedAnimation(
+      // Soft, luxurious ease curve (gentle, silky glide with a feather-soft cushioned landing)
+      const softCurve = Cubic(0.25, 0.1, 0.25, 1.0);
+      final primaryCurve = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
+        curve: softCurve,
+        reverseCurve: softCurve,
       );
-      final secondaryCurved = CurvedAnimation(
+      final secondaryCurve = CurvedAnimation(
         parent: secondaryAnimation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
+        curve: softCurve,
+        reverseCurve: softCurve,
       );
 
+      // Primary slide: Incoming screen slides in from right (1.0 -> 0.0), slides out to right on reverse
+      final inSlide = Tween<Offset>(
+        begin: const Offset(1.0, 0.0),
+        end: Offset.zero,
+      ).animate(primaryCurve);
+
+      // Secondary slide: Current screen gently drifts left (-0.25) into the background with calm parallax
+      final outSlide = Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-0.25, 0.0),
+      ).animate(secondaryCurve);
+
       return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(1.0, 0.0),
-          end: Offset.zero,
-        ).animate(forwardCurved),
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: Offset.zero,
-            end: const Offset(-0.25, 0.0),
-          ).animate(secondaryCurved),
-          child: FadeTransition(
-            opacity: forwardCurved,
-            child: child,
+        position: outSlide,
+        child: AnimatedBuilder(
+          animation: secondaryCurve,
+          builder: (context, staticChild) {
+            final dimVal = secondaryCurve.value;
+            return Stack(
+              children: [
+                staticChild!,
+                if (dimVal > 0.001)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.10 * dimVal),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+          child: SlideTransition(
+            position: inSlide,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 32,
+                    spreadRadius: 0,
+                    offset: const Offset(-5, 0),
+                  ),
+                ],
+              ),
+              child: child,
+            ),
           ),
         ),
       );
@@ -107,7 +144,24 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   observers: [authRouteObserver],
-  initialLocation: '/welcome',
+  initialLocation: (StorageService.getBool('is_logged_in') ?? false) ? '/groups' : '/welcome',
+  redirect: (context, state) {
+    final isLoggedIn = StorageService.getBool('is_logged_in') ?? false;
+    final loc = state.matchedLocation;
+    final isAuthRoute = loc == '/welcome' || loc == '/login' || loc == '/signup';
+
+    // If logged in and trying to access an auth screen, take directly to /groups
+    if (isLoggedIn && isAuthRoute) {
+      return '/groups';
+    }
+
+    // If not logged in and trying to access internal screens (except /app-lock), take to /welcome
+    if (!isLoggedIn && !isAuthRoute && loc != '/app-lock') {
+      return '/welcome';
+    }
+
+    return null;
+  },
   routes: [
     GoRoute(
       path: '/welcome',
@@ -349,11 +403,19 @@ final appRouter = GoRouter(
       path: '/signup',
       name: 'signup',
       pageBuilder: (context, state) {
-        final animateLogo = state.extra == true;
+        bool animateLogo = false;
+        bool fromLogin = true;
+        if (state.extra is bool) {
+          animateLogo = state.extra as bool;
+        } else if (state.extra is Map<String, dynamic>) {
+          final map = state.extra as Map<String, dynamic>;
+          animateLogo = map['animateLogo'] == true;
+          fromLogin = map['fromLogin'] ?? true;
+        }
         return buildAuthTransitionPage(
           context: context,
           state: state,
-          child: SignupScreen(animateLogo: animateLogo),
+          child: SignupScreen(animateLogo: animateLogo, fromLogin: fromLogin),
         );
       },
     ),

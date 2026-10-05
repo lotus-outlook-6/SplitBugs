@@ -157,8 +157,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         // Log Out Button
         OutlinedButton(
-          onPressed: () {
-            context.go('/login');
+          onPressed: () async {
+            await StorageService.setBool('is_logged_in', false);
+            await StorageService.setBool('is_logged_out', true);
+            if (context.mounted) {
+              context.go('/login');
+            }
           },
           style: ButtonStyle(
             padding: WidgetStateProperty.all(const EdgeInsets.symmetric(vertical: 16)),

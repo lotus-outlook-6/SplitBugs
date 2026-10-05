@@ -26,6 +26,7 @@ class _LoginScreenState extends State<LoginScreen>
   late Animation<double> _backAnimation;
   late Animation<double> _subtitleAnimation;
   bool _obscurePassword = true;
+  bool _isPasswordPrefilled = false;
 
   @override
   void initState() {
@@ -56,10 +57,45 @@ class _LoginScreenState extends State<LoginScreen>
       SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
     });
 
-    if (widget.prefilledEmail != null) {
-      _emailController.text = widget.prefilledEmail!;
+    _passwordController.addListener(_onPasswordChanged);
+    _checkAndLoadCredentials();
+  }
+
+  void _onPasswordChanged() {
+    if (_isPasswordPrefilled) {
+      // If the password was prefilled from storage, check if user erased the whole password
+      if (_passwordController.text.isEmpty) {
+        setState(() {
+          _isPasswordPrefilled = false;
+        });
+      }
     } else {
-      _loadSavedEmail();
+      // Rebuild so eye icon appears when typed, disappears when empty
+      setState(() {});
+    }
+  }
+
+  void _checkAndLoadCredentials() {
+    final hasLoggedInOnce = StorageService.getBool('has_logged_in_once') ?? false;
+    final isLoggedOut = StorageService.getBool('is_logged_out') ?? false;
+
+    // For 1st time login (or coming from signup), do NOT auto-insert email or password!
+    // Only auto-insert if the user has logged in at least once before and then logged out.
+    if (hasLoggedInOnce && isLoggedOut) {
+      final savedEmail = StorageService.getString('user_email');
+      final savedPassword = StorageService.getString('user_password');
+
+      if (savedEmail != null && savedEmail.isNotEmpty) {
+        _emailController.text = savedEmail;
+      }
+      if (savedPassword != null && savedPassword.isNotEmpty) {
+        _passwordController.text = savedPassword;
+        _isPasswordPrefilled = true;
+      }
+    } else {
+      _emailController.clear();
+      _passwordController.clear();
+      _isPasswordPrefilled = false;
     }
   }
 
@@ -79,17 +115,9 @@ class _LoginScreenState extends State<LoginScreen>
     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
   }
 
-  Future<void> _loadSavedEmail() async {
-    final savedEmail = StorageService.getString('user_email');
-    if (savedEmail != null && savedEmail.isNotEmpty) {
-      setState(() {
-        _emailController.text = savedEmail;
-      });
-    }
-  }
-
   @override
   void dispose() {
+    _passwordController.removeListener(_onPasswordChanged);
     authRouteObserver.unsubscribe(this);
     _animationController.dispose();
     _emailController.dispose();
@@ -120,7 +148,13 @@ class _LoginScreenState extends State<LoginScreen>
     final savedPassword = StorageService.getString('user_password');
 
     if (savedEmail == email && savedPassword == password) {
-      TextInput.finishAutofillContext();
+      // Persist auth session so quitting from recent apps never logs the user out
+      await StorageService.setBool('is_logged_in', true);
+      await StorageService.setBool('has_logged_in_once', true);
+      await StorageService.setBool('is_logged_out', false);
+
+      FocusScope.of(context).unfocus();
+      TextInput.finishAutofillContext(shouldSave: true);
       if (context.mounted) {
         context.go('/groups');
       }
@@ -384,7 +418,15 @@ class _LoginScreenState extends State<LoginScreen>
                         const SizedBox(height: 8),
                         TextField(
                           controller: _passwordController,
-                          obscureText: _obscurePassword,
+                          obscureText: _isPasswordPrefilled ? true : _obscurePassword,
+                          enableInteractiveSelection: !_isPasswordPrefilled,
+                          contextMenuBuilder: _isPasswordPrefilled
+                              ? (context, editableTextState) => const SizedBox.shrink()
+                              : (context, editableTextState) => AdaptiveTextSelectionToolbar.editableText(
+                                    editableTextState: editableTextState,
+                                  ),
+                          autofillHints: const [AutofillHints.password],
+                          keyboardType: TextInputType.visiblePassword,
                           style: GoogleFonts.plusJakartaSans(fontSize: 15),
                           decoration: InputDecoration(
                             hintText: 'Enter your password',
@@ -393,20 +435,22 @@ class _LoginScreenState extends State<LoginScreen>
                               color: secondaryTextColor,
                               size: 20,
                             ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: secondaryTextColor,
-                                size: 20,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                            ),
+                            suffixIcon: (_isPasswordPrefilled || _passwordController.text.isEmpty)
+                                ? null
+                                : IconButton(
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      color: secondaryTextColor,
+                                      size: 20,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                  ),
                           ),
                         ),
                       ],
@@ -532,7 +576,7 @@ class _LoginScreenState extends State<LoginScreen>
                           child: GestureDetector(
                             onTap: () {
                               SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
-                              context.push('/signup');
+                              context.push('/signup', extra: {'animateLogo': true, 'fromLogin': true});
                             },
                             behavior: HitTestBehavior.opaque,
                             child: Padding(

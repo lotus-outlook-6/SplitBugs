@@ -9,7 +9,8 @@ import 'package:splitsbug_app/core/router/route_observers.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
-  const SignupScreen({super.key, this.animateLogo = false});
+  final bool fromLogin;
+  const SignupScreen({super.key, this.animateLogo = false, this.fromLogin = true});
 
   @override
   State<SignupScreen> createState() => _SignupScreenState();
@@ -276,10 +277,16 @@ class _SignupScreenState extends State<SignupScreen>
     await StorageService.setString('user_phone', '$_selectedCountryCode $phone');
     await StorageService.setString('user_password', _passwordController.text);
 
-    // Prompt OS to save password
-    TextInput.finishAutofillContext();
+    // Reset login states so 1st time login does NOT auto-insert email or password
+    await StorageService.setBool('is_logged_in', false);
+    await StorageService.setBool('has_logged_in_once', false);
+    await StorageService.setBool('is_logged_out', false);
 
-    // Navigate back to login
+    // Dismiss keyboard and prompt OS to save credentials to password manager
+    FocusScope.of(context).unfocus();
+    TextInput.finishAutofillContext(shouldSave: true);
+
+    // Navigate back to login (clean fields, no auto-insert for 1st time)
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -289,7 +296,7 @@ class _SignupScreenState extends State<SignupScreen>
         ),
       );
       SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
-      context.go('/login', extra: {'email': email});
+      context.go('/login');
     }
   }
 
@@ -923,6 +930,8 @@ class _SignupScreenState extends State<SignupScreen>
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _passwordController,
+                                  autofillHints: const [AutofillHints.newPassword],
+                                  keyboardType: TextInputType.visiblePassword,
                                   decoration: InputDecoration(
                                     hintText: '••••••••',
                                     suffixIcon: IconButton(
@@ -1090,10 +1099,10 @@ class _SignupScreenState extends State<SignupScreen>
                                   child: GestureDetector(
                                     onTap: () {
                                       SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
-                                      if (context.canPop()) {
+                                      if (widget.fromLogin && context.canPop()) {
                                         context.pop();
                                       } else {
-                                        context.go('/login');
+                                        context.pushReplacement('/login');
                                       }
                                     },
                                     behavior: HitTestBehavior.opaque,

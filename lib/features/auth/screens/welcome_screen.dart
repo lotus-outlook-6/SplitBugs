@@ -331,7 +331,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             child: GestureDetector(
                               onTap: () {
                                 SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
-                                context.push('/signup', extra: true);
+                                context.push('/signup', extra: {'animateLogo': true, 'fromLogin': false});
                               },
                               behavior: HitTestBehavior.opaque,
                               child: Padding(
