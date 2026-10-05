@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
@@ -11,7 +12,11 @@ class GroupsProvider with ChangeNotifier {
   List<GroupModel> _groups = [];
   String _searchQuery = '';
 
-  List<GroupModel> get groups => _groups;
+  List<GroupModel> get groups {
+    _sortGroups();
+    return _groups;
+  }
+
   String get searchQuery => _searchQuery;
 
   void setSearchQuery(String query) {
@@ -28,9 +33,13 @@ class GroupsProvider with ChangeNotifier {
     }
   }
 
+  void _sortGroups() {
+    _groups.sort((a, b) => b.latestActivity.compareTo(a.latestActivity));
+  }
+
   List<GroupModel> get filteredGroups {
     if (_searchQuery.trim().isEmpty) {
-      return _groups;
+      return groups;
     }
     final query = _searchQuery.trim().toLowerCase();
     final matching = _groups.where((g) {
@@ -46,7 +55,7 @@ class GroupsProvider with ChangeNotifier {
       if (aScore != bScore) {
         return aScore.compareTo(bScore);
       }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return b.latestActivity.compareTo(a.latestActivity);
     });
 
     return matching;
@@ -83,6 +92,34 @@ class GroupsProvider with ChangeNotifier {
           .map((e) => GroupModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
+      // Check global_activity to hydrate any recent activity timestamps for groups
+      final String? activitiesJson = StorageService.getString('global_activity');
+      if (activitiesJson != null) {
+        try {
+          final List<dynamic> decoded = jsonDecode(activitiesJson);
+          final Map<String, DateTime> latestActivityByGroup = {};
+          for (final item in decoded) {
+            final gid = item['groupId'];
+            final tsStr = item['timestamp'];
+            if (gid is String && tsStr is String) {
+              final ts = DateTime.tryParse(tsStr);
+              if (ts != null) {
+                if (latestActivityByGroup[gid] == null || ts.isAfter(latestActivityByGroup[gid]!)) {
+                  latestActivityByGroup[gid] = ts;
+                }
+              }
+            }
+          }
+          for (int i = 0; i < _groups.length; i++) {
+            final g = _groups[i];
+            final actTs = latestActivityByGroup[g.id];
+            if (actTs != null && (g.lastActivityAt == null || actTs.isAfter(g.lastActivityAt!))) {
+              _groups[i] = g.copyWith(lastActivityAt: actTs);
+            }
+          }
+        } catch (_) {}
+      }
+
       // Automatically migrate any legacy numeric timestamp IDs (e.g. 1791080482009) to clean slugs
       final Map<String, String> migratedIds = {};
       for (int i = 0; i < _groups.length; i++) {
@@ -96,7 +133,6 @@ class GroupsProvider with ChangeNotifier {
       if (migratedIds.isNotEmpty) {
         _saveGroups();
         // Also update stored activities so they link to the new slug
-        final String? activitiesJson = StorageService.getString('global_activity');
         if (activitiesJson != null) {
           try {
             var updatedJson = activitiesJson;
@@ -108,6 +144,7 @@ class GroupsProvider with ChangeNotifier {
         }
       }
 
+      _sortGroups();
       notifyListeners();
     }
   }
@@ -118,7 +155,13 @@ class GroupsProvider with ChangeNotifier {
   }
 
   Future<void> addGroup(GroupModel group) async {
-    _groups.add(group);
+    final now = DateTime.now();
+    final newGroup = group.copyWith(
+      createdAt: group.createdAt,
+      lastActivityAt: now,
+    );
+    _groups.insert(0, newGroup);
+    _sortGroups();
     notifyListeners();
     await _saveGroups();
   }
@@ -127,7 +170,8 @@ class GroupsProvider with ChangeNotifier {
     final index = _groups.indexWhere((g) => g.id == group.id);
     if (index != -1) {
       _groups = List.from(_groups);
-      _groups[index] = group;
+      _groups[index] = group.copyWith(lastActivityAt: DateTime.now());
+      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }
@@ -145,8 +189,12 @@ class GroupsProvider with ChangeNotifier {
       final group = _groups[index];
       // Create new list to ensure change detection
       final newExpenses = List<ExpenseModel>.from(group.expenses)..add(expense);
+      final now = DateTime.now();
       
-      _groups[index] = group.copyWith(expenses: newExpenses);
+      _groups[index] = group.copyWith(
+        expenses: newExpenses,
+        lastActivityAt: now.isAfter(expense.date) ? now : expense.date,
+      );
       
       final isPayment = expense.description.trim().toLowerCase() == 'payment';
       final payer = expense.paidBy;
@@ -168,6 +216,7 @@ class GroupsProvider with ChangeNotifier {
         payeeName: isPayment ? payee : null,
       );
       
+      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }
@@ -179,10 +228,14 @@ class GroupsProvider with ChangeNotifier {
       final group = _groups[index];
       final newExpenses = List<ExpenseModel>.from(group.expenses)..removeWhere((e) => e.id == expenseId);
       
-      _groups[index] = group.copyWith(expenses: newExpenses);
+      _groups[index] = group.copyWith(
+        expenses: newExpenses,
+        lastActivityAt: DateTime.now(),
+      );
       
       activityProvider.removeActivityByExpenseId(expenseId);
       
+      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }
@@ -193,8 +246,12 @@ class GroupsProvider with ChangeNotifier {
     if (index != -1) {
       final group = _groups[index];
       final newComments = List<CommentEntry>.from(group.comments)..add(comment);
+      final now = DateTime.now();
       
-      _groups[index] = group.copyWith(comments: newComments);
+      _groups[index] = group.copyWith(
+        comments: newComments,
+        lastActivityAt: now.isAfter(comment.timestamp) ? now : comment.timestamp,
+      );
       
       activityProvider?.logActivity(
         groupId,
@@ -205,6 +262,7 @@ class GroupsProvider with ChangeNotifier {
         extraData: comment.text,
       );
       
+      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }

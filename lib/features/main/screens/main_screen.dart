@@ -264,13 +264,17 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     final scaffold = Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: PopScope(
-        canPop: !_isNotificationsOpen && !_isCreatingGroup,
+        canPop: !_isNotificationsOpen && !_isCreatingGroup && !_isSearching,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_isNotificationsOpen) {
             _closeNotifications();
           } else if (_isCreatingGroup) {
             _closeCreateGroup();
+          } else if (_isSearching) {
+            context.read<GroupsProvider>().clearSearchQuery();
+            context.read<ActivityProvider>().clearSearchQuery();
+            setState(() => _isSearching = false);
           }
         },
         child: LayoutBuilder(

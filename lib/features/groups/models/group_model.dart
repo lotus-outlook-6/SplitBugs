@@ -16,6 +16,7 @@ class GroupModel {
   final List<ExpenseModel> expenses;
   final List<CommentEntry> comments;
   final int? avatarColorValue;
+  final DateTime? lastActivityAt;
 
   GroupModel({
     required this.id,
@@ -30,6 +31,7 @@ class GroupModel {
     this.expenses = const [],
     this.comments = const [],
     this.avatarColorValue,
+    this.lastActivityAt,
   });
 
   GroupModel copyWith({
@@ -45,6 +47,7 @@ class GroupModel {
     List<ExpenseModel>? expenses,
     List<CommentEntry>? comments,
     int? avatarColorValue,
+    DateTime? lastActivityAt,
   }) {
     return GroupModel(
       id: id ?? this.id,
@@ -59,7 +62,23 @@ class GroupModel {
       expenses: expenses ?? this.expenses,
       comments: comments ?? this.comments,
       avatarColorValue: avatarColorValue ?? this.avatarColorValue,
+      lastActivityAt: lastActivityAt ?? this.lastActivityAt,
     );
+  }
+
+  DateTime get latestActivity {
+    DateTime latest = lastActivityAt ?? createdAt;
+    for (final expense in expenses) {
+      if (expense.date.isAfter(latest)) {
+        latest = expense.date;
+      }
+    }
+    for (final comment in comments) {
+      if (comment.timestamp.isAfter(latest)) {
+        latest = comment.timestamp;
+      }
+    }
+    return latest;
   }
 
   Color get avatarColor => avatarColorValue != null
@@ -80,6 +99,7 @@ class GroupModel {
       'expenses': expenses.map((e) => e.toJson()).toList(),
       'comments': comments.map((c) => c.toJson()).toList(),
       'avatarColorValue': avatarColorValue,
+      'lastActivityAt': (lastActivityAt ?? latestActivity).toIso8601String(),
     };
   }
 
@@ -123,6 +143,9 @@ class GroupModel {
           ? (json['comments'] as List).map((c) => CommentEntry.fromJson(c)).toList()
           : [],
       avatarColorValue: json['avatarColorValue'] as int?,
+      lastActivityAt: json['lastActivityAt'] != null
+          ? DateTime.tryParse(json['lastActivityAt'])
+          : null,
     );
   }
 }
