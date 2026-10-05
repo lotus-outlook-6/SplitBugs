@@ -19,20 +19,43 @@ class AppLaunchSplashScreen extends StatefulWidget {
 }
 
 class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _zoomController;
+    with TickerProviderStateMixin {
+  // Entrance animations controller
+  late final AnimationController _entranceController;
+  late final Animation<double> _logoScaleAnim;
+  late final Animation<double> _logoFadeAnim;
+  late final Animation<Offset> _titleSlideAnim;
+  late final Animation<double> _titleFadeAnim;
+  late final List<Animation<Offset>> _wordSlideAnims;
+  late final List<Animation<double>> _wordFadeAnims;
+  late final Animation<double> _badgeScaleAnim;
+  late final Animation<double> _badgeFadeAnim;
 
+  // Zoom to full-screen animations controller
+  late final AnimationController _zoomController;
   late final Animation<double> _contentFadeOut;
   late final Animation<double> _logoFadeOut;
   late final Animation<double> _zoomScale;
   late final Animation<double> _cornerRadiusProgress;
   late final Animation<double> _overlayFadeOut;
 
+  // ALL 8 brand ticker words
   static const List<String> _cyclingWords = [
     'EASILY',
     'TRANSPARENTLY',
     'EFFORTLESSLY',
     'SEAMLESSLY',
+    'INSTANTLY',
+    'FAIRLY',
+    'SMARTLY',
+    'TOGETHER',
+  ];
+
+  static const List<String> _subtitleWords = [
+    'Split',
+    'expenses',
+    'with',
+    'friends',
   ];
 
   int _currentWordIndex = 0;
@@ -43,12 +66,97 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   void initState() {
     super.initState();
 
+    // 1. Entrance Controller (Choreographed sequential entrance: 2100ms)
+    // Logo pop-in -> Title slide down -> Subtitle word-by-word slide down -> Badge pop-in
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2100),
+    );
+
+    // 1. Logo pop-in animation (0ms to 520ms: 0.0 -> 0.248)
+    _logoScaleAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.248, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _logoFadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.160, curve: Curves.easeOut),
+      ),
+    );
+
+    // 2. SplitBugs Title slide down (520ms to 920ms: 0.248 -> 0.438)
+    _titleSlideAnim = Tween<Offset>(
+      begin: const Offset(0, -0.65),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.248, 0.438, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _titleFadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.248, 0.380, curve: Curves.easeOut),
+      ),
+    );
+
+    // 3. "Split expenses with friends" - Word-by-word slide down (920ms to 1670ms: 0.438 -> 0.795)
+    _wordSlideAnims = [];
+    _wordFadeAnims = [];
+    const wordStartIntervals = [0.438, 0.510, 0.581, 0.652];
+    const wordEndIntervals = [0.581, 0.652, 0.724, 0.795];
+    const wordFadeEnds = [0.548, 0.619, 0.690, 0.762];
+
+    for (int i = 0; i < _subtitleWords.length; i++) {
+      _wordSlideAnims.add(
+        Tween<Offset>(
+          begin: const Offset(0, -0.65),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: _entranceController,
+            curve: Interval(wordStartIntervals[i], wordEndIntervals[i], curve: Curves.easeOutCubic),
+          ),
+        ),
+      );
+
+      _wordFadeAnims.add(
+        Tween<double>(begin: 0.0, end: 1.0).animate(
+          CurvedAnimation(
+            parent: _entranceController,
+            curve: Interval(wordStartIntervals[i], wordFadeEnds[i], curve: Curves.easeOut),
+          ),
+        ),
+      );
+    }
+
+    // 4. Badge pop-in reveal after subtitle words settle (1670ms to 2070ms: 0.795 -> 0.986)
+    _badgeScaleAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.795, 0.986, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _badgeFadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.795, 0.930, curve: Curves.easeOut),
+      ),
+    );
+
+    // 2. Zoom Controller (Fullscreen expansion after cycling through ALL 8 words)
     _zoomController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 950),
     );
 
-    // Fade out text elements smoothly
     _contentFadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _zoomController,
@@ -56,7 +164,6 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       ),
     );
 
-    // Inner logo fades out quickly
     _logoFadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _zoomController,
@@ -64,15 +171,13 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       ),
     );
 
-    // White squircle zooms out to full screen (1.0 -> 26.0)
-    _zoomScale = Tween<double>(begin: 1.0, end: 26.0).animate(
+    _zoomScale = Tween<double>(begin: 1.0, end: 28.0).animate(
       CurvedAnimation(
         parent: _zoomController,
         curve: const Interval(0.08, 0.85, curve: Cubic(0.22, 1.0, 0.36, 1.0)),
       ),
     );
 
-    // Corners flatten out
     _cornerRadiusProgress = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _zoomController,
@@ -80,7 +185,6 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       ),
     );
 
-    // Overlay fades out at the very end to seamlessly reveal the app underneath
     _overlayFadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _zoomController,
@@ -94,14 +198,19 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       }
     });
 
-    _startWordCyclingSequence();
+    // Start entrance, then cycle through ALL 8 words
+    _entranceController.forward().then((_) {
+      if (mounted) {
+        _startWordCyclingSequence();
+      }
+    });
   }
 
   void _startWordCyclingSequence() {
     // Show each word with the vertical spinning transition.
-    // After all 4 words ('EASILY', 'TRANSPARENTLY', 'EFFORTLESSLY', 'SEAMLESSLY') have appeared,
-    // trigger the zoom animation into the groups screen!
-    _wordCycleTimer = Timer.periodic(const Duration(milliseconds: 700), (timer) {
+    // Cycles through ALL 8 words in order:
+    // 'EASILY', 'TRANSPARENTLY', 'EFFORTLESSLY', 'SEAMLESSLY', 'INSTANTLY', 'FAIRLY', 'SMARTLY', 'TOGETHER'
+    _wordCycleTimer = Timer.periodic(const Duration(milliseconds: 750), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -112,24 +221,34 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
           _currentWordIndex++;
         });
       } else {
-        // All words have been shown! Stop cycling and launch the zoom transition
+        // All 8 words have finished playing!
         timer.cancel();
-        // Give the last word 'SEAMLESSLY' a moment (800ms) to rest before zooming
+        // Give the finale word 'TOGETHER' a moment (800ms) to shine before the zoom transition
         Future.delayed(const Duration(milliseconds: 800), () {
-          if (!mounted) return;
-          setState(() {
-            _isZooming = true;
-          });
-          widget.onStartZoom();
-          _zoomController.forward();
+          if (!mounted || _isZooming) return;
+          _triggerZoom();
         });
       }
     });
   }
 
+  void _triggerZoom() {
+    if (_isZooming) return;
+    _wordCycleTimer?.cancel();
+    if (_entranceController.isAnimating) {
+      _entranceController.stop();
+    }
+    setState(() {
+      _isZooming = true;
+    });
+    widget.onStartZoom();
+    _zoomController.forward(from: 0.0);
+  }
+
   @override
   void dispose() {
     _wordCycleTimer?.cancel();
+    _entranceController.dispose();
     _zoomController.dispose();
     super.dispose();
   }
@@ -140,12 +259,12 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
 
     return AnimatedBuilder(
-      animation: _zoomController,
+      animation: Listenable.merge([_entranceController, _zoomController]),
       builder: (context, _) {
         final overlayOpacity = _isZooming ? _overlayFadeOut.value : 1.0;
         final contentOpacity = _isZooming ? _contentFadeOut.value : 1.0;
-        final logoOpacity = _isZooming ? _logoFadeOut.value : 1.0;
-        final scale = _isZooming ? _zoomScale.value : 1.0;
+        final logoInnerOpacity = _isZooming ? _logoFadeOut.value : 1.0;
+        final scale = _isZooming ? _zoomScale.value : _logoScaleAnim.value;
         final cornerProgress = _isZooming ? _cornerRadiusProgress.value : 1.0;
 
         return Opacity(
@@ -154,151 +273,192 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
             color: theme.scaffoldBackgroundColor,
             child: Scaffold(
               backgroundColor: theme.scaffoldBackgroundColor,
-              body: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Spacer(flex: 2),
+              body: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _triggerZoom, // Optional tap to fast-forward into app
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Spacer(flex: 2),
 
-                      // Centered Zooming Squircle Badge
-                      Center(
-                        child: Transform.scale(
-                          scale: scale,
-                          child: Container(
-                            width: 104,
-                            height: 104,
-                            padding: const EdgeInsets.all(22),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surface,
-                              borderRadius: BorderRadius.circular(28 * cornerProgress),
-                              border: Border.all(
-                                color: theme.dividerColor.withValues(
-                                  alpha: (cornerProgress * 0.8).clamp(0.0, 1.0),
-                                ),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: 0.05 * cornerProgress,
+                        // 1. Centered Pop-In Logo Badge (Zooming squircle during exit)
+                        Center(
+                          child: Transform.scale(
+                            scale: scale,
+                            child: FadeTransition(
+                              opacity: _logoFadeAnim,
+                              child: Container(
+                                width: 104,
+                                height: 104,
+                                padding: const EdgeInsets.all(22),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(28 * cornerProgress),
+                                  border: Border.all(
+                                    color: theme.dividerColor.withValues(
+                                      alpha: (cornerProgress * 0.8).clamp(0.0, 1.0),
+                                    ),
+                                    width: 1.5,
                                   ),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 8),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.05 * cornerProgress,
+                                      ),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            child: Opacity(
-                              opacity: logoOpacity.clamp(0.0, 1.0),
-                              child: SvgPicture.asset(
-                                'assets/images/logo-symbol.svg',
-                                fit: BoxFit.contain,
+                                child: Opacity(
+                                  opacity: logoInnerOpacity.clamp(0.0, 1.0),
+                                  child: SvgPicture.asset(
+                                    'assets/images/logo-symbol.svg',
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
 
-                      const SizedBox(height: 32),
+                        const SizedBox(height: 32),
 
-                      // Texts & Spinning Ticker with fade out
-                      Opacity(
-                        opacity: contentOpacity.clamp(0.0, 1.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'SplitBugs',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 34,
-                                fontWeight: FontWeight.w800,
-                                color: theme.colorScheme.onSurface,
-                                letterSpacing: -0.6,
-                                decoration: TextDecoration.none,
+                        // 2. Texts & Spinning Ticker
+                        Opacity(
+                          opacity: contentOpacity.clamp(0.0, 1.0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // "SplitBugs" title with slide down
+                              SlideTransition(
+                                position: _titleSlideAnim,
+                                child: FadeTransition(
+                                  opacity: _titleFadeAnim,
+                                  child: Text(
+                                    'SplitBugs',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 34,
+                                      fontWeight: FontWeight.w800,
+                                      color: theme.colorScheme.onSurface,
+                                      letterSpacing: -0.6,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Split expenses with friends',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: secondaryTextColor,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 38,
-                              child: Center(
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 500),
-                                  switchInCurve: Curves.easeInOutCubic,
-                                  switchOutCurve: Curves.easeInOutCubic,
-                                  transitionBuilder: (Widget child, Animation<double> animation) {
-                                    final isIncoming = child.key == ValueKey<int>(_currentWordIndex);
-                                    final inAnimation = Tween<Offset>(
-                                      begin: const Offset(0.0, 1.25),
-                                      end: Offset.zero,
-                                    ).animate(CurvedAnimation(
-                                      parent: animation,
-                                      curve: Curves.easeInOutCubic,
-                                    ));
-                                    final outAnimation = Tween<Offset>(
-                                      begin: const Offset(0.0, -1.25),
-                                      end: Offset.zero,
-                                    ).animate(CurvedAnimation(
-                                      parent: animation,
-                                      curve: Curves.easeInOutCubic,
-                                    ));
 
-                                    return ClipRect(
-                                      child: SlideTransition(
-                                        position: isIncoming ? inAnimation : outAnimation,
-                                        child: FadeTransition(
-                                          opacity: animation,
-                                          child: child,
+                              const SizedBox(height: 14),
+
+                              // "Split expenses with friends" - Word-by-word slide down
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  for (int i = 0; i < _subtitleWords.length; i++) ...[
+                                    SlideTransition(
+                                      position: _wordSlideAnims[i],
+                                      child: FadeTransition(
+                                        opacity: _wordFadeAnims[i],
+                                        child: Text(
+                                          _subtitleWords[i],
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w500,
+                                            color: secondaryTextColor,
+                                            decoration: TextDecoration.none,
+                                          ),
                                         ),
                                       ),
-                                    );
-                                  },
-                                  child: Container(
-                                    key: ValueKey<int>(_currentWordIndex),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 6,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.brandColor.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: AppTheme.brandColor.withValues(alpha: 0.22),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _cyclingWords[_currentWordIndex],
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.4,
-                                        color: AppTheme.brandColor,
-                                        decoration: TextDecoration.none,
+                                    if (i < _subtitleWords.length - 1)
+                                      const SizedBox(width: 5),
+                                  ],
+                                ],
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              // 3. Spinning Ticker Badge (Cycles through ALL 8 words)
+                              ScaleTransition(
+                                scale: _badgeScaleAnim,
+                                child: FadeTransition(
+                                  opacity: _badgeFadeAnim,
+                                  child: SizedBox(
+                                    height: 38,
+                                    child: Center(
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 420),
+                                        switchInCurve: Curves.easeInOutCubic,
+                                        switchOutCurve: Curves.easeInOutCubic,
+                                        transitionBuilder: (Widget child, Animation<double> animation) {
+                                          final isIncoming = child.key == ValueKey<int>(_currentWordIndex);
+                                          final inAnimation = Tween<Offset>(
+                                            begin: const Offset(0.0, 1.25),
+                                            end: Offset.zero,
+                                          ).animate(CurvedAnimation(
+                                            parent: animation,
+                                            curve: Curves.easeInOutCubic,
+                                          ));
+                                          final outAnimation = Tween<Offset>(
+                                            begin: const Offset(0.0, -1.25),
+                                            end: Offset.zero,
+                                          ).animate(CurvedAnimation(
+                                            parent: animation,
+                                            curve: Curves.easeInOutCubic,
+                                          ));
+
+                                          return ClipRect(
+                                            child: SlideTransition(
+                                              position: isIncoming ? inAnimation : outAnimation,
+                                              child: FadeTransition(
+                                                opacity: animation,
+                                                child: child,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          key: ValueKey<int>(_currentWordIndex),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.brandColor.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: AppTheme.brandColor.withValues(alpha: 0.22),
+                                              width: 1,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            _cyclingWords[_currentWordIndex],
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 1.4,
+                                              color: AppTheme.brandColor,
+                                              decoration: TextDecoration.none,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
 
-                      const Spacer(flex: 3),
-                    ],
+                        const Spacer(flex: 3),
+                      ],
+                    ),
                   ),
                 ),
               ),
