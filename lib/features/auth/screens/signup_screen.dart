@@ -225,7 +225,6 @@ class _SignupScreenState extends State<SignupScreen>
 
   @override
   void didPopNext() {
-    _animationController.forward(from: 0.0);
     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
   }
 

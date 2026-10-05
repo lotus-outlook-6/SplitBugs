@@ -12,9 +12,13 @@ import 'package:provider/provider.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:flutter/rendering.dart';
+import 'package:splitsbug_app/core/widgets/app_launch_splash_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class MainScreen extends StatefulWidget {
+  static bool hasFinishedInitialSplash = false;
+  static final ValueNotifier<int> cardEntranceTrigger = ValueNotifier<int>(0);
+
   final StatefulNavigationShell navigationShell;
   final List<Widget> children;
 
@@ -29,6 +33,7 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
+  bool _showSplash = !MainScreen.hasFinishedInitialSplash;
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
@@ -192,7 +197,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: PopScope(
         canPop: !_isNotificationsOpen && !_isCreatingGroup,
@@ -472,6 +477,28 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           ),
         ),
       ),
+    );
+
+    return Stack(
+      children: [
+        scaffold,
+        if (_showSplash)
+          Positioned.fill(
+            child: AppLaunchSplashScreen(
+              onStartZoom: () {
+                MainScreen.cardEntranceTrigger.value++;
+              },
+              onZoomComplete: () {
+                if (mounted) {
+                  setState(() {
+                    _showSplash = false;
+                    MainScreen.hasFinishedInitialSplash = true;
+                  });
+                }
+              },
+            ),
+          ),
+      ],
     );
   }
 

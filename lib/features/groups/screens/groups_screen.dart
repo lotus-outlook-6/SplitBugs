@@ -12,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
+import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 class GroupsScreen extends StatefulWidget {
   const GroupsScreen({super.key});
@@ -20,11 +21,36 @@ class GroupsScreen extends StatefulWidget {
   State<GroupsScreen> createState() => _GroupsScreenState();
 }
 
-class _GroupsScreenState extends State<GroupsScreen> {
+class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  late final AnimationController _cardsAnimController;
+
+  @override
+  void initState() {
+    super.initState();
+    _cardsAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+
+    MainScreen.cardEntranceTrigger.addListener(_onCardEntranceTriggered);
+
+    // If initial splash already finished before GroupsScreen initialized, show cards immediately
+    if (MainScreen.hasFinishedInitialSplash) {
+      _cardsAnimController.value = 1.0;
+    }
+  }
+
+  void _onCardEntranceTriggered() {
+    if (mounted) {
+      _cardsAnimController.forward(from: 0.0);
+    }
+  }
 
   @override
   void dispose() {
+    MainScreen.cardEntranceTrigger.removeListener(_onCardEntranceTriggered);
+    _cardsAnimController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -324,6 +350,62 @@ class _GroupsScreenState extends State<GroupsScreen> {
     );
   }
 
+  Widget _buildAnimatedHeader(BuildContext context, Widget child) {
+    final animation = CurvedAnimation(
+      parent: _cardsAnimController,
+      curve: const Interval(0.0, 0.38, curve: Curves.easeOutCubic),
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 0.20),
+        end: Offset.zero,
+      ).animate(animation),
+      child: FadeTransition(
+        opacity: animation,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildAnimatedEmptyState(BuildContext context, Widget child) {
+    final animation = CurvedAnimation(
+      parent: _cardsAnimController,
+      curve: const Interval(0.20, 0.65, curve: Curves.easeOutCubic),
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 0.22),
+        end: Offset.zero,
+      ).animate(animation),
+      child: FadeTransition(
+        opacity: animation,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildAnimatedCard(BuildContext context, Widget child, int index) {
+    // Stagger each card: each card appears one by one slowly and distinctly
+    final start = (0.20 + (index * 0.15)).clamp(0.0, 0.75);
+    final end = (start + 0.38).clamp(0.0, 1.0);
+
+    final animation = CurvedAnimation(
+      parent: _cardsAnimController,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 0.35),
+        end: Offset.zero,
+      ).animate(animation),
+      child: FadeTransition(
+        opacity: animation,
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -342,26 +424,29 @@ class _GroupsScreenState extends State<GroupsScreen> {
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
               children: [
-                _buildOverallHeader(context, allGroups),
+                _buildAnimatedHeader(context, _buildOverallHeader(context, allGroups)),
                 const SizedBox(height: 24),
                 if (groups.isEmpty)
-                  DashedBorderContainer(
-                    color: Colors.grey.withValues(alpha: 0.4),
-                    strokeWidth: 1.5,
-                    borderRadius: 16.0,
-                    dashPattern: const [6.0, 4.0],
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-                    child: Center(
-                      child: Text(
-                        isSearching
-                            ? 'No groups found matching "${groupsProvider.searchQuery}"'
-                            : 'No groups yet. Create one to get started!',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: secondary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                  _buildAnimatedEmptyState(
+                    context,
+                    DashedBorderContainer(
+                      color: Colors.grey.withValues(alpha: 0.4),
+                      strokeWidth: 1.5,
+                      borderRadius: 16.0,
+                      dashPattern: const [6.0, 4.0],
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+                      child: Center(
+                        child: Text(
+                          isSearching
+                              ? 'No groups found matching "${groupsProvider.searchQuery}"'
+                              : 'No groups yet. Create one to get started!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: secondary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
@@ -370,9 +455,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
                   ...groups.asMap().entries.map((entry) {
                     final index = entry.key;
                     final group = entry.value;
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: index == groups.length - 1 ? 0 : 16),
-                      child: _buildGroupCard(context, group, onSurface, secondary),
+                    return _buildAnimatedCard(
+                      context,
+                      Padding(
+                        padding: EdgeInsets.only(bottom: index == groups.length - 1 ? 0 : 16),
+                        child: _buildGroupCard(context, group, onSurface, secondary),
+                      ),
+                      index,
                     );
                   }),
               ],
