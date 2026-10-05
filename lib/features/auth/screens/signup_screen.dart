@@ -577,12 +577,12 @@ class _SignupScreenState extends State<SignupScreen>
         body: SafeArea(
           child: SingleChildScrollView(
             controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.only(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(
               left: 28.0,
               right: 28.0,
               top: 12.0,
-              bottom: 40.0 + MediaQuery.of(context).padding.bottom + 16.0,
+              bottom: 32.0,
             ),
             child: AutofillGroup(
                 child: Column(

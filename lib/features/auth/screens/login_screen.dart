@@ -212,12 +212,12 @@ class _LoginScreenState extends State<LoginScreen>
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.only(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(
               left: 28.0,
               right: 28.0,
               top: 12.0,
-              bottom: 40.0 + MediaQuery.of(context).padding.bottom + 16.0,
+              bottom: 24.0,
             ),
             child: AutofillGroup(
               child: Column(
@@ -251,7 +251,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
 
                   // Word-by-word slide-down animation for "Welcome Back"
                   Row(
@@ -296,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ],
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
 
                   // Left-to-right wipe reveal for "Log in to your account"
                   AnimatedBuilder(
@@ -331,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
                   ),
 
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 24),
 
                   // Email Field
                   _buildAnimatedFormElement(
@@ -366,7 +366,7 @@ class _LoginScreenState extends State<LoginScreen>
                     0,
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
                   // Password Field
                   _buildAnimatedFormElement(
@@ -414,7 +414,7 @@ class _LoginScreenState extends State<LoginScreen>
                     1,
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
                   // Login Button
                   _buildAnimatedFormElement(
@@ -440,7 +440,7 @@ class _LoginScreenState extends State<LoginScreen>
                     2,
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   // Divider
                   _buildAnimatedFormElement(
@@ -469,7 +469,7 @@ class _LoginScreenState extends State<LoginScreen>
                     3,
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   // Google Login Button
                   _buildAnimatedFormElement(
@@ -513,7 +513,7 @@ class _LoginScreenState extends State<LoginScreen>
                     4,
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
                   // Sign Up Link
                   _buildAnimatedFormElement(
