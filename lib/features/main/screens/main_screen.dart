@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -37,35 +38,72 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
+  bool _renderCreateGroup = false;
+  bool _canSaveGroup = false;
+  final GlobalKey<CreateGroupScreenState> _createGroupKey = GlobalKey<CreateGroupScreenState>();
   bool _hideFab = false;
   bool _isNotificationsOpen = false;
   bool _showNotificationsPanel = false;
 
+  void _openCreateGroup() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _renderCreateGroup = true;
+      _isCreatingGroup = true;
+      _canSaveGroup = false;
+    });
+    _createGroupController.forward(from: 0.0);
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
+  }
+
+  void _closeCreateGroup() {
+    HapticFeedback.lightImpact();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isCreatingGroup = false;
+      _canSaveGroup = false;
+    });
+    _createGroupController.reverse().then((_) {
+      if (mounted && !_isCreatingGroup) {
+        setState(() {
+          _renderCreateGroup = false;
+        });
+      }
+    });
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups'));
+  }
+
   late final AnimationController _notifController;
-  late final Animation<Offset> _notifSlideAnimation;
+  late final AnimationController _createGroupController;
+  late final Animation<double> _createGroupAnimation;
 
   @override
   void initState() {
     super.initState();
     _notifController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 320),
     );
-    _notifSlideAnimation = Tween<Offset>(
-      begin: const Offset(0, -1), // starts fully above the screen
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _notifController,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    ));
     _notifController.addStatusListener((status) {
       if (status == AnimationStatus.dismissed) {
-        setState(() {
-          _showNotificationsPanel = false;
-        });
+        if (mounted && !_isNotificationsOpen) {
+          setState(() {
+            _showNotificationsPanel = false;
+          });
+        }
       }
     });
+
+    _createGroupController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+      reverseDuration: const Duration(milliseconds: 320),
+    );
+    _createGroupAnimation = CurvedAnimation(
+      parent: _createGroupController,
+      curve: Curves.fastOutSlowIn,
+      reverseCurve: Curves.easeInCubic,
+    );
   }
 
   OverlayEntry? _toastEntry;
@@ -77,6 +115,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     }
     _toastEntry = null;
     _notifController.dispose();
+    _createGroupController.dispose();
     super.dispose();
   }
 
@@ -120,11 +159,16 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   void _openNotifications() {
     debugPrint('🔔 NOTIFICATION BELL TAPPED');
+    FocusScope.of(context).unfocus();
     setState(() {
       _isNotificationsOpen = true;
       _showNotificationsPanel = true;
     });
-    _notifController.forward();
+    _notifController.animateTo(
+      1.0,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/notifications'));
   }
 
@@ -132,7 +176,17 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     setState(() {
       _isNotificationsOpen = false;
     });
-    _notifController.reverse();
+    _notifController.animateTo(
+      0.0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInCubic,
+    ).then((_) {
+      if (mounted && !_isNotificationsOpen && _notifController.value == 0.0) {
+        setState(() {
+          _showNotificationsPanel = false;
+        });
+      }
+    });
     SystemNavigator.routeInformationUpdated(uri: Uri.parse(_currentTabRoute()));
   }
 
@@ -180,8 +234,18 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       initialLocation: index == widget.navigationShell.currentIndex,
     );
 
+    if (wasCreatingGroup) {
+      _createGroupController.reverse().then((_) {
+        if (mounted && !_isCreatingGroup) {
+          setState(() {
+            _renderCreateGroup = false;
+          });
+        }
+      });
+    }
+
     if (wasCreatingGroup && index == 2) {
-      Future.delayed(const Duration(milliseconds: 550), () {
+      _createGroupController.reverse().then((_) {
         if (mounted && widget.navigationShell.currentIndex == 2) {
           setState(() {
             _hideFab = true;
@@ -206,10 +270,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           if (_isNotificationsOpen) {
             _closeNotifications();
           } else if (_isCreatingGroup) {
-            setState(() {
-              _isCreatingGroup = false;
-            });
-            SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups'));
+            _closeCreateGroup();
           }
         },
         child: LayoutBuilder(
@@ -251,9 +312,49 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SafeArea(
-                        bottom: false,
-                        child: _buildAppBar(),
+                      GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onVerticalDragStart: (details) {
+                          if (_isCreatingGroup || _isSearching) return;
+                          setState(() {
+                            _showNotificationsPanel = true;
+                          });
+                        },
+                        onVerticalDragUpdate: (details) {
+                          if (_isCreatingGroup || _isSearching) return;
+                          final delta = details.primaryDelta ?? 0;
+                          final screenHeight = MediaQuery.of(context).size.height;
+                          final dragDelta = delta / screenHeight;
+                          final newVal = (_notifController.value + dragDelta).clamp(0.0, 1.0);
+                          _notifController.value = newVal;
+                          if (newVal > 0.25 && !_isNotificationsOpen) {
+                            setState(() => _isNotificationsOpen = true);
+                          } else if (newVal <= 0.25 && _isNotificationsOpen) {
+                            setState(() => _isNotificationsOpen = false);
+                          }
+                        },
+                        onVerticalDragEnd: (details) {
+                          if (_isCreatingGroup || _isSearching) return;
+                          final velocity = details.primaryVelocity ?? 0;
+                          // If 25% or less was dragged, or if flung upward, it goes up (wont open)
+                          if (_notifController.value <= 0.25 || velocity < -200) {
+                            _closeNotifications();
+                          } else {
+                            _openNotifications();
+                          }
+                        },
+                        onVerticalDragCancel: () {
+                          if (_isCreatingGroup || _isSearching) return;
+                          if (_notifController.value <= 0.25) {
+                            _closeNotifications();
+                          } else {
+                            _openNotifications();
+                          }
+                        },
+                        child: SafeArea(
+                          bottom: false,
+                          child: _buildAppBar(),
+                        ),
                       ),
                       Expanded(
                         child: PageTransitionSwitcher(
@@ -279,126 +380,213 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // 2. Notifications Panel Overlay (behind FAB so FAB remains accessible on top)
+              // 2. Notifications Panel Overlay (Reveals from top down, pinned to top bar)
               if (_showNotificationsPanel)
                 Positioned.fill(
-                  child: SlideTransition(
-                    position: _notifSlideAnimation,
-                    child: NotificationsScreen(
-                      onClose: _closeNotifications,
-                    ),
-                  ),
-                ),
-
-              // 3. White background block during morph
-              if (_isCreatingGroup)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
-                    ),
-                  ),
-                ),
-
-              // 4. Morphing FAB -> Screen
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 550),
-                curve: Curves.easeInOutCubic,
-                right: _isCreatingGroup ? 0 : 16,
-                bottom: _isCreatingGroup ? 0 : 16,
-                width: _isCreatingGroup ? constraints.maxWidth : 56,
-                height: _isCreatingGroup ? constraints.maxHeight : 56,
-                child: AnimatedScale(
-                  scale: (_hideFab && !_isNotificationsOpen) ? 0.0 : 1.0,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 550),
-                    curve: Curves.easeInOutCubic,
-                    decoration: BoxDecoration(
-                      color: _isCreatingGroup ? Colors.white : Theme.of(context).primaryColor,
-                      borderRadius: BorderRadius.circular(_isCreatingGroup ? 0 : 16),
-                      boxShadow: _isCreatingGroup
-                          ? []
-                          : [
-                              BoxShadow(
-                                color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              )
-                            ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: _isCreatingGroup
-                          ? CreateGroupScreen(
-                              onClose: () {
-                                setState(() {
-                                  _isCreatingGroup = false;
-                                });
-                                SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups'));
-                              },
-                            )
-                          : Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () {
-                                  if (_isNotificationsOpen) {
-                                    HapticFeedback.lightImpact();
-                                    ScaffoldMessenger.of(context).clearSnackBars();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: const Text('Notifications marked as read'),
-                                        behavior: SnackBarBehavior.floating,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  if (widget.navigationShell.currentIndex == 0) {
-                                    setState(() {
-                                      _isCreatingGroup = true;
-                                    });
-                                    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
-                                  } else if (widget.navigationShell.currentIndex == 1) {
-                                    HapticFeedback.lightImpact();
-                                    _showFadeToast('Feature in development');
-                                  }
-                                },
-                                child: Center(
-                                  child: AnimatedOpacity(
-                                    opacity: (widget.navigationShell.currentIndex == 2 && !_isNotificationsOpen) ? 0.0 : 1.0,
-                                    duration: const Duration(milliseconds: 200),
-                                    child: TweenAnimationBuilder<double>(
-                                      duration: const Duration(milliseconds: 350),
-                                      curve: Curves.easeInOutBack,
-                                      tween: Tween<double>(
-                                        end: _isNotificationsOpen ? 0.0 : 1.0,
-                                      ),
-                                      builder: (context, notifVal, _) {
-                                        return TweenAnimationBuilder<double>(
-                                          duration: const Duration(milliseconds: 350),
-                                          curve: Curves.easeInOutBack,
-                                          tween: Tween<double>(
-                                            end: (widget.navigationShell.currentIndex == 1 && !_isNotificationsOpen) ? 1.0 : 0.0,
-                                          ),
-                                          builder: (context, actVal, _) {
-                                            return CustomChecklistIcon(
-                                              size: 24.0,
-                                              color: Colors.white,
-                                              progress: notifVal,
-                                              activityProgress: actVal,
-                                            );
-                                          },
-                                        );
-                                      },
+                  child: AnimatedBuilder(
+                    animation: _notifController,
+                    builder: (context, child) {
+                      if (_notifController.value <= 0.0) return const SizedBox.shrink();
+                      final currentHeight = MediaQuery.of(context).size.height * _notifController.value;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: currentHeight,
+                            child: ClipRect(
+                              child: OverflowBox(
+                                minHeight: MediaQuery.of(context).size.height,
+                                maxHeight: MediaQuery.of(context).size.height,
+                                alignment: Alignment.topCenter,
+                                child: child,
+                              ),
+                            ),
+                          ),
+                          if (_notifController.value < 1.0)
+                            Positioned(
+                              top: currentHeight - 1,
+                              left: 0,
+                              right: 0,
+                              height: 14,
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.18),
+                                        Colors.transparent,
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ),
+                        ],
+                      );
+                    },
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onVerticalDragUpdate: (details) {
+                        final delta = details.primaryDelta ?? 0;
+                        final screenHeight = MediaQuery.of(context).size.height;
+                        final dragDelta = delta / screenHeight;
+                        final newVal = (_notifController.value + dragDelta).clamp(0.0, 1.0);
+                        _notifController.value = newVal;
+                        if (newVal < 0.75 && _isNotificationsOpen) {
+                          setState(() => _isNotificationsOpen = false);
+                        } else if (newVal >= 0.75 && !_isNotificationsOpen) {
+                          setState(() => _isNotificationsOpen = true);
+                        }
+                      },
+                      onVerticalDragEnd: (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        if (_notifController.value < 0.75 || velocity < -200) {
+                          _closeNotifications();
+                        } else {
+                          _openNotifications();
+                        }
+                      },
+                      onVerticalDragCancel: () {
+                        if (_notifController.value < 0.75) {
+                          _closeNotifications();
+                        } else {
+                          _openNotifications();
+                        }
+                      },
+                      child: NotificationsScreen(
+                        onClose: _closeNotifications,
+                      ),
+                    ),
+                  ),
+                ),
+
+              // 3. Revolutionary Circular Shockwave & Glow Reveal for Create Group
+              if (_renderCreateGroup)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !_isCreatingGroup,
+                    child: AnimatedBuilder(
+                      animation: _createGroupAnimation,
+                      builder: (context, child) {
+                        final animVal = _createGroupAnimation.value;
+                        final fabCenter = Offset(
+                          constraints.maxWidth - 44, // 16 margin + 28 radius
+                          constraints.maxHeight - 44, // 16 margin + 28 radius
+                        );
+
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // Glowing electric halo expanding on the perimeter
+                            CustomPaint(
+                              size: Size(constraints.maxWidth, constraints.maxHeight),
+                              painter: _CircularGlowPainter(
+                                fraction: animVal,
+                                center: fabCenter,
+                                glowColor: AppTheme.brandColor,
+                              ),
+                            ),
+                            // Liquid Circular Wave Clipper revealing CreateGroupScreen
+                            ClipPath(
+                              clipper: _CircularRevealClipper(
+                                fraction: animVal,
+                                center: fabCenter,
+                              ),
+                              child: Transform.scale(
+                                scale: 0.94 + 0.06 * animVal,
+                                alignment: Alignment(
+                                  (fabCenter.dx / constraints.maxWidth) * 2 - 1,
+                                  (fabCenter.dy / constraints.maxHeight) * 2 - 1,
+                                ),
+                                child: Container(
+                                  color: Theme.of(context).scaffoldBackgroundColor,
+                                  child: CreateGroupScreen(
+                                    key: _createGroupKey,
+                                    onClose: _closeCreateGroup,
+                                    onNameValidityChanged: (isValid) {
+                                      if (_canSaveGroup != isValid) {
+                                        setState(() {
+                                          _canSaveGroup = isValid;
+                                        });
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+              // 4. Action Button (FAB) that stays in place at bottom: 16, right: 16
+              Positioned(
+                right: 16,
+                bottom: 16,
+                width: 56,
+                height: 56,
+                child: AnimatedScale(
+                  scale: (_hideFab && !_isNotificationsOpen && !_isCreatingGroup) ? 0.0 : 1.0,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).primaryColor,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          if (_isNotificationsOpen) {
+                            HapticFeedback.lightImpact();
+                            ScaffoldMessenger.of(context).clearSnackBars();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: const Text('Notifications marked as read'),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
+                          if (_isCreatingGroup) {
+                            HapticFeedback.lightImpact();
+                            FocusScope.of(context).unfocus();
+                            if (_canSaveGroup) {
+                              _createGroupKey.currentState?.saveGroup();
+                            } else {
+                              _closeCreateGroup();
+                            }
+                            return;
+                          }
+                          if (widget.navigationShell.currentIndex == 0) {
+                            _openCreateGroup();
+                          } else if (widget.navigationShell.currentIndex == 1) {
+                            HapticFeedback.lightImpact();
+                            _showFadeToast('Feature in development');
+                          }
+                        },
+                        child: Center(
+                          child: _buildFabIcon(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -499,6 +687,70 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildFabIcon() {
+    final isTick = _isCreatingGroup && _canSaveGroup;
+
+    return TweenAnimationBuilder<double>(
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeInOutBack,
+      tween: Tween<double>(
+        end: _isNotificationsOpen ? 0.0 : 1.0,
+      ),
+      builder: (context, notifVal, _) {
+        return TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeInOutBack,
+          tween: Tween<double>(
+            end: (widget.navigationShell.currentIndex == 1 &&
+                    !_isNotificationsOpen &&
+                    !_isCreatingGroup)
+                ? 1.0
+                : 0.0,
+          ),
+          builder: (context, actVal, _) {
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeInBack,
+              transitionBuilder: (child, animation) {
+                final childIsTick = child.key == const ValueKey('fab_tick');
+                return ScaleTransition(
+                  scale: animation,
+                  child: RotationTransition(
+                    turns: Tween<double>(
+                      begin: childIsTick ? -0.15 : 0.15,
+                      end: 0.0,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: isTick
+                  ? const Icon(
+                      Icons.check_rounded,
+                      key: ValueKey('fab_tick'),
+                      color: Colors.white,
+                      size: 28,
+                    )
+                  : AnimatedRotation(
+                      key: const ValueKey('fab_morph_base'),
+                      turns: _isCreatingGroup ? 0.125 : 0.0,
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeInOutBack,
+                      child: CustomChecklistIcon(
+                        size: 24.0,
+                        color: Colors.white,
+                        progress: notifVal,
+                        activityProgress: actVal,
+                      ),
+                    ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -771,4 +1023,77 @@ class _AndroidToastState extends State<_AndroidToast>
     );
   }
 }
+
+class _CircularRevealClipper extends CustomClipper<Path> {
+  final double fraction;
+  final Offset center;
+
+  _CircularRevealClipper({required this.fraction, required this.center});
+
+  @override
+  Path getClip(Size size) {
+    if (fraction <= 0.0) return Path();
+    if (fraction >= 1.0) {
+      return Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    }
+
+    final dx = center.dx;
+    final dy = center.dy;
+    final maxRadius = math.sqrt(
+      math.max(dx * dx, (size.width - dx) * (size.width - dx)) +
+      math.max(dy * dy, (size.height - dy) * (size.height - dy)),
+    );
+
+    final currentRadius = 28.0 + (maxRadius - 28.0) * fraction;
+
+    return Path()
+      ..addOval(Rect.fromCircle(center: center, radius: currentRadius));
+  }
+
+  @override
+  bool shouldReclip(_CircularRevealClipper oldClipper) {
+    return oldClipper.fraction != fraction || oldClipper.center != center;
+  }
+}
+
+class _CircularGlowPainter extends CustomPainter {
+  final double fraction;
+  final Offset center;
+  final Color glowColor;
+
+  _CircularGlowPainter({
+    required this.fraction,
+    required this.center,
+    required this.glowColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (fraction <= 0.02 || fraction >= 0.98) return;
+
+    final dx = center.dx;
+    final dy = center.dy;
+    final maxRadius = math.sqrt(
+      math.max(dx * dx, (size.width - dx) * (size.width - dx)) +
+      math.max(dy * dy, (size.height - dy) * (size.height - dy)),
+    );
+
+    final currentRadius = 28.0 + (maxRadius - 28.0) * fraction;
+    final opacity = ((1.0 - fraction) * 0.55).clamp(0.0, 1.0);
+
+    final paint = Paint()
+      ..color = glowColor.withValues(alpha: opacity)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.0 * (1.0 - fraction * 0.4)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+
+    canvas.drawCircle(center, currentRadius, paint);
+  }
+
+  @override
+  bool shouldRepaint(_CircularGlowPainter oldDelegate) {
+    return oldDelegate.fraction != fraction;
+  }
+}
+
 

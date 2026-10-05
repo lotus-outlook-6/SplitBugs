@@ -648,6 +648,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         if (group == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
               context.go('/groups');
             }
           });
@@ -942,6 +943,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                           actorName: 'You',
                         );
                         Navigator.pop(dialogContext);
+                        Navigator.of(context).popUntil((route) => route.isFirst);
                         context.go('/groups');
                         groupsProvider.deleteGroup(group.id);
                         ScaffoldMessenger.of(context).showSnackBar(

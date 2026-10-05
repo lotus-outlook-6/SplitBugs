@@ -14,19 +14,25 @@ import 'package:splitsbug_app/features/activity/providers/activity_provider.dart
 class CreateGroupScreen extends StatefulWidget {
   final VoidCallback onClose;
   final GroupModel? existingGroup;
+  final ValueChanged<bool>? onNameValidityChanged;
   
-  const CreateGroupScreen({super.key, required this.onClose, this.existingGroup});
+  const CreateGroupScreen({
+    super.key,
+    required this.onClose,
+    this.existingGroup,
+    this.onNameValidityChanged,
+  });
 
   @override
-  State<CreateGroupScreen> createState() => _CreateGroupScreenState();
+  State<CreateGroupScreen> createState() => CreateGroupScreenState();
 }
 
-class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerProviderStateMixin {
+class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerProviderStateMixin {
   final TextEditingController _groupNameController = TextEditingController();
   
   // State variables
   String _groupName = '';
-  String _selectedType = 'Trip';
+  String _selectedType = 'Other';
   bool _isTripDatesEnabled = false;
   DateTime? _startDate = DateTime.now();
   DateTime? _endDate;
@@ -46,6 +52,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   final LayerLink _currencyLayerLink = LayerLink();
 
   late AnimationController _animationController;
+  bool _canSave = false;
+
+  void saveGroup() {
+    _saveGroup();
+  }
 
   @override
   void initState() {
@@ -55,6 +66,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
       _groupId = widget.existingGroup!.id;
       _groupName = widget.existingGroup!.name;
       _groupNameController.text = _groupName;
+      _canSave = _groupName.trim().isNotEmpty;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.onNameValidityChanged?.call(_canSave);
+      });
       _selectedType = widget.existingGroup!.type;
       _selectedCurrency = widget.existingGroup!.currency;
       _members.addAll(widget.existingGroup!.members);
@@ -81,10 +96,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 380),
     );
-    // Delay slightly to let the initial morph transition expand
-    Future.delayed(const Duration(milliseconds: 200), () {
+
+    // Smoothly cascade elements in as the card bursts open from the button
+    Future.delayed(const Duration(milliseconds: 60), () {
       if (mounted) {
         _animationController.forward();
       }
@@ -92,6 +108,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
 
     _groupNameController.addListener(() {
       final text = _groupNameController.text;
+      final isValid = text.trim().isNotEmpty;
+      if (isValid != _canSave) {
+        _canSave = isValid;
+        widget.onNameValidityChanged?.call(isValid);
+      }
       setState(() {
         final oldTrimmed = _groupName.trim();
         final newTrimmed = text.trim();
@@ -122,8 +143,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   }
 
   Widget _buildStaggeredItem(int index, Widget child) {
-    final start = (index * 0.1).clamp(0.0, 1.0);
-    final end = (start + 0.4).clamp(0.0, 1.0);
+    final start = (index * 0.08).clamp(0.0, 0.55);
+    final end = (start + 0.45).clamp(0.0, 1.0);
     final animation = CurvedAnimation(
       parent: _animationController,
       curve: Interval(start, end, curve: Curves.easeOutCubic),
@@ -132,7 +153,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     return FadeTransition(
       opacity: animation,
       child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0.0, 0.2), end: Offset.zero).animate(animation),
+        position: Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(animation),
         child: child,
       ),
     );
@@ -289,7 +310,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
   }
 
   void _saveGroup() {
-    final trimmedName = _groupName.trim();
+    final trimmedName = _groupNameController.text.trim();
     if (trimmedName.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a group name')),
@@ -360,44 +381,70 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         bottom: false,
         child: Column(
       children: [
-        // Custom Header
-        Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                icon: Icon(
-                  widget.existingGroup != null ? Icons.arrow_back : Icons.close,
-                  color: Theme.of(context).colorScheme.onSurface,
+        // Custom Header (clean title; top-left X and top-right Done buttons removed for Create Group flow)
+        FadeTransition(
+          opacity: _animationController,
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (widget.existingGroup != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.arrow_back,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                      onPressed: widget.onClose,
+                    ),
+                  ),
+                Center(
+                  child: Text(
+                    widget.existingGroup != null ? 'Edit your group' : 'Create a group',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                onPressed: widget.onClose,
-              ),
-              Text(
-                widget.existingGroup != null ? 'Edit your group' : 'Create a group',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              TextButton(
-                onPressed: _saveGroup,
-                child: const Text('Done', style: TextStyle(color: Colors.black, fontSize: 16, fontWeight: FontWeight.w500)),
-              ),
-            ],
+                if (widget.existingGroup != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _saveGroup,
+                      child: Text(
+                        'Done',
+                        style: TextStyle(
+                          color: _canSave ? AppTheme.brandColor : Colors.grey.shade400,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        // Non-scrollable Body
+        // Body with comfortable scrolling (scrollbar hidden)
         Expanded(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              ListView(
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(24),
-                children: [
+              ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                  children: [
         // Group Name Section
         _buildStaggeredItem(
           0,
@@ -830,6 +877,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
         const SizedBox(height: 40),
             ],
           ),
+        ),
           CompositedTransformFollower(
             link: _currencyLayerLink,
             targetAnchor: Alignment.topCenter,
@@ -917,7 +965,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> with SingleTicker
     ),
   ],
 ),
-),
-);
+        ),
+      );
   }
 }

@@ -636,6 +636,7 @@ class GroupDetailsScreen extends StatelessWidget {
         if (group == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
               context.go('/groups');
             }
           });
