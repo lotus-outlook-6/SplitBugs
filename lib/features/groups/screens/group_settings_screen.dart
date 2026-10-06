@@ -449,11 +449,15 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                 const SizedBox(height: 8),
                 LayoutBuilder(
                   builder: (context, constraints) {
+                    final theme = Theme.of(context);
                     return PopupMenuButton<String>(
                       position: PopupMenuPosition.under,
-                      color: Colors.white,
+                      color: theme.cardColor,
                       elevation: 8,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(color: theme.dividerColor),
+                      ),
                       constraints: BoxConstraints(
                         minWidth: constraints.maxWidth,
                         maxWidth: constraints.maxWidth,
@@ -482,7 +486,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                               color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
                               border: Border(
                                 bottom: BorderSide(
-                                  color: role != 'Viewer' ? Colors.grey.withValues(alpha: 0.1) : Colors.transparent,
+                                  color: role != 'Viewer' ? theme.dividerColor : Colors.transparent,
                                 ),
                               ),
                             ),
@@ -494,7 +498,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                    color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1F1F1F),
+                                    color: isSelected ? const Color(0xFF6366F1) : theme.colorScheme.onSurface,
                                   ),
                                 ),
                                 if (isSelected)
@@ -508,8 +512,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         height: 52,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                          color: theme.cardColor,
+                          border: Border.all(color: theme.dividerColor),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -521,9 +525,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                   : selectedRole == 'Admin' 
                                       ? 'Admin (Full access)' 
                                       : 'Viewer (Read-only)',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: theme.colorScheme.onSurface),
                             ),
-                            const Icon(Icons.keyboard_arrow_down, color: Colors.black87, size: 20),
+                            Icon(Icons.keyboard_arrow_down, color: theme.colorScheme.onSurface, size: 20),
                           ],
                         ),
                       ),

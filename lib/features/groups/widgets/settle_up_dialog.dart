@@ -134,22 +134,27 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     Widget currentWidget;
     switch (_currentStep) {
       case DialogStep.selection:
-        currentWidget = _buildSelectionState();
+        currentWidget = _buildSelectionState(context);
         break;
       case DialogStep.amount:
-        currentWidget = _buildAmountState();
+        currentWidget = _buildAmountState(context);
         break;
       case DialogStep.success:
-        currentWidget = _buildSuccessState();
+        currentWidget = _buildSuccessState(context);
         break;
     }
 
     return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: theme.cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: theme.dividerColor),
+      ),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOutCubic,
@@ -191,7 +196,8 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     );
   }
 
-  Widget _buildSuccessState() {
+  Widget _buildSuccessState(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       key: const ValueKey('success'),
       width: double.infinity,
@@ -207,10 +213,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
           Text(
             'Payment of ${widget.group.currency}${_totalRecordedAmount.toStringAsFixed(2)} recorded!',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: Colors.black,
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ],
@@ -218,7 +224,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     );
   }
 
-  Widget _buildAmountState() {
+  Widget _buildAmountState(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
+
     return Container(
       key: const ValueKey('amount'),
       width: double.infinity,
@@ -232,7 +241,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: Colors.teal.shade50,
+                color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
                 shape: BoxShape.circle,
               ),
               child: const Center(
@@ -241,12 +250,13 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Enter Amount',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 24),
@@ -254,7 +264,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             'Amount paid:',
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: Colors.grey.shade800,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -263,28 +273,30 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               prefixText: '${widget.group.currency} ',
-              prefixStyle: const TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.w500),
+              prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w500),
+              filled: true,
+              fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: theme.dividerColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: theme.dividerColor),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppTheme.brandColor, width: 2),
+              focusedBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+                borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
               ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: _recordPayment,
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black,
+              backgroundColor: AppTheme.brandColor,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -307,12 +319,12 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.grey.shade300),
+                side: BorderSide(color: theme.dividerColor),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Back',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
             ),
           ),
         ],
@@ -320,7 +332,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     );
   }
 
-  Widget _buildSelectionState() {
+  Widget _buildSelectionState(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
+
     return Container(
       key: const ValueKey('selection'),
       width: double.infinity,
@@ -334,7 +349,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: Colors.teal.shade50,
+                color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
                 shape: BoxShape.circle,
               ),
               child: const Center(
@@ -343,12 +358,13 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Settle Up',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -356,7 +372,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             'Record a cash or online payment to settle a debt.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.grey.shade600,
+              color: secondaryTextColor,
               fontSize: 16,
             ),
           ),
@@ -368,7 +384,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               child: Text(
                 'All settled up!',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 16, color: secondaryTextColor),
               ),
             )
           else ...[
@@ -379,7 +395,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                   'Select debt to settle:',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade800,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 if (widget.allDebts.length > 1)
@@ -396,11 +412,11 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                               width: 20,
                               height: 20,
                               decoration: BoxDecoration(
-                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : Colors.white,
+                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : theme.colorScheme.surface,
                                 borderRadius: BorderRadius.circular(6),
                                 border: _selectedDebts.length == widget.allDebts.length 
                                     ? null 
-                                    : Border.all(color: Colors.grey.shade400, width: 1.5),
+                                    : Border.all(color: theme.dividerColor, width: 1.5),
                               ),
                               child: _selectedDebts.length == widget.allDebts.length
                                   ? const Icon(Icons.check, color: Colors.white, size: 14)
@@ -410,7 +426,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                             Text(
                               'Select all',
                               style: TextStyle(
-                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : Colors.grey.shade600,
+                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : secondaryTextColor,
                                 fontWeight: FontWeight.w500,
                                 fontSize: 14,
                               ),
@@ -447,10 +463,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             decoration: BoxDecoration(
-                              color: isSelected ? AppTheme.brandColor.withOpacity(0.05) : Colors.white,
+                              color: isSelected ? AppTheme.brandColor.withValues(alpha: 0.08) : theme.cardColor,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isSelected ? AppTheme.brandColor : Colors.grey.shade200,
+                                color: isSelected ? AppTheme.brandColor : theme.dividerColor,
                                 width: 1.0,
                               ),
                             ),
@@ -458,11 +474,11 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                               children: [
                                 CircleAvatar(
                                   radius: 16,
-                                  backgroundColor: isSelected ? AppTheme.brandColor.withOpacity(0.15) : Colors.grey.shade100,
+                                  backgroundColor: isSelected ? AppTheme.brandColor.withValues(alpha: 0.15) : theme.colorScheme.surface,
                                   child: Text(
                                     initial,
                                     style: TextStyle(
-                                      color: isSelected ? AppTheme.brandColor : Colors.grey.shade600,
+                                      color: isSelected ? AppTheme.brandColor : secondaryTextColor,
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -478,7 +494,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w500,
-                                          color: isSelected ? AppTheme.brandColor : Colors.black87,
+                                          color: isSelected ? AppTheme.brandColor : theme.colorScheme.onSurface,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -486,7 +502,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                         'INR (₹)${debt.amount.toStringAsFixed(2)}',
                                         style: TextStyle(
                                           fontSize: 14,
-                                          color: isSelected ? AppTheme.brandColor : Colors.grey.shade500,
+                                          color: isSelected ? AppTheme.brandColor : secondaryTextColor,
                                         ),
                                       ),
                                     ],
@@ -495,7 +511,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                 if (isSelected)
                                   const Icon(Icons.check_circle, color: AppTheme.brandColor, size: 22)
                                 else
-                                  Icon(Icons.circle_outlined, color: Colors.grey.shade300, size: 22),
+                                  Icon(Icons.circle_outlined, color: theme.dividerColor, size: 22),
                               ],
                             ),
                           ),
@@ -522,8 +538,8 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                   }
                 },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.black,
-              disabledBackgroundColor: Colors.grey.shade300,
+              backgroundColor: AppTheme.brandColor,
+              disabledBackgroundColor: theme.dividerColor.withValues(alpha: 0.5),
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -542,12 +558,12 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: Colors.grey.shade300),
+                side: BorderSide(color: theme.dividerColor),
               ),
             ),
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
             ),
           ),
         ],

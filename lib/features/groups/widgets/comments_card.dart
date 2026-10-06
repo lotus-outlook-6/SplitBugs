@@ -203,15 +203,24 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
     final myBase64 = StorageService.getString('user_pfp_base64');
     final myColor = StorageService.getString('user_pfp_color');
 
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(
-          color: Color(0xFFE5E7EB),
+        border: Border.all(
+          color: theme.dividerColor,
           width: 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -232,12 +241,12 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.onSurface,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                   Icon(
                     _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    color: Colors.grey.shade600,
+                    color: theme.textTheme.bodySmall?.color ?? Colors.grey.shade600,
                   ),
                 ],
               ),
@@ -389,10 +398,10 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                                                           const EdgeInsets.only(left: 44, bottom: 4),
                                                       child: Text(
                                                         '$displayName   $timeStr',
-                                                        style: const TextStyle(
+                                                        style: TextStyle(
                                                           fontSize: 12,
                                                           fontWeight: FontWeight.w500,
-                                                          color: Color(0xFF6B7280),
+                                                          color: theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                                                         ),
                                                       ),
                                                     ),
@@ -413,14 +422,17 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                                                             padding: const EdgeInsets.symmetric(
                                                                 horizontal: 18, vertical: 12),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFFF3F4F6),
+                                                              color: theme.brightness == Brightness.dark
+                                                                  ? theme.colorScheme.surface
+                                                                  : theme.scaffoldBackgroundColor,
                                                               borderRadius:
                                                                   BorderRadius.circular(20),
+                                                              border: Border.all(color: theme.dividerColor),
                                                             ),
                                                             child: Text(
                                                               comment.text,
-                                                              style: const TextStyle(
-                                                                color: Color(0xFF1F2937),
+                                                              style: TextStyle(
+                                                                color: theme.colorScheme.onSurface,
                                                                 fontSize: 15,
                                                                 fontWeight: FontWeight.w400,
                                                               ),
@@ -444,7 +456,7 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                         padding: const EdgeInsets.all(20),
                         child: Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
+                            border: Border.all(color: theme.dividerColor),
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: Row(
@@ -463,9 +475,10 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
                                   keyboardType: TextInputType.text,
                                   textCapitalization: TextCapitalization.sentences,
                                   textInputAction: TextInputAction.send,
+                                  style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
                                   decoration: InputDecoration(
                                     hintText: 'Add a comment...',
-                                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
+                                    hintStyle: TextStyle(color: theme.textTheme.bodySmall?.color ?? Colors.grey.shade400, fontSize: 15),
                                     filled: false,
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(vertical: 12),

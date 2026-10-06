@@ -282,6 +282,8 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
       }
     }
 
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
     if (totalOwedByMe > 0.01) {
       return RichText(
         text: TextSpan(
@@ -289,7 +291,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
           style: GoogleFonts.plusJakartaSans(
             fontSize: 20,
             fontWeight: FontWeight.w500,
-            color: const Color(0xFF171717),
+            color: onSurface,
             height: 1.4,
           ),
           children: [
@@ -307,7 +309,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
           style: GoogleFonts.plusJakartaSans(
             fontSize: 20,
             fontWeight: FontWeight.w500,
-            color: const Color(0xFF171717),
+            color: onSurface,
             height: 1.4, // 28px line height
           ),
           children: [
@@ -325,13 +327,14 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
       style: GoogleFonts.plusJakartaSans(
         fontSize: 20,
         fontWeight: FontWeight.w500,
-        color: const Color(0xFF171717),
+        color: onSurface,
         height: 1.4,
       ),
     );
   }
 
   Widget _buildGroupCard(BuildContext context, GroupModel group, Color onSurface, Color secondary) {
+    final theme = Theme.of(context);
     final hasPending = BalancesCard.calculatePairwiseDebts(group, '').isNotEmpty;
     bool isExpired = false;
     int daysLeft = 0;
@@ -352,9 +355,9 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
       tappable: false,
       closedElevation: 0,
       openElevation: 0,
-      closedColor: Theme.of(context).scaffoldBackgroundColor,
-      openColor: Theme.of(context).scaffoldBackgroundColor,
-      middleColor: Theme.of(context).scaffoldBackgroundColor,
+      closedColor: theme.cardColor,
+      openColor: theme.scaffoldBackgroundColor,
+      middleColor: theme.scaffoldBackgroundColor,
       closedShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
@@ -375,9 +378,12 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
           behavior: HitTestBehavior.opaque,
           child: Container(
             decoration: BoxDecoration(
-              color: groupColor.withValues(alpha: 0.03),
+              color: Color.alphaBlend(groupColor.withValues(alpha: 0.04), theme.cardColor),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: groupColor.withValues(alpha: 0.1), width: 1),
+              border: Border.all(
+                color: Color.alphaBlend(groupColor.withValues(alpha: 0.22), theme.dividerColor),
+                width: 1,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.02),

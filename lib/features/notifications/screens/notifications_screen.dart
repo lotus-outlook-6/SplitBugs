@@ -8,8 +8,11 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280);
+
     return Container(
-      color: Colors.white,
+      color: theme.scaffoldBackgroundColor,
       width: double.infinity,
       height: double.infinity,
       child: Column(
@@ -19,7 +22,7 @@ class NotificationsScreen extends StatelessWidget {
           SafeArea(
             bottom: false,
             child: Container(
-              color: Colors.white,
+              color: theme.scaffoldBackgroundColor,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -37,7 +40,7 @@ class NotificationsScreen extends StatelessWidget {
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 24,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1F1F1F),
+                                  color: theme.colorScheme.onSurface,
                                 ),
                               ),
                             ),
@@ -48,13 +51,13 @@ class NotificationsScreen extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.grey.withValues(alpha: 0.3),
+                                color: theme.dividerColor,
                                 width: 1,
                               ),
                             ),
                             child: IconButton(
-                              icon: const Icon(Icons.close,
-                                  color: Color(0xFF1F1F1F), size: 24),
+                              icon: Icon(Icons.close,
+                                  color: theme.colorScheme.onSurface, size: 24),
                               onPressed: onClose,
                               splashRadius: 22,
                             ),
@@ -64,7 +67,7 @@ class NotificationsScreen extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    color: Colors.grey.withValues(alpha: 0.2),
+                    color: theme.dividerColor,
                     height: 1.0,
                   ),
                 ],
@@ -87,14 +90,14 @@ class NotificationsScreen extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 24,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF1F1F1F),
+                      color: theme.colorScheme.onSurface,
                       letterSpacing: -0.5,
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
                 DashedBorderContainer(
-                  color: Colors.grey.withValues(alpha: 0.4),
+                  color: theme.dividerColor,
                   strokeWidth: 1.5,
                   borderRadius: 16.0,
                   dashPattern: const [6.0, 4.0],
@@ -107,7 +110,7 @@ class NotificationsScreen extends StatelessWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF6B7280),
+                        color: secondaryTextColor,
                       ),
                     ),
                   ),

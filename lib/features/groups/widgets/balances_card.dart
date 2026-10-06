@@ -93,7 +93,8 @@ class BalancesCard extends StatelessWidget {
     return cleaned.isNotEmpty ? cleaned : '₹';
   }
 
-  Widget _buildDebtRow(Debt debt, String currentUserName, String currency) {
+  Widget _buildDebtRow(BuildContext context, Debt debt, String currentUserName, String currency) {
+    final theme = Theme.of(context);
     final isOwedToMe = debt.to == currentUserName;
     final doIOwe = debt.from == currentUserName;
 
@@ -116,7 +117,9 @@ class BalancesCard extends StatelessWidget {
       avatarBg = const Color(0xFFD1FAE5);
       avatarText = const Color(0xFF059669);
       amountColor = const Color(0xFF059669);
-      rowBg = const Color(0xFFF0FDF4);
+      rowBg = theme.brightness == Brightness.dark
+          ? const Color(0xFF064E3B).withValues(alpha: 0.25)
+          : const Color(0xFFF0FDF4);
     } else if (doIOwe) {
       final creditor = debt.to.replaceAll('(You)', '').trim();
       initial = creditor.isNotEmpty ? creditor[0].toUpperCase() : '?';
@@ -125,16 +128,18 @@ class BalancesCard extends StatelessWidget {
       avatarBg = const Color(0xFFFEE2E2);
       avatarText = const Color(0xFFDC2626);
       amountColor = const Color(0xFFDC2626);
-      rowBg = const Color(0xFFFFF5F5);
+      rowBg = theme.brightness == Brightness.dark
+          ? const Color(0xFF7F1D1D).withValues(alpha: 0.25)
+          : const Color(0xFFFFF5F5);
     } else {
       final debtor = debt.from.replaceAll('(You)', '').trim();
       final creditor = debt.to.replaceAll('(You)', '').trim();
       initial = debtor.isNotEmpty ? debtor[0].toUpperCase() : '?';
       nameLabel = debtor;
       subLabel = 'owes $creditor';
-      avatarBg = const Color(0xFFF3F4F6);
-      avatarText = const Color(0xFF6B7280);
-      amountColor = const Color(0xFF6B7280);
+      avatarBg = theme.colorScheme.surface;
+      avatarText = theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280);
+      amountColor = theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280);
       rowBg = Colors.transparent;
     }
 
@@ -169,7 +174,7 @@ class BalancesCard extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
-                    color: const Color(0xFF171717),
+                    color: theme.colorScheme.onSurface,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -181,7 +186,7 @@ class BalancesCard extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w400,
                       fontSize: 12,
-                      color: const Color(0xFF9CA3AF),
+                      color: theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF),
                     ),
                   ),
                 ],
@@ -203,8 +208,10 @@ class BalancesCard extends StatelessWidget {
   }
 
   void _showAllBalancesBottomSheet(BuildContext context, List<Debt> allDebts, String currentUserName) {
+    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
+      backgroundColor: theme.cardColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -215,7 +222,7 @@ class BalancesCard extends StatelessWidget {
             bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
           child: SafeArea(
-            child: Container(
+            child: SizedBox(
               height: MediaQuery.of(context).size.height * 0.7,
               child: ScaffoldMessenger(
                 child: Scaffold(
@@ -229,15 +236,19 @@ class BalancesCard extends StatelessWidget {
                           height: 4,
                           margin: const EdgeInsets.only(top: 12, bottom: 8),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
+                            color: theme.dividerColor,
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Outstanding Balances',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Expanded(
@@ -245,7 +256,7 @@ class BalancesCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 24),
                           itemCount: allDebts.length,
                           itemBuilder: (context, index) {
-                            return _buildDebtRow(allDebts[index], currentUserName, group.currency);
+                            return _buildDebtRow(context, allDebts[index], currentUserName, group.currency);
                           },
                         ),
                       ),
@@ -262,6 +273,7 @@ class BalancesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final myName = StorageService.getString('user_name');
     final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
     final currentUserName = group.members.firstWhere(
@@ -276,9 +288,16 @@ class BalancesCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: theme.dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +310,7 @@ class BalancesCard extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF171717),
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -303,7 +322,7 @@ class BalancesCard extends StatelessWidget {
               child: Text(
                 'All settled up! 🎉',
                 style: GoogleFonts.plusJakartaSans(
-                  color: const Color(0xFF9CA3AF),
+                  color: theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF),
                   fontSize: 14,
                   height: 20 / 14,
                 ),
@@ -314,7 +333,7 @@ class BalancesCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: displayedDebts
-                    .map((debt) => _buildDebtRow(debt, currentUserName, group.currency))
+                    .map((debt) => _buildDebtRow(context, debt, currentUserName, group.currency))
                     .toList(),
               ),
             ),
@@ -336,17 +355,17 @@ class BalancesCard extends StatelessWidget {
                             Text(
                               'Show all balances',
                               style: GoogleFonts.plusJakartaSans(
-                                color: const Color(0xFF4B5563),
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                                 fontWeight: FontWeight.w400,
                                 fontSize: 14,
                                 height: 20 / 14,
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(
+                            Icon(
                               Icons.keyboard_arrow_down_rounded,
                               size: 18,
-                              color: Color(0xFF4B5563),
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                             ),
                           ],
                         ),

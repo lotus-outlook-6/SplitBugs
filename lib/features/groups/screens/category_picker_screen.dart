@@ -38,11 +38,16 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
     final filtered = _filteredCategories;
 
     return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: theme.cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       clipBehavior: Clip.antiAlias,
       child: Container(
@@ -56,15 +61,15 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.grey),
+                    icon: Icon(Icons.arrow_back, color: secondaryTextColor),
                     onPressed: () => Navigator.pop(context),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _searchController,
-                      cursorColor: Colors.black87,
+                      cursorColor: theme.colorScheme.primary,
                       onChanged: (val) => setState(() => _searchQuery = val),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Search or select a category',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -74,16 +79,16 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
                         focusedErrorBorder: InputBorder.none,
                         filled: false,
                         fillColor: Colors.transparent,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                        hintStyle: TextStyle(color: Colors.grey, fontSize: 16),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                        hintStyle: TextStyle(color: secondaryTextColor, fontSize: 16),
                       ),
-                      style: const TextStyle(fontSize: 16, color: Color(0xFF1F1F1F)),
+                      style: TextStyle(fontSize: 16, color: theme.colorScheme.onSurface),
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFE5E7EB)),
+            Divider(height: 1, color: theme.dividerColor),
             
             // List of categories
             Expanded(
@@ -99,8 +104,8 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
                         padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                         child: Text(
                           category.name.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.grey,
+                          style: TextStyle(
+                            color: secondaryTextColor,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                             letterSpacing: 0.5,
@@ -126,9 +131,9 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
                                     const SizedBox(width: 16),
                                     Text(
                                       item.name,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16,
-                                        color: Colors.black87,
+                                        color: theme.colorScheme.onSurface,
                                         fontWeight: FontWeight.w400,
                                       ),
                                     ),

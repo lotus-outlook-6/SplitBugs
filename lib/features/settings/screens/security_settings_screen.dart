@@ -77,10 +77,16 @@ class _PasscodeDialogWidgetState extends State<_PasscodeDialogWidget> {
     Color themeColor = widget.turningOn ? const Color(0xFF6366F1) : const Color(0xFFF97316);
     Color buttonColor = widget.turningOn ? const Color(0xFF6366F1) : const Color(0xFFEF4444);
 
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+
     return AlertDialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: theme.cardColor,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: theme.dividerColor),
+      ),
       contentPadding: const EdgeInsets.all(24),
       content: SizedBox(
         width: 320,
@@ -103,9 +109,9 @@ class _PasscodeDialogWidgetState extends State<_PasscodeDialogWidget> {
               ),
             ),
             const SizedBox(height: 20),
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F))),
+            Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
             const SizedBox(height: 8),
-            Text(subtitle, style: TextStyle(fontSize: 13, color: Colors.grey.shade500), textAlign: TextAlign.center),
+            Text(subtitle, style: TextStyle(fontSize: 13, color: secondaryText), textAlign: TextAlign.center),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -123,12 +129,14 @@ class _PasscodeDialogWidgetState extends State<_PasscodeDialogWidget> {
                     keyboardType: TextInputType.number,
                     cursorHeight: 32,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(1)],
-                    style: GoogleFonts.plusJakartaSans(fontSize: 28, fontWeight: FontWeight.w800),
+                    style: GoogleFonts.plusJakartaSans(fontSize: 28, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
                     decoration: InputDecoration(
                       contentPadding: EdgeInsets.zero,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: themeColor, width: 1.5)),
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: theme.dividerColor)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: theme.dividerColor)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: themeColor, width: 2)),
                     ),
                   ),
                 );
@@ -142,9 +150,9 @@ class _PasscodeDialogWidgetState extends State<_PasscodeDialogWidget> {
                     onPressed: () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      side: BorderSide(color: theme.dividerColor),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      foregroundColor: const Color(0xFF1F1F1F),
+                      foregroundColor: theme.colorScheme.onSurface,
                     ),
                     child: const Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ),
@@ -187,13 +195,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   final LayerLink _autoLockLayerLink = LayerLink();
 
   Widget _buildCard({required Widget child, Color? borderColor, Color? backgroundColor}) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(24),
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.white,
+        color: backgroundColor ?? theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor ?? Colors.grey.withValues(alpha: 0.15)),
+        border: Border.all(color: borderColor ?? theme.dividerColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -207,22 +216,24 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   }
 
   Widget _buildPasswordField(String label) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF1F1F1F), fontWeight: FontWeight.w500)),
+        Text(label, style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         TextField(
           obscureText: true,
+          style: TextStyle(color: theme.colorScheme.onSurface),
           decoration: InputDecoration(
             hintText: '••••••••',
             hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 2),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppTheme.brandColor)),
             filled: true,
-            fillColor: const Color(0xFFF9FAFB),
+            fillColor: theme.colorScheme.surface,
           ),
         ),
       ],
@@ -230,13 +241,15 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   }
 
   Widget _buildChecklistItem(String text) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Icon(Icons.radio_button_unchecked, size: 16, color: Colors.grey.shade400),
           const SizedBox(width: 8),
-          Text(text, style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+          Text(text, style: TextStyle(fontSize: 13, color: secondaryText)),
         ],
       ),
     );
@@ -253,14 +266,20 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
       barrierColor: Colors.black.withValues(alpha: 0.5),
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, anim1, anim2) {
+        final theme = Theme.of(context);
+        final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+
         return StatefulBuilder(
           builder: (context, setState) {
             final bool isButtonEnabled = deleteText == 'DELETE' && passwordText.isNotEmpty;
             
             return AlertDialog(
-              backgroundColor: Colors.white,
-              surfaceTintColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: theme.cardColor,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: theme.dividerColor),
+              ),
               contentPadding: const EdgeInsets.all(24),
           content: SizedBox(
             width: 400,
@@ -282,12 +301,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 const SizedBox(height: 20),
                 
                 // Title
-                const Text(
+                Text(
                   'Delete Account?',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F1F1F),
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -297,7 +316,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   'This will delete your profile and personal settings.',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey.shade500,
+                    color: secondaryText,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -307,10 +326,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 RichText(
                   textAlign: TextAlign.center,
                   text: TextSpan(
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.5),
-                    children: const [
-                      TextSpan(text: 'Note: ', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F))),
-                      TextSpan(text: 'Shared group data (like expenses and activity) is retained to preserve history for other members. If you create a new account with this email in the future, you will regain access to those shared records.'),
+                    style: TextStyle(fontSize: 13, color: secondaryText, height: 1.5),
+                    children: [
+                      TextSpan(text: 'Note: ', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+                      const TextSpan(text: 'Shared group data (like expenses and activity) is retained to preserve history for other members. If you create a new account with this email in the future, you will regain access to those shared records.'),
                     ],
                   ),
                 ),
@@ -320,7 +339,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 RichText(
                   textAlign: TextAlign.center,
                   text: TextSpan(
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                    style: TextStyle(fontSize: 13, color: secondaryText),
                     children: const [
                       TextSpan(text: 'Type '),
                       TextSpan(text: 'DELETE', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
@@ -334,7 +353,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 TextField(
                   onChanged: (val) => setState(() => deleteText = val),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[A-Z]')),
                   ],
@@ -342,6 +361,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     hintText: 'DELETE',
                     hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 4),
                     contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFFEF4444)),
@@ -362,21 +383,24 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 TextField(
                   onChanged: (val) => setState(() => passwordText = val),
                   obscureText: true,
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'Enter your password to confirm',
                     hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      borderSide: BorderSide(color: theme.dividerColor),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      borderSide: BorderSide(color: theme.dividerColor),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.4)),
+                      borderSide: BorderSide(color: theme.dividerColor),
                     ),
                   ),
                 ),
@@ -390,9 +414,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         onPressed: () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                          side: BorderSide(color: theme.dividerColor),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          foregroundColor: const Color(0xFF1F1F1F),
+                          foregroundColor: theme.colorScheme.onSurface,
                         ),
                         child: const Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       ),
@@ -465,11 +489,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         titleSpacing: 24,
         title: Row(
@@ -477,22 +504,22 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             Container(
               margin: const EdgeInsets.only(right: 4),
               decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.05),
+                color: theme.dividerColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
                   context.pop();
                 },
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Security',
               style: TextStyle(
-                color: Color(0xFF1F1F1F),
+                color: theme.colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
@@ -502,7 +529,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: Colors.grey.withValues(alpha: 0.2),
+            color: theme.dividerColor,
             height: 1.0,
           ),
         ),
@@ -517,7 +544,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Change Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F))),
+              Text('Change Password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
               const SizedBox(height: 20),
               _buildPasswordField('Current Password'),
               const SizedBox(height: 16),
@@ -560,11 +587,11 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('App PIN / Passcode Lock', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F))),
+                        Text('App PIN / Passcode Lock', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
                         const SizedBox(height: 4),
                         Text(
                           'Protect your financial data with a 4-digit PIN lock prompt when opening the app', 
-                          style: TextStyle(fontSize: 13, color: Colors.grey.shade500, height: 1.4),
+                          style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
                         ),
                       ],
                     ),
@@ -578,7 +605,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                     activeThumbColor: Colors.white,
                     activeTrackColor: const Color(0xFF6366F1), // Indigo color for active switch
                     inactiveThumbColor: Colors.white,
-                    inactiveTrackColor: Colors.grey.withValues(alpha: 0.3),
+                    inactiveTrackColor: theme.dividerColor,
                     trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
                   ),
                 ],
@@ -586,13 +613,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               if (_pinLock) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Divider(height: 1, color: Colors.grey.withValues(alpha: 0.15)),
+                  child: Divider(height: 1, color: theme.dividerColor),
                 ),
-                const Text('Auto-Lock Timer', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1F1F1F))),
+                Text('Auto-Lock Timer', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
                 const SizedBox(height: 4),
                 Text(
                   'Choose when SplitsBug automatically locks after inactivity',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 13, color: secondaryText),
                 ),
                 const SizedBox(height: 12),
                 
@@ -611,22 +638,22 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       height: 52,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: theme.cardColor,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: _isAutoLockDropdownOpen ? const Color(0xFF6366F1) : Colors.grey.withValues(alpha: 0.2),
+                          color: _isAutoLockDropdownOpen ? const Color(0xFF6366F1) : theme.dividerColor,
                           width: _isAutoLockDropdownOpen ? 1.5 : 1,
                         ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(_autoLockTimer, style: const TextStyle(fontSize: 15, color: Color(0xFF1F1F1F), fontWeight: FontWeight.w400)),
+                          Text(_autoLockTimer, style: TextStyle(fontSize: 15, color: theme.colorScheme.onSurface, fontWeight: FontWeight.w400)),
                           AnimatedRotation(
                             turns: _isAutoLockDropdownOpen ? 0.5 : 0.0,
                             duration: const Duration(milliseconds: 300),
                             curve: Curves.easeInOutCubic,
-                            child: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.black),
+                            child: Icon(Icons.keyboard_arrow_down, size: 20, color: theme.colorScheme.onSurface),
                           ),
                         ],
                       ),
@@ -643,11 +670,11 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Export Account Data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F))),
+              Text('Export Account Data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
               const SizedBox(height: 4),
               Text(
                 'Download a complete Excel archive of your personal profile, group memberships, and expense history.', 
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade500, height: 1.4),
+                style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
               ),
               const SizedBox(height: 20),
               SizedBox(
@@ -656,9 +683,9 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   icon: const Icon(Icons.file_download_outlined, size: 20),
                   label: const Text('Go to Data Export', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1F1F1F),
+                    foregroundColor: theme.colorScheme.onSurface,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: BorderSide(color: Colors.grey.withValues(alpha: 0.3)),
+                    side: BorderSide(color: theme.dividerColor),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                    onPressed: () {
@@ -681,7 +708,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               const SizedBox(height: 4),
               Text(
                 'Permanently delete your user profile and database records. This action cannot be undone and next login will be treated as a brand new account.', 
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.4),
+                style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
               ),
               const SizedBox(height: 20),
               SizedBox(
@@ -737,8 +764,8 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             child: Container(
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                color: theme.cardColor,
+                border: Border.all(color: theme.dividerColor),
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
@@ -772,14 +799,14 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
+                            color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.08) : Colors.transparent,
                           ),
                           child: Text(
                             option,
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                              color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1F1F1F),
+                              color: isSelected ? const Color(0xFF6366F1) : theme.colorScheme.onSurface,
                             ),
                           ),
                         ),

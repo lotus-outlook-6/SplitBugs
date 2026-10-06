@@ -98,12 +98,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       firstDate: DateTime(1900),
       lastDate: today,
       builder: (context, child) {
+        final theme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
               primary: AppTheme.brandColor,
               onPrimary: Colors.white,
-              onSurface: Colors.black,
             ),
           ),
           child: child!,
@@ -179,6 +179,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Widget _buildLabelRow(String label, {bool isLocked = false}) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -186,16 +189,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: Color(0xFF1F1F1F)),
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: theme.colorScheme.onSurface),
           ),
           if (isLocked)
             Row(
               children: [
-                Icon(Icons.lock_outline, size: 14, color: Colors.grey.shade500),
+                Icon(Icons.lock_outline, size: 14, color: secondaryText),
                 const SizedBox(width: 4),
                 Text(
                   'Locked',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: secondaryText),
                 ),
               ],
             ),
@@ -213,9 +216,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     Color? fillColor,
     String? hintText,
   }) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+    final effectiveFillColor = fillColor ?? theme.colorScheme.surface;
+
     return Container(
       decoration: BoxDecoration(
-        color: fillColor ?? Colors.white,
+        color: effectiveFillColor,
         borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
@@ -237,28 +244,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w400,
-              color: readOnly && onTap == null ? Colors.grey.shade500 : const Color(0xFF1F1F1F),
+              color: readOnly && onTap == null ? secondaryText : theme.colorScheme.onSurface,
             ),
             decoration: InputDecoration(
               prefixIcon: prefix,
               suffixIcon: suffix,
               hintText: hintText,
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15, fontWeight: FontWeight.w400),
+              hintStyle: TextStyle(color: secondaryText.withValues(alpha: 0.6), fontSize: 15, fontWeight: FontWeight.w400),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                borderSide: BorderSide(color: theme.dividerColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                borderSide: BorderSide(color: theme.dividerColor),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: readOnly ? Colors.grey.withValues(alpha: 0.2) : AppTheme.brandColor, width: readOnly ? 1 : 1.5),
+                borderSide: BorderSide(color: readOnly ? theme.dividerColor : AppTheme.brandColor, width: readOnly ? 1 : 1.5),
               ),
-              filled: fillColor != null,
-              fillColor: fillColor,
+              filled: true,
+              fillColor: effectiveFillColor,
             ),
           ),
         ),
@@ -268,11 +275,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+    final lockedFieldBg = theme.dividerColor.withValues(alpha: 0.12);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         titleSpacing: 24,
         title: Row(
@@ -280,22 +291,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             Container(
               margin: const EdgeInsets.only(right: 4),
               decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.05),
+                color: theme.dividerColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
                   context.pop();
                 },
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Edit Profile',
               style: TextStyle(
-                color: Color(0xFF1F1F1F),
+                color: theme.colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
@@ -305,7 +316,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: Colors.grey.withValues(alpha: 0.2),
+            color: theme.dividerColor,
             height: 1.0,
           ),
         ),
@@ -323,23 +334,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             themeColorHex: _themeColor,
             showCameraIcon: true,
             cameraMenuEntries: [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 1,
                 child: Row(
                   children: [
-                    Icon(Icons.upload_outlined, color: Colors.black87, size: 20),
-                    SizedBox(width: 12),
-                    Text('Upload Photo', style: TextStyle(color: Colors.black87, fontSize: 15)),
+                    Icon(Icons.upload_outlined, color: theme.colorScheme.onSurface, size: 20),
+                    const SizedBox(width: 12),
+                    Text('Upload Photo', style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 2,
                 child: Row(
                   children: [
-                    Icon(Icons.sync, color: Colors.black87, size: 20),
-                    SizedBox(width: 12),
-                    Text('Change Theme Color', style: TextStyle(color: Colors.black87, fontSize: 15)),
+                    Icon(Icons.sync, color: theme.colorScheme.onSurface, size: 20),
+                    const SizedBox(width: 12),
+                    Text('Change Theme Color', style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15)),
                   ],
                 ),
               ),
@@ -352,7 +363,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 12),
           Text(
             'JPEG and PNG only, max 3MB.',
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+            style: TextStyle(color: secondaryText, fontSize: 12),
           ),
           const SizedBox(height: 32),
 
@@ -368,7 +379,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _buildTextField(
                 controller: _emailController,
                 readOnly: true,
-                fillColor: const Color(0xFFF9FAFB),
+                fillColor: lockedFieldBg,
               ),
               const SizedBox(height: 20),
 
@@ -378,7 +389,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 readOnly: true,
                 onTap: () => _selectDate(context),
                 hintText: 'dd/mm/yyyy',
-                suffix: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade600, size: 20),
+                suffix: Icon(Icons.calendar_today_outlined, color: secondaryText, size: 20),
               ),
               const SizedBox(height: 20),
 
@@ -386,18 +397,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _buildTextField(
                 controller: _contactController,
                 readOnly: true,
-                fillColor: const Color(0xFFF9FAFB),
+                fillColor: lockedFieldBg,
                 hintText: 'XXXXXXXXXX',
                 prefix: IntrinsicHeight(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(width: 16),
-                      Text(_phonePrefix, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Colors.grey)),
+                      Text(_phonePrefix, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: secondaryText)),
                       const SizedBox(width: 4),
-                      Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.grey.shade400),
+                      Icon(Icons.keyboard_arrow_down, size: 16, color: secondaryText),
                       const SizedBox(width: 12),
-                      VerticalDivider(color: Colors.grey.withValues(alpha: 0.2), width: 1, indent: 12, endIndent: 12),
+                      VerticalDivider(color: theme.dividerColor, width: 1, indent: 12, endIndent: 12),
                       const SizedBox(width: 12),
                     ],
                   ),

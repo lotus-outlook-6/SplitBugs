@@ -126,6 +126,8 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
     final spaceBelow = screenHeight - (offset.dy + size.height);
     final openUpwards = spaceBelow < (menuHeight + 20);
 
+    final theme = Theme.of(this.context);
+
     setState(() {
       _isOpen = true;
     });
@@ -171,8 +173,8 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                     },
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                        color: theme.cardColor,
+                        border: Border.all(color: theme.dividerColor),
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
@@ -221,11 +223,11 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: isSelected
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
                                             color: isSelected
-                                                ? AppTheme.brandColor
-                                                : const Color(0xFF1F1F1F),
+                                              ? AppTheme.brandColor
+                                              : theme.colorScheme.onSurface,
                                           ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -254,6 +256,8 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     if (widget.customTriggerBuilder != null) {
       return CompositedTransformTarget(
         link: _layerLink,
@@ -276,10 +280,10 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
           height: widget.height,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.cardColor,
             borderRadius: effectiveRadius,
             border: Border.all(
-              color: _isOpen ? AppTheme.brandColor : Colors.grey.withValues(alpha: 0.2),
+              color: _isOpen ? AppTheme.brandColor : theme.dividerColor,
               width: _isOpen ? 1.5 : 1.0,
             ),
           ),
@@ -289,10 +293,10 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
               Expanded(
                 child: Text(
                   widget.itemLabel(widget.value),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    color: Color(0xFF1F1F1F),
+                    color: theme.colorScheme.onSurface,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -301,7 +305,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                 turns: _isOpen ? 0.5 : 0.0,
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeInOutCubic,
-                child: const Icon(Icons.keyboard_arrow_down, size: 20, color: Colors.black),
+                child: Icon(Icons.keyboard_arrow_down, size: 20, color: theme.colorScheme.onSurface),
               ),
             ],
           ),

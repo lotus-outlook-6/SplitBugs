@@ -217,8 +217,10 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
     Widget Function(Color color)? customIconBuilder,
     required Color activeColor,
   }) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
     final bool isSelected = _selectedType == type;
-    final Color iconColor = isSelected ? Colors.white : Colors.grey.shade600;
+    final Color iconColor = isSelected ? Colors.white : secondaryTextColor;
 
     return Expanded(
       child: GestureDetector(
@@ -232,10 +234,10 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.white,
+            color: isSelected ? activeColor : theme.cardColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? activeColor : Colors.grey.withValues(alpha: 0.2),
+              color: isSelected ? activeColor : theme.dividerColor,
               width: 1,
             ),
           ),
@@ -259,7 +261,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
               Text(
                 type,
                 style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey.shade600,
+                  color: isSelected ? Colors.white : secondaryTextColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -612,26 +614,26 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                                   child: TextField(
                                     controller: _startDateController,
                                     readOnly: true,
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface),
                                     decoration: InputDecoration(
                                       labelText: 'Start',
-                                      labelStyle: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w500),
+                                      labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.w500),
                                       floatingLabelBehavior: FloatingLabelBehavior.always,
-                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade600, size: 18),
+                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey.shade600, size: 18),
                                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                                       ),
                                       filled: true,
-                                      fillColor: Colors.white,
+                                      fillColor: Theme.of(context).cardColor,
                                       enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                                       ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                                      focusedBorder: const OutlineInputBorder(
+                                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                                        borderSide: BorderSide(color: AppTheme.brandColor, width: 1.5),
                                       ),
                                     ),
                                   ),
@@ -647,28 +649,28 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                                   child: TextField(
                                     controller: _endDateController,
                                     readOnly: true,
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface),
                                     decoration: InputDecoration(
                                       labelText: 'End',
-                                      labelStyle: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w500),
+                                      labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.w500),
                                       hintText: 'dd/mm/yyyy',
-                                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                                      hintStyle: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey.shade400, fontSize: 14),
                                       floatingLabelBehavior: FloatingLabelBehavior.always,
-                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Colors.grey.shade600, size: 18),
+                                      suffixIcon: Icon(Icons.calendar_today_outlined, color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey.shade600, size: 18),
                                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                                       ),
                                       filled: true,
-                                      fillColor: Colors.white,
+                                      fillColor: Theme.of(context).cardColor,
                                       enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                                        borderSide: BorderSide(color: Theme.of(context).dividerColor),
                                       ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.5),
+                                      focusedBorder: const OutlineInputBorder(
+                                        borderRadius: BorderRadius.all(Radius.circular(12)),
+                                        borderSide: BorderSide(color: AppTheme.brandColor, width: 1.5),
                                       ),
                                     ),
                                   ),
@@ -785,8 +787,8 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isMe ? const Color(0xFF1F1F1F) : Colors.white,
-                  border: isMe ? null : Border.all(color: Colors.grey.shade300, width: 1),
+                  color: isMe ? Theme.of(context).colorScheme.onSurface : Theme.of(context).cardColor,
+                  border: isMe ? null : Border.all(color: Theme.of(context).dividerColor, width: 1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -795,7 +797,9 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                     Text(
                       member,
                       style: TextStyle(
-                        color: isMe ? Colors.white : Colors.black87, 
+                        color: isMe
+                            ? (Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white)
+                            : Theme.of(context).colorScheme.onSurface, 
                         fontSize: 13, 
                         fontWeight: FontWeight.w500
                       ),
@@ -807,10 +811,10 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                         child: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade200,
+                            color: Theme.of(context).dividerColor.withValues(alpha: 0.5),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.close, size: 12, color: Colors.black54),
+                          child: Icon(Icons.close, size: 12, color: Theme.of(context).colorScheme.onSurface),
                         ),
                       ),
                     ],
@@ -831,7 +835,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              Text('Currency', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 12),
 
               CompositedTransformTarget(
@@ -846,9 +850,9 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                     height: 52,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).cardColor,
                       border: Border.all(
-                        color: _isCurrencyDropdownOpen ? AppTheme.brandColor : Colors.grey.withValues(alpha: 0.2),
+                        color: _isCurrencyDropdownOpen ? AppTheme.brandColor : Theme.of(context).dividerColor,
                         width: _isCurrencyDropdownOpen ? 1.5 : 1,
                       ),
                       borderRadius: BorderRadius.circular(8),
@@ -858,13 +862,13 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                       children: [
                         Text(
                           _selectedCurrency,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Color(0xFF1F1F1F)),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface),
                         ),
                         AnimatedRotation(
                           turns: _isCurrencyDropdownOpen ? 0.5 : 0.0,
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeInOutCubic,
-                          child: const Icon(Icons.keyboard_arrow_down, color: Colors.black, size: 20),
+                          child: Icon(Icons.keyboard_arrow_down, color: Theme.of(context).colorScheme.onSurface, size: 20),
                         ),
                       ],
                     ),
@@ -909,8 +913,8 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                      color: Theme.of(context).cardColor,
+                      border: Border.all(color: Theme.of(context).dividerColor),
                       borderRadius: BorderRadius.circular(8),
                       boxShadow: [
                         BoxShadow(
@@ -946,7 +950,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                    color: isSelected ? AppTheme.brandColor : const Color(0xFF1F1F1F),
+                                    color: isSelected ? AppTheme.brandColor : Theme.of(context).colorScheme.onSurface,
                                   ),
                                 ),
                               ),

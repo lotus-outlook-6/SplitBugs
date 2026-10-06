@@ -52,6 +52,8 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF);
     const double iconBoxWidth = 64.0;
     const double barHeight = 40.0;
 
@@ -63,6 +65,9 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
           isFocused: _isFocused,
           brandColor: AppTheme.brandColor,
           iconBoxWidth: iconBoxWidth,
+          fillColor: theme.cardColor,
+          iconBoxFill: theme.colorScheme.surface,
+          dividerColor: theme.dividerColor,
         ),
         child: Row(
           children: [
@@ -77,9 +82,9 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                   cursorColor: AppTheme.brandColor,
                   cursorHeight: 18,
                   textAlignVertical: TextAlignVertical.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF1F1F1F),
+                    color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w400,
                   ),
                   textInputAction: TextInputAction.search,
@@ -90,10 +95,10 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                   onSubmitted: (val) {
                     widget.onSubmitted?.call(val);
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Search',
                     hintStyle: TextStyle(
-                      color: Color(0xFF9CA3AF),
+                      color: secondaryTextColor,
                       fontSize: 15,
                       fontWeight: FontWeight.w400,
                     ),
@@ -104,7 +109,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                     errorBorder: InputBorder.none,
                     filled: false,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
               ),
@@ -119,9 +124,9 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                   height: 34,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFF3F4F6),
+                    color: theme.scaffoldBackgroundColor,
                     border: Border.all(
-                      color: const Color(0xFFE5E7EB),
+                      color: theme.dividerColor,
                       width: 1.0,
                     ),
                   ),
@@ -135,17 +140,17 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                       highlightShape: BoxShape.circle,
                       radius: 18,
                       customBorder: const CircleBorder(),
-                      hoverColor: Colors.black.withValues(alpha: 0.12),
-                      splashColor: Colors.black.withValues(alpha: 0.18),
+                      hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                      splashColor: theme.colorScheme.onSurface.withValues(alpha: 0.12),
                       onTap: () {
                         _controller.clear();
                         widget.onChanged?.call('');
                         widget.onCancel();
                       },
-                      child: const Center(
+                      child: Center(
                         child: Icon(
                           Icons.close,
-                          color: Color(0xFF1F1F1F),
+                          color: theme.colorScheme.onSurface,
                           size: 18,
                         ),
                       ),
@@ -154,7 +159,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                 ),
               ),
             ),
-            // Search icon button section with light gray background
+            // Search icon button section
             SizedBox(
               width: iconBoxWidth,
               height: barHeight,
@@ -169,10 +174,10 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                     topRight: Radius.circular(100),
                     bottomRight: Radius.circular(100),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
                       Icons.search,
-                      color: Color(0xFF374151),
+                      color: theme.colorScheme.onSurface,
                       size: 20,
                     ),
                   ),
@@ -190,11 +195,17 @@ class _SearchBarPainter extends CustomPainter {
   final bool isFocused;
   final Color brandColor;
   final double iconBoxWidth;
+  final Color fillColor;
+  final Color iconBoxFill;
+  final Color dividerColor;
 
   _SearchBarPainter({
     required this.isFocused,
     required this.brandColor,
     required this.iconBoxWidth,
+    required this.fillColor,
+    required this.iconBoxFill,
+    required this.dividerColor,
   });
 
   @override
@@ -214,7 +225,7 @@ class _SearchBarPainter extends CustomPainter {
       true,
     );
 
-    // 2. Draw the Right Icon Box (Light grey background with rounded right cap)
+    // 2. Draw the Right Icon Box
     final RRect rightRRect = RRect.fromRectAndCorners(
       Rect.fromLTWH(splitX, 0, iconBoxWidth, size.height),
       topRight: Radius.circular(radius),
@@ -222,11 +233,11 @@ class _SearchBarPainter extends CustomPainter {
     );
 
     final Paint rightFill = Paint()
-      ..color = const Color(0xFFF9FAFB)
+      ..color = iconBoxFill
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rightRRect, rightFill);
 
-    // 3. Draw the Left Text Field Box (White background with rounded left cap)
+    // 3. Draw the Left Text Field Box
     final RRect leftRRect = RRect.fromRectAndCorners(
       Rect.fromLTWH(0, 0, splitX, size.height),
       topLeft: Radius.circular(radius),
@@ -234,20 +245,19 @@ class _SearchBarPainter extends CustomPainter {
     );
 
     final Paint leftFill = Paint()
-      ..color = Colors.white
+      ..color = fillColor
       ..style = PaintingStyle.fill;
     canvas.drawRRect(leftRRect, leftFill);
 
     // 4. Subtle vertical dividing line between left and right sections
     final Paint dividerPaint = Paint()
-      ..color = const Color(0xFFE5E7EB)
+      ..color = dividerColor
       ..strokeWidth = 1.0;
     canvas.drawLine(Offset(splitX, 0), Offset(splitX, size.height), dividerPaint);
 
-    // 5. Draw border around the ENTIRE pill (including search button):
-    // Thin purple stroke (1.2px) if focused, subtle grey (1.0px) if unfocused
+    // 5. Draw border around the ENTIRE pill
     final Paint pillStroke = Paint()
-      ..color = isFocused ? brandColor : const Color(0xFFE5E7EB)
+      ..color = isFocused ? brandColor : dividerColor
       ..strokeWidth = isFocused ? 1.2 : 1.0
       ..style = PaintingStyle.stroke;
     canvas.drawRRect(fullPill, pillStroke);
@@ -257,6 +267,9 @@ class _SearchBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _SearchBarPainter oldDelegate) {
     return oldDelegate.isFocused != isFocused ||
         oldDelegate.brandColor != brandColor ||
-        oldDelegate.iconBoxWidth != iconBoxWidth;
+        oldDelegate.iconBoxWidth != iconBoxWidth ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.iconBoxFill != iconBoxFill ||
+        oldDelegate.dividerColor != dividerColor;
   }
 }

@@ -40,6 +40,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -47,9 +49,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         right: 24,
         top: 24,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: theme.dividerColor),
+          left: BorderSide(color: theme.dividerColor),
+          right: BorderSide(color: theme.dividerColor),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -58,12 +65,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Add an expense',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
               IconButton(
-                icon: const Icon(Icons.close),
+                icon: Icon(Icons.close, color: theme.colorScheme.onSurface),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -71,9 +82,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _descriptionController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Description (e.g., Dinner)',
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: theme.dividerColor),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: theme.dividerColor),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -82,10 +100,14 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade400),
-                  borderRadius: BorderRadius.circular(4),
+                  color: theme.colorScheme.surface,
+                  border: Border.all(color: theme.dividerColor),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(widget.group.currency.split(' ').first),
+                child: Text(
+                  widget.group.currency.split(' ').first,
+                  style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(

@@ -63,19 +63,19 @@ class _ActivityCardState extends State<ActivityCard> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 msg,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
-                  color: Color(0xFF6B7280),
+                  color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -91,12 +91,12 @@ class _ActivityCardState extends State<ActivityCard> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        side: BorderSide(color: Colors.grey.shade300),
+                        side: BorderSide(color: Theme.of(context).dividerColor),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Cancel',
                         style: TextStyle(
-                          color: Colors.black,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -175,10 +175,10 @@ class _ActivityCardState extends State<ActivityCard> {
             children: [
               Text(
                 payments.length > 1 ? 'Delete Payments?' : 'Delete Payment?',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -187,9 +187,9 @@ class _ActivityCardState extends State<ActivityCard> {
                 payments.length > 1 
                     ? 'Are you sure you want to delete all ${payments.length} payments? This will update balances for everyone involved.'
                     : 'Are you sure you want to delete this payment? This will update balances for everyone involved.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
-                  color: Color(0xFF6B7280),
+                  color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -204,15 +204,15 @@ class _ActivityCardState extends State<ActivityCard> {
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: Color(0xFFE5E7EB)),
+                          side: BorderSide(color: Theme.of(context).dividerColor),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Cancel',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Colors.black,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -278,13 +278,21 @@ class _ActivityCardState extends State<ActivityCard> {
       displayItems.add(currentPaymentGroup);
     }
 
-    return Material(
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Color(0xFFE5E7EB)),
+        border: Border.all(color: theme.dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -293,35 +301,35 @@ class _ActivityCardState extends State<ActivityCard> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Activity',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF111827),
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 if (expenses.isNotEmpty)
                   Text(
                     DateFormat('MMMM yyyy').format(expenses.first.date).toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF6B7280),
+                      color: theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                       letterSpacing: 0.6,
                     ),
                   ),
               ],
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+          Divider(height: 1, thickness: 1, color: theme.dividerColor),
           if (expenses.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 36),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
               child: Center(
                 child: Text(
                   'No expenses yet. Add one above!',
-                  style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 15),
+                  style: TextStyle(color: theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF), fontSize: 15),
                 ),
               ),
             )
@@ -331,10 +339,10 @@ class _ActivityCardState extends State<ActivityCard> {
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               itemCount: displayItems.length,
-              separatorBuilder: (context, index) => const Divider(
+              separatorBuilder: (context, index) => Divider(
                 height: 1,
                 thickness: 1,
-                color: Color(0xFFF3F4F6),
+                color: theme.dividerColor,
               ),
               itemBuilder: (context, index) {
                 final item = displayItems[index];
@@ -617,20 +625,20 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                         expense.date.month == 9
                             ? 'SEPT'
                             : DateFormat('MMM').format(expense.date).toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF6B7280),
+                          color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                           letterSpacing: 0.4,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         expense.date.day.toString(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
+                          color: Theme.of(context).colorScheme.onSurface,
                           height: 1.1,
                         ),
                       ),
@@ -644,7 +652,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                   size: 22,
                   containerSize: 44,
                   borderRadius: 10,
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 const SizedBox(width: 14),
                 // Middle: Description & Paid Info (matching Image 2)
@@ -659,34 +667,34 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                           children: [
                             Text(
                               expense.description,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF111827),
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 4),
                             RichText(
                               text: TextSpan(
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: Color(0xFF4B5563),
+                                  color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF4B5563),
                                   fontFamily: 'Inter',
                                 ),
                                 children: [
                                   TextSpan(
                                     text: expense.paidBy.replaceAll('(You)', '').trim(),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w400,
-                                      color: Color(0xFF374151),
+                                      color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                     ),
                                   ),
                                   const TextSpan(text: ' paid '),
                                   TextSpan(
                                     text: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w400,
-                                      color: Color(0xFF374151),
+                                      color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                     ),
                                   ),
                                 ],
@@ -708,9 +716,9 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                             child: Text(
                               splitMembersStr,
                               textAlign: TextAlign.right,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF6B7280),
+                                color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                                 height: 1.3,
                               ),
                             ),
@@ -718,10 +726,10 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                           const SizedBox(height: 4),
                           RotationTransition(
                             turns: _rotationAnimation,
-                            child: const Icon(
+                            child: Icon(
                               Icons.keyboard_arrow_down_rounded,
                               size: 20,
-                              color: Color(0xFF6B7280),
+                              color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                             ),
                           ),
                         ],
@@ -744,9 +752,9 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
               padding: const EdgeInsets.symmetric(horizontal: 20).copyWith(bottom: 16),
               child: Column(
                 children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16, bottom: 12),
-                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 12),
+                      child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
                     ),
                     ...expense.splits.entries.map((split) {
                       return Padding(
@@ -756,17 +764,17 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                           children: [
                             Text(
                               split.key,
-                              style: const TextStyle(
-                                color: Color(0xFF374151),
+                              style: TextStyle(
+                                color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                 fontWeight: FontWeight.w400,
                                 fontSize: 15,
                               ),
                             ),
                             Text(
                               '$currencySymbol${split.value.toStringAsFixed(2)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF111827),
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontSize: 15,
                               ),
                             ),
@@ -774,9 +782,9 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                         ),
                       );
                     }),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12, bottom: 6),
-                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 6),
+                      child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
@@ -1081,20 +1089,20 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                         latestDate.month == 9
                             ? 'SEPT'
                             : DateFormat('MMM').format(latestDate).toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF6B7280),
+                          color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                           letterSpacing: 0.4,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         latestDate.day.toString(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
+                          color: Theme.of(context).colorScheme.onSurface,
                           height: 1.1,
                         ),
                       ),
@@ -1108,7 +1116,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                   decoration: BoxDecoration(
                     color: const Color(0xFFD1FAE5),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: Theme.of(context).dividerColor),
                   ),
                   child: const Center(
                     child: Icon(Icons.check_circle, color: Color(0xFF10B981), size: 24),
@@ -1126,18 +1134,18 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                           children: [
                             Text(
                               paymentCount > 1 ? 'Payments Settled' : 'Payment Settled',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF111827),
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 4),
                             RichText(
                               text: TextSpan(
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: Color(0xFF4B5563),
+                                  color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF4B5563),
                                   fontFamily: 'Inter',
                                 ),
                                 children: [
@@ -1145,9 +1153,9 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                                     text: paymentCount > 1 
                                         ? '$paymentCount payments totaling '
                                         : 'Totaling ',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w400,
-                                      color: Color(0xFF374151),
+                                      color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                     ),
                                   ),
                                   TextSpan(
@@ -1171,10 +1179,10 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                           const SizedBox(height: 20),
                           RotationTransition(
                             turns: _rotationAnimation,
-                            child: const Icon(
+                            child: Icon(
                               Icons.keyboard_arrow_down_rounded,
                               size: 20,
-                              color: Color(0xFF6B7280),
+                              color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                             ),
                           ),
                         ],
@@ -1195,9 +1203,9 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
               padding: const EdgeInsets.symmetric(horizontal: 20).copyWith(bottom: 16),
               child: Column(
                 children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16, bottom: 12),
-                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 12),
+                      child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
                     ),
                     ...widget.payments.map((payment) {
                       final paidBy = payment.paidBy.replaceAll('(You)', '').trim();
@@ -1210,8 +1218,8 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                             Expanded(
                               child: Text(
                                 '$paidBy paid $splitTo',
-                                style: const TextStyle(
-                                  color: Color(0xFF374151),
+                                style: TextStyle(
+                                  color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                   fontWeight: FontWeight.w400,
                                   fontSize: 15,
                                 ),
@@ -1221,9 +1229,9 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                               children: [
                                 Text(
                                   '${widget.currencySymbol}${payment.amount.toStringAsFixed(2)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w500,
-                                    color: Color(0xFF111827),
+                                    color: Theme.of(context).colorScheme.onSurface,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -1242,9 +1250,9 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                         ),
                       );
                     }).toList(),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12, bottom: 8),
-                      child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 8),
+                      child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
                     ),
                     Align(
                       alignment: Alignment.centerRight,

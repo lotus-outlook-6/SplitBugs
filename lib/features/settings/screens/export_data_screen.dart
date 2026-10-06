@@ -12,19 +12,23 @@ class ExportDataScreen extends StatefulWidget {
 class _ExportDataScreenState extends State<ExportDataScreen> {
   bool _isRequested = false;
 
-  Widget _buildDataCategory({
+  Widget _buildDataCategory(
+    BuildContext context, {
     required IconData icon,
     required Color iconColor,
     required Color iconBackgroundColor,
     required String title,
     required String description,
   }) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade500;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+        color: theme.cardColor,
+        border: Border.all(color: theme.dividerColor),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -45,12 +49,12 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1F1F1F)),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500, height: 1.4),
+                  style: TextStyle(fontSize: 13, color: secondaryTextColor, height: 1.4),
                 ),
               ],
             ),
@@ -62,11 +66,14 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade500;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         titleSpacing: 24,
         title: Row(
@@ -74,22 +81,22 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
             Container(
               margin: const EdgeInsets.only(right: 4),
               decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.05),
+                color: theme.dividerColor.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF1F1F1F), size: 24),
+                icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
                   context.pop();
                 },
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               'Export Account Data',
               style: TextStyle(
-                color: Color(0xFF1F1F1F),
+                color: theme.colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
@@ -99,7 +106,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
-            color: Colors.grey.withValues(alpha: 0.2),
+            color: theme.dividerColor,
             height: 1.0,
           ),
         ),
@@ -111,8 +118,9 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
             // Top Card
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: theme.cardColor,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: theme.dividerColor),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.03),
@@ -150,17 +158,18 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Your Personal Data Archive',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1F1F1F)),
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
                           ),
                           const SizedBox(height: 12),
                           Text(
                             'SplitsBug allows you to download all information associated with your account from the moment you joined. Your data is compiled into a structured Excel archive for your records.',
-                            style: TextStyle(fontSize: 14, color: Colors.grey.shade500, height: 1.5),
+                            style: TextStyle(fontSize: 14, color: secondaryTextColor, height: 1.5),
                           ),
                           const SizedBox(height: 24),
                           _buildDataCategory(
+                            context,
                             icon: Icons.person_outline,
                             iconColor: const Color(0xFF2196F3),
                             iconBackgroundColor: const Color(0xFFE3F2FD),
@@ -168,6 +177,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                             description: 'Name, Email, Profile Picture, Phone, DOB, and Settings.',
                           ),
                           _buildDataCategory(
+                            context,
                             icon: Icons.people_outline,
                             iconColor: const Color(0xFF9C27B0),
                             iconBackgroundColor: const Color(0xFFF3E5F5),
@@ -175,6 +185,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                             description: 'Group Names, Descriptions, Member Lists, Roles, and Currencies.',
                           ),
                           _buildDataCategory(
+                            context,
                             icon: Icons.credit_card_outlined,
                             iconColor: const Color(0xFF4CAF50),
                             iconBackgroundColor: const Color(0xFFE8F5E9),
@@ -194,8 +205,9 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: theme.cardColor,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: theme.dividerColor),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.03),
@@ -212,7 +224,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Colors.grey.shade500,
+                      color: secondaryTextColor,
                       letterSpacing: 1.2,
                     ),
                   ),
@@ -232,14 +244,14 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                           },
                           activeColor: AppTheme.brandColor,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          side: BorderSide(color: Colors.grey.shade400, width: 1.5),
+                          side: BorderSide(color: theme.dividerColor, width: 1.5),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'I request my complete account data to be exported and sent to my registered email address.',
-                          style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.4),
+                          style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurface, height: 1.4),
                         ),
                       ),
                     ],

@@ -47,11 +47,29 @@ class AppTheme {
         onError: Colors.white,
         surface: surface,
         onSurface: primaryText,
+        surfaceContainer: cardBg,
         surfaceContainerHighest: cardBg,
+        outline: border,
+        outlineVariant: divider,
       ),
       scaffoldBackgroundColor: scaffoldBg,
       cardColor: cardBg,
       dividerColor: divider,
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: border),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       textTheme: _textTheme(primaryText, secondaryText),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -91,7 +109,7 @@ class AppTheme {
         color: cardBg,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: border),
         ),
       ),
@@ -113,13 +131,13 @@ class AppTheme {
   // ─── Light Cream ──────────────────────────────────────────────────────────
   static ThemeData get lightCream => _buildTheme(
         brightness: Brightness.light,
-        scaffoldBg: const Color(0xFFFAF6EE),
-        surface: const Color(0xFFFDF9F0),
-        cardBg: const Color(0xFFFDF9F0),
-        primaryText: const Color(0xFF3B2F1E),
-        secondaryText: const Color(0xFF8A7E6A),
-        border: const Color(0xFFDDD0B4),
-        divider: const Color(0xFFDDD0B4),
+        scaffoldBg: const Color(0xFFF5EEDB), // Warm light cream canvas
+        surface: const Color(0xFFFFFDF8),    // Warm ivory container surface
+        cardBg: const Color(0xFFFFFDF8),     // Warm ivory card
+        primaryText: const Color(0xFF2E2415),// Deep warm espresso text
+        secondaryText: const Color(0xFF7D705C), // Warm muted text
+        border: const Color(0xFFDECFA8),    // Distinct warm outline so cards pop crisply
+        divider: const Color(0xFFEADBCE),   // Warm subtle divider
       );
 
   // ─── Dark Grey ────────────────────────────────────────────────────────────
@@ -138,8 +156,8 @@ class AppTheme {
   static ThemeData get darkAmoled => _buildTheme(
         brightness: Brightness.dark,
         scaffoldBg: Colors.black,
-        surface: const Color(0xFF0A0A0A),
-        cardBg: const Color(0xFF111111),
+        surface: const Color(0xFF0D0D0D),
+        cardBg: const Color(0xFF141414),
         primaryText: const Color(0xFFF4F4F5),
         secondaryText: const Color(0xFF71717A),
         border: const Color(0xFF27272A),
