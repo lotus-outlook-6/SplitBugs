@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/router/app_router.dart';
@@ -25,6 +26,18 @@ void main() async {
   );
 }
 
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
+}
+
 class SplitsbugApp extends StatelessWidget {
   const SplitsbugApp({super.key});
 
@@ -44,6 +57,7 @@ class SplitsbugApp extends StatelessWidget {
             themeAnimationDuration: const Duration(milliseconds: 500),
             themeAnimationCurve: Curves.easeInOutCubic,
             routerConfig: appRouter,
+            scrollBehavior: const AppScrollBehavior(),
             debugShowCheckedModeBanner: false,
           );
         }
@@ -60,6 +74,7 @@ class SplitsbugApp extends StatelessWidget {
           themeAnimationDuration: const Duration(milliseconds: 500),
           themeAnimationCurve: Curves.easeInOutCubic,
           routerConfig: appRouter,
+          scrollBehavior: const AppScrollBehavior(),
           debugShowCheckedModeBanner: false,
         );
       },

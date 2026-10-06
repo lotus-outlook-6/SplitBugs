@@ -8,11 +8,12 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    return Container(
       color: Colors.white,
-      elevation: 8,
-      shadowColor: Colors.black.withValues(alpha: 0.15),
+      width: double.infinity,
+      height: double.infinity,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header
           SafeArea(

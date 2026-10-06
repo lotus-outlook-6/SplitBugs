@@ -12,10 +12,7 @@ class GroupsProvider with ChangeNotifier {
   List<GroupModel> _groups = [];
   String _searchQuery = '';
 
-  List<GroupModel> get groups {
-    _sortGroups();
-    return _groups;
-  }
+  List<GroupModel> get groups => _groups;
 
   String get searchQuery => _searchQuery;
 
@@ -35,6 +32,13 @@ class GroupsProvider with ChangeNotifier {
 
   void _sortGroups() {
     _groups.sort((a, b) => b.latestActivity.compareTo(a.latestActivity));
+  }
+
+  /// Sorts groups by latest activity upon manual pull-to-refresh
+  Future<void> refreshAndSortGroups() async {
+    _sortGroups();
+    notifyListeners();
+    await _saveGroups();
   }
 
   List<GroupModel> get filteredGroups {
@@ -161,7 +165,6 @@ class GroupsProvider with ChangeNotifier {
       lastActivityAt: now,
     );
     _groups.insert(0, newGroup);
-    _sortGroups();
     notifyListeners();
     await _saveGroups();
   }
@@ -171,7 +174,6 @@ class GroupsProvider with ChangeNotifier {
     if (index != -1) {
       _groups = List.from(_groups);
       _groups[index] = group.copyWith(lastActivityAt: DateTime.now());
-      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }
@@ -216,7 +218,7 @@ class GroupsProvider with ChangeNotifier {
         payeeName: isPayment ? payee : null,
       );
       
-      _sortGroups();
+      // Update in place without reordering; groups only reorder upon manual pull-to-refresh
       notifyListeners();
       await _saveGroups();
     }
@@ -235,7 +237,6 @@ class GroupsProvider with ChangeNotifier {
       
       activityProvider.removeActivityByExpenseId(expenseId);
       
-      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }
@@ -262,7 +263,6 @@ class GroupsProvider with ChangeNotifier {
         extraData: comment.text,
       );
       
-      _sortGroups();
       notifyListeners();
       await _saveGroups();
     }

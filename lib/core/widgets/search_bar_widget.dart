@@ -52,7 +52,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    const double iconBoxWidth = 52.0;
+    const double iconBoxWidth = 64.0;
     const double barHeight = 40.0;
 
     return SizedBox(
@@ -109,7 +109,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                 ),
               ),
             ),
-            // Close (X) button with generous hitbox and the exact look as previously
+            // Close (X) button positioned directly above previous screen's search button
             SizedBox(
               width: 44,
               height: barHeight,
@@ -153,14 +153,6 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                   ),
                 ),
               ),
-            ),
-            // Crisp 1px vertical divider
-            Container(
-              width: 1,
-              height: double.infinity,
-              color: _isFocused
-                  ? AppTheme.brandColor.withValues(alpha: 0.3)
-                  : const Color(0xFFE5E7EB),
             ),
             // Search icon button section with light gray background
             SizedBox(
@@ -234,12 +226,6 @@ class _SearchBarPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rightRRect, rightFill);
 
-    final Paint rightStroke = Paint()
-      ..color = const Color(0xFFE5E7EB)
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-    canvas.drawRRect(rightRRect, rightStroke);
-
     // 3. Draw the Left Text Field Box (White background with rounded left cap)
     final RRect leftRRect = RRect.fromRectAndCorners(
       Rect.fromLTWH(0, 0, splitX, size.height),
@@ -252,16 +238,25 @@ class _SearchBarPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
     canvas.drawRRect(leftRRect, leftFill);
 
-    // 4. Draw Left Text Field Border (Purple if focused, subtle grey if unfocused)
-    final Paint leftStroke = Paint()
+    // 4. Subtle vertical dividing line between left and right sections
+    final Paint dividerPaint = Paint()
+      ..color = const Color(0xFFE5E7EB)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(Offset(splitX, 0), Offset(splitX, size.height), dividerPaint);
+
+    // 5. Draw border around the ENTIRE pill (including search button):
+    // Thin purple stroke (1.2px) if focused, subtle grey (1.0px) if unfocused
+    final Paint pillStroke = Paint()
       ..color = isFocused ? brandColor : const Color(0xFFE5E7EB)
-      ..strokeWidth = isFocused ? 2.0 : 1.0
+      ..strokeWidth = isFocused ? 1.2 : 1.0
       ..style = PaintingStyle.stroke;
-    canvas.drawRRect(leftRRect, leftStroke);
+    canvas.drawRRect(fullPill, pillStroke);
   }
 
   @override
   bool shouldRepaint(covariant _SearchBarPainter oldDelegate) {
-    return oldDelegate.isFocused != isFocused || oldDelegate.brandColor != brandColor;
+    return oldDelegate.isFocused != isFocused ||
+        oldDelegate.brandColor != brandColor ||
+        oldDelegate.iconBoxWidth != iconBoxWidth;
   }
 }

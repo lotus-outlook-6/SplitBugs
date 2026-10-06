@@ -74,6 +74,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   late final AnimationController _notifController;
+  late final AnimationController _notifMorphController;
   late final AnimationController _createGroupController;
   late final Animation<double> _createGroupAnimation;
 
@@ -93,6 +94,12 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         }
       }
     });
+
+    _notifMorphController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+      value: 1.0,
+    );
 
     _createGroupController = AnimationController(
       vsync: this,
@@ -115,6 +122,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     }
     _toastEntry = null;
     _notifController.dispose();
+    _notifMorphController.dispose();
     _createGroupController.dispose();
     super.dispose();
   }
@@ -164,6 +172,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       _isNotificationsOpen = true;
       _showNotificationsPanel = true;
     });
+    _notifMorphController.animateTo(
+      0.0,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOutCubic,
+    );
     _notifController.animateTo(
       1.0,
       duration: const Duration(milliseconds: 320),
@@ -176,6 +189,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     setState(() {
       _isNotificationsOpen = false;
     });
+    _notifMorphController.animateTo(
+      1.0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOutCubic,
+    );
     _notifController.animateTo(
       0.0,
       duration: const Duration(milliseconds: 280),
@@ -284,6 +302,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               children: [
               // Main content (AppBar + Tab content)
               Positioned.fill(
+                key: const ValueKey('main_content_layer'),
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (notification) {
                     if (widget.navigationShell.currentIndex == 1 &&
@@ -326,22 +345,32 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                         },
                         onVerticalDragUpdate: (details) {
                           if (_isCreatingGroup || _isSearching) return;
-                          final delta = details.primaryDelta ?? 0;
-                          final screenHeight = MediaQuery.of(context).size.height;
-                          final dragDelta = delta / screenHeight;
-                          final newVal = (_notifController.value + dragDelta).clamp(0.0, 1.0);
-                          _notifController.value = newVal;
-                          if (newVal > 0.25 && !_isNotificationsOpen) {
+                          if (constraints.maxHeight <= 0) return;
+                          // Bottom of panel directly tracks user finger with zero gap
+                          final fingerY = details.globalPosition.dy;
+                          final progress = (fingerY / constraints.maxHeight).clamp(0.0, 1.0);
+                          _notifController.value = progress;
+                          if (progress >= 0.75 && !_isNotificationsOpen) {
                             setState(() => _isNotificationsOpen = true);
-                          } else if (newVal <= 0.25 && _isNotificationsOpen) {
+                            _notifMorphController.animateTo(
+                              0.0,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeInOutCubic,
+                            );
+                          } else if (progress < 0.75 && _isNotificationsOpen) {
                             setState(() => _isNotificationsOpen = false);
+                            _notifMorphController.animateTo(
+                              1.0,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeInOutCubic,
+                            );
                           }
                         },
                         onVerticalDragEnd: (details) {
                           if (_isCreatingGroup || _isSearching) return;
                           final velocity = details.primaryVelocity ?? 0;
-                          // If 25% or less was dragged, or if flung upward, it goes up (wont open)
-                          if (_notifController.value <= 0.25 || velocity < -200) {
+                          // If less than 75% was dragged, or if flung upward, it goes up (wont open)
+                          if (_notifController.value < 0.75 || velocity < -200) {
                             _closeNotifications();
                           } else {
                             _openNotifications();
@@ -349,7 +378,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                         },
                         onVerticalDragCancel: () {
                           if (_isCreatingGroup || _isSearching) return;
-                          if (_notifController.value <= 0.25) {
+                          if (_notifController.value < 0.75) {
                             _closeNotifications();
                           } else {
                             _openNotifications();
@@ -384,15 +413,15 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 ),
               ),
 
-              // 2. Notifications Panel Overlay (True SLIDE animation sliding in from top)
+              // 2. Notifications Panel Overlay (True Slide animation from top)
               if (_showNotificationsPanel)
                 Positioned.fill(
+                  key: const ValueKey('notifications_overlay_layer'),
                   child: AnimatedBuilder(
                     animation: _notifController,
                     builder: (context, child) {
                       if (_notifController.value <= 0.0) return const SizedBox.shrink();
-                      final screenHeight = MediaQuery.of(context).size.height;
-                      final slideOffset = -screenHeight * (1.0 - _notifController.value);
+                      final slideOffset = -constraints.maxHeight * (1.0 - _notifController.value);
                       return Stack(
                         clipBehavior: Clip.none,
                         children: [
@@ -404,7 +433,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                           ),
                           if (_notifController.value < 1.0)
                             Positioned(
-                              top: screenHeight + slideOffset,
+                              top: constraints.maxHeight + slideOffset,
                               left: 0,
                               right: 0,
                               height: 16,
@@ -415,7 +444,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: [
-                                        Colors.black.withValues(alpha: 0.18),
+                                        Colors.black.withValues(alpha: 0.16),
                                         Colors.transparent,
                                       ],
                                     ),
@@ -429,15 +458,25 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onVerticalDragUpdate: (details) {
+                        if (constraints.maxHeight <= 0) return;
                         final delta = details.primaryDelta ?? 0;
-                        final screenHeight = MediaQuery.of(context).size.height;
-                        final dragDelta = delta / screenHeight;
-                        final newVal = (_notifController.value + dragDelta).clamp(0.0, 1.0);
-                        _notifController.value = newVal;
-                        if (newVal < 0.75 && _isNotificationsOpen) {
+                        final dragDelta = delta / constraints.maxHeight;
+                        final newProgress = (_notifController.value + dragDelta).clamp(0.0, 1.0);
+                        _notifController.value = newProgress;
+                        if (newProgress < 0.75 && _isNotificationsOpen) {
                           setState(() => _isNotificationsOpen = false);
-                        } else if (newVal >= 0.75 && !_isNotificationsOpen) {
+                          _notifMorphController.animateTo(
+                            1.0,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeInOutCubic,
+                          );
+                        } else if (newProgress >= 0.75 && !_isNotificationsOpen) {
                           setState(() => _isNotificationsOpen = true);
+                          _notifMorphController.animateTo(
+                            0.0,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeInOutCubic,
+                          );
                         }
                       },
                       onVerticalDragEnd: (details) {
@@ -465,6 +504,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               // 3. Revolutionary Circular Shockwave & Glow Reveal for Create Group
               if (_renderCreateGroup)
                 Positioned.fill(
+                  key: const ValueKey('create_group_overlay_layer'),
                   child: IgnorePointer(
                     ignoring: !_isCreatingGroup,
                     child: AnimatedBuilder(
@@ -525,6 +565,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
               // 4. Action Button (FAB) that stays in place at bottom: 16, right: 16
               Positioned(
+                key: const ValueKey('main_fab_positioned_layer'),
                 right: 16,
                 bottom: 16,
                 width: 56,
@@ -689,39 +730,50 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   Widget _buildFabIcon() {
     final isTick = _isCreatingGroup && _canSaveGroup;
+    final targetAct = (widget.navigationShell.currentIndex == 1 &&
+            !_isNotificationsOpen &&
+            !_isCreatingGroup)
+        ? 1.0
+        : 0.0;
 
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 380),
-      curve: Curves.easeInOutBack,
-      tween: Tween<double>(
-        end: _isNotificationsOpen ? 0.0 : 1.0,
-      ),
-      builder: (context, notifVal, _) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_notifMorphController, _createGroupController]),
+      builder: (context, _) {
+        final notifVal = _notifMorphController.value;
+        final rotateVal = _createGroupAnimation.value;
+
         return TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 380),
-          curve: Curves.easeInOutBack,
-          tween: Tween<double>(
-            end: (widget.navigationShell.currentIndex == 1 &&
-                    !_isNotificationsOpen &&
-                    !_isCreatingGroup)
-                ? 1.0
-                : 0.0,
-          ),
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeInOutCubic,
+          tween: Tween<double>(end: targetAct),
           builder: (context, actVal, _) {
+            final baseIcon = Transform.rotate(
+              angle: rotateVal * (math.pi / 4), // Smoothly rotates '+' 45 deg into 'X'
+              child: CustomChecklistIcon(
+                size: 24.0,
+                color: Colors.white,
+                progress: notifVal,
+                activityProgress: actVal,
+              ),
+            );
+
             return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
-              switchInCurve: Curves.easeOutBack,
-              switchOutCurve: Curves.easeInBack,
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
                 final childIsTick = child.key == const ValueKey('fab_tick');
                 return ScaleTransition(
-                  scale: animation,
+                  scale: Tween<double>(begin: 0.75, end: 1.0).animate(animation),
                   child: RotationTransition(
                     turns: Tween<double>(
-                      begin: childIsTick ? -0.15 : 0.15,
+                      begin: childIsTick ? -0.10 : 0.10,
                       end: 0.0,
                     ).animate(animation),
-                    child: child,
+                    child: FadeTransition(
+                      opacity: animation,
+                      child: child,
+                    ),
                   ),
                 );
               },
@@ -732,17 +784,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                       color: Colors.white,
                       size: 28,
                     )
-                  : AnimatedRotation(
+                  : KeyedSubtree(
                       key: const ValueKey('fab_morph_base'),
-                      turns: _isCreatingGroup ? 0.125 : 0.0,
-                      duration: const Duration(milliseconds: 380),
-                      curve: Curves.easeInOutBack,
-                      child: CustomChecklistIcon(
-                        size: 24.0,
-                        color: Colors.white,
-                        progress: notifVal,
-                        activityProgress: actVal,
-                      ),
+                      child: baseIcon,
                     ),
             );
           },

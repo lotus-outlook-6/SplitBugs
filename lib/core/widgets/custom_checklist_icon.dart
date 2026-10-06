@@ -68,7 +68,7 @@ class _CombinedMorphPainter extends CustomPainter {
   void _paintDoubleCheck(Canvas canvas, Size size, double p) {
     final scale = size.width / 24.0;
 
-    double lerp(double a, double b) => lerpDouble(a, b, p)!;
+    double lerp(double a, double b) => a + (b - a) * p;
 
     final paint = Paint()
       ..color = color
@@ -100,10 +100,10 @@ class _CombinedMorphPainter extends CustomPainter {
   void _paintFilterBars(Canvas canvas, Size size, double p) {
     final scale = size.width / 24.0;
 
-    double lerp(double a, double b) => lerpDouble(a, b, p)!;
+    double lerp(double a, double b) => a + (b - a) * p;
 
-    // Stroke width morphs from 2.4 (Filter icon) to 2.0 (Plus)
-    final strokeWidth = lerp(2.4, 2.0) * scale;
+    // Stroke width morphs from 2.2 (Filter icon) to 2.0 (Plus)
+    final strokeWidth = lerp(2.2, 2.0) * scale;
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -112,24 +112,24 @@ class _CombinedMorphPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
 
     // --- BAR 1 (Top wide filter line <-> Top half of vertical Plus) ---
-    // Filter Top: (4.0, 6.5) -> (20.0, 6.5) [longest line]
+    // Filter Top: (4.0, 7.0) -> (20.0, 7.0) [16px line, centered at x=12.0]
     // Plus Vertical Top: (12.0, 12.0) -> (12.0, 5.0)
-    final p1Start = Offset(lerp(4.0, 12.0), lerp(6.5, 12.0)) * scale;
-    final p1End = Offset(lerp(20.0, 12.0), lerp(6.5, 5.0)) * scale;
+    final p1Start = Offset(lerp(4.0, 12.0), lerp(7.0, 12.0)) * scale;
+    final p1End = Offset(lerp(20.0, 12.0), lerp(7.0, 5.0)) * scale;
     canvas.drawLine(p1Start, p1End, paint);
 
     // --- BAR 2 (Middle medium filter line <-> Horizontal line of Plus) ---
-    // Filter Middle: (7.0, 12.0) -> (17.0, 12.0) [medium line]
+    // Filter Middle: (6.5, 12.0) -> (17.5, 12.0) [11px line, centered at x=12.0]
     // Plus Horizontal: (5.0, 12.0) -> (19.0, 12.0)
-    final p2Start = Offset(lerp(7.0, 5.0), 12.0) * scale;
-    final p2End = Offset(lerp(17.0, 19.0), 12.0) * scale;
+    final p2Start = Offset(lerp(6.5, 5.0), 12.0) * scale;
+    final p2End = Offset(lerp(17.5, 19.0), 12.0) * scale;
     canvas.drawLine(p2Start, p2End, paint);
 
     // --- BAR 3 (Bottom short filter line <-> Bottom half of vertical Plus) ---
-    // Filter Bottom: (10.25, 17.5) -> (13.75, 17.5) [short pill]
+    // Filter Bottom: (9.0, 17.0) -> (15.0, 17.0) [6px line, centered at x=12.0]
     // Plus Vertical Bottom: (12.0, 12.0) -> (12.0, 19.0)
-    final p3Start = Offset(lerp(10.25, 12.0), lerp(17.5, 12.0)) * scale;
-    final p3End = Offset(lerp(13.75, 12.0), lerp(17.5, 19.0)) * scale;
+    final p3Start = Offset(lerp(9.0, 12.0), lerp(17.0, 12.0)) * scale;
+    final p3End = Offset(lerp(15.0, 12.0), lerp(17.0, 19.0)) * scale;
     canvas.drawLine(p3Start, p3End, paint);
   }
 
@@ -138,5 +138,124 @@ class _CombinedMorphPainter extends CustomPainter {
     return oldDelegate.color != color ||
         oldDelegate.progress != progress ||
         oldDelegate.activityProgress != activityProgress;
+  }
+}
+
+/// A perfectly level, horizontally centered 3-line filter icon with zero tilt or rotation.
+class CustomFilterIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const CustomFilterIcon({
+    super.key,
+    this.size = 24.0,
+    this.color = Colors.white,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _CustomFilterPainter(color: color),
+    );
+  }
+}
+
+class _CustomFilterPainter extends CustomPainter {
+  final Color color;
+
+  _CustomFilterPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 24.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2 * scale
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Line 1 (Top, longest): 16px wide, centered at x = 12.0
+    canvas.drawLine(
+      Offset(4.0 * scale, 7.0 * scale),
+      Offset(20.0 * scale, 7.0 * scale),
+      paint,
+    );
+
+    // Line 2 (Middle): 11px wide, centered at x = 12.0
+    canvas.drawLine(
+      Offset(6.5 * scale, 12.0 * scale),
+      Offset(17.5 * scale, 12.0 * scale),
+      paint,
+    );
+
+    // Line 3 (Bottom, shortest): 6px wide, centered at x = 12.0
+    canvas.drawLine(
+      Offset(9.0 * scale, 17.0 * scale),
+      Offset(15.0 * scale, 17.0 * scale),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CustomFilterPainter oldDelegate) {
+    return oldDelegate.color != color;
+  }
+}
+
+/// A crisp, balanced double checkmark (✓✓) for mark-as-read.
+class CustomDoubleCheckIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const CustomDoubleCheckIcon({
+    super.key,
+    this.size = 24.0,
+    this.color = Colors.white,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size(size, size),
+      painter: _CustomDoubleCheckPainter(color: color),
+    );
+  }
+}
+
+class _CustomDoubleCheckPainter extends CustomPainter {
+  final Color color;
+
+  _CustomDoubleCheckPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 24.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 * scale
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Check 1 (Left)
+    final check1 = Path()
+      ..moveTo(3.5 * scale, 12.5 * scale)
+      ..lineTo(8.0 * scale, 16.5 * scale)
+      ..lineTo(16.0 * scale, 8.0 * scale);
+    canvas.drawPath(check1, paint);
+
+    // Check 2 (Right)
+    final check2 = Path()
+      ..moveTo(8.5 * scale, 12.5 * scale)
+      ..lineTo(13.0 * scale, 16.5 * scale)
+      ..lineTo(21.0 * scale, 8.0 * scale);
+    canvas.drawPath(check2, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CustomDoubleCheckPainter oldDelegate) {
+    return oldDelegate.color != color;
   }
 }

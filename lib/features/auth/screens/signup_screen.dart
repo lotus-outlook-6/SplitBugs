@@ -30,6 +30,7 @@ class _SignupScreenState extends State<SignupScreen>
   late Animation<double> _accountAnimation;
   late Animation<double> _subtitleAnimation;
   late ScrollController _scrollController;
+  final GlobalKey _headingKey = GlobalKey();
   bool _isScrolled = false;
   bool _isPopping = false;
   bool _obscurePassword = true;
@@ -72,18 +73,22 @@ class _SignupScreenState extends State<SignupScreen>
     '@zoho.com',
   ];
 
+  void _onScroll() {
+    if (!mounted || !_scrollController.hasClients) return;
+    // The top bar title appears the moment "Create an account" scrolls out of view (offset >= 120)
+    final isScrolled = _scrollController.offset >= 120;
+    if (isScrolled != _isScrolled) {
+      setState(() {
+        _isScrolled = isScrolled;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      final isScrolled = _scrollController.hasClients && _scrollController.offset > 70;
-      if (isScrolled != _isScrolled) {
-        setState(() {
-          _isScrolled = isScrolled;
-        });
-      }
-    });
+    _scrollController.addListener(_onScroll);
 
     _animationController = AnimationController(
       vsync: this,
@@ -554,15 +559,21 @@ class _SignupScreenState extends State<SignupScreen>
               ),
             ),
           ),
-          title: AnimatedOpacity(
-            opacity: _isScrolled ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 200),
-            child: Text(
-              'Create an account',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
+          title: AnimatedSlide(
+            offset: _isScrolled ? Offset.zero : const Offset(0, 0.45),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: _isScrolled ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              child: Text(
+                'Create an account',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
           ),
@@ -626,6 +637,7 @@ class _SignupScreenState extends State<SignupScreen>
 
                     // Word-by-word slide-down animation for "Create an account"
                     Row(
+                      key: _headingKey,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         SlideTransition(

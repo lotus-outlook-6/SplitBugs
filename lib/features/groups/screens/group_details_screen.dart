@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -772,7 +773,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
       },
       child: CustomScrollView(
         controller: _scrollController,
-        physics: const ClampingScrollPhysics(),
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         slivers: [
           SliverPersistentHeader(
             pinned: true,
@@ -816,7 +817,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
                       parentScrollController: _scrollController,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  SizedBox(height: 56.0 + math.max(MediaQuery.paddingOf(context).bottom, 16.0)),
                 ],
               ),
             ),
