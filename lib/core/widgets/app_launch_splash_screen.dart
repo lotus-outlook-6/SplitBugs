@@ -7,11 +7,13 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 class AppLaunchSplashScreen extends StatefulWidget {
   final VoidCallback onStartZoom;
   final VoidCallback onZoomComplete;
+  final bool restrictSkipToLogo;
 
   const AppLaunchSplashScreen({
     super.key,
     required this.onStartZoom,
     required this.onZoomComplete,
+    this.restrictSkipToLogo = false,
   });
 
   @override
@@ -275,7 +277,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
               backgroundColor: theme.scaffoldBackgroundColor,
               body: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _triggerZoom, // Optional tap to fast-forward into app
+                onTap: widget.restrictSkipToLogo ? null : _triggerZoom, // Tap anywhere allowed only on fresh launch / refresh
                 child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
@@ -286,38 +288,42 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
 
                         // 1. Centered Pop-In Logo Badge (Zooming squircle during exit)
                         Center(
-                          child: Transform.scale(
-                            scale: scale,
-                            child: FadeTransition(
-                              opacity: _logoFadeAnim,
-                              child: Container(
-                                width: 104,
-                                height: 104,
-                                padding: const EdgeInsets.all(22),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface,
-                                  borderRadius: BorderRadius.circular(28 * cornerProgress),
-                                  border: Border.all(
-                                    color: theme.dividerColor.withValues(
-                                      alpha: (cornerProgress * 0.8).clamp(0.0, 1.0),
-                                    ),
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.05 * cornerProgress,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _triggerZoom,
+                            child: Transform.scale(
+                              scale: scale,
+                              child: FadeTransition(
+                                opacity: _logoFadeAnim,
+                                child: Container(
+                                  width: 104,
+                                  height: 104,
+                                  padding: const EdgeInsets.all(22),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.surface,
+                                    borderRadius: BorderRadius.circular(28 * cornerProgress),
+                                    border: Border.all(
+                                      color: theme.dividerColor.withValues(
+                                        alpha: (cornerProgress * 0.8).clamp(0.0, 1.0),
                                       ),
-                                      blurRadius: 24,
-                                      offset: const Offset(0, 8),
+                                      width: 1.5,
                                     ),
-                                  ],
-                                ),
-                                child: Opacity(
-                                  opacity: logoInnerOpacity.clamp(0.0, 1.0),
-                                  child: SvgPicture.asset(
-                                    'assets/images/logo-symbol.svg',
-                                    fit: BoxFit.contain,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.05 * cornerProgress,
+                                        ),
+                                        blurRadius: 24,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Opacity(
+                                    opacity: logoInnerOpacity.clamp(0.0, 1.0),
+                                    child: SvgPicture.asset(
+                                      'assets/images/logo-symbol.svg',
+                                      fit: BoxFit.contain,
+                                    ),
                                   ),
                                 ),
                               ),

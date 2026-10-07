@@ -18,6 +18,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 class MainScreen extends StatefulWidget {
   static bool hasFinishedInitialSplash = false;
+  static bool showSplashFromLogin = false;
   static final ValueNotifier<int> cardEntranceTrigger = ValueNotifier<int>(0);
 
   final StatefulNavigationShell navigationShell;
@@ -34,7 +35,8 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
-  bool _showSplash = !MainScreen.hasFinishedInitialSplash;
+  bool _showSplash = !MainScreen.hasFinishedInitialSplash || MainScreen.showSplashFromLogin;
+  bool _isSplashFromLogin = MainScreen.showSplashFromLogin;
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
@@ -81,6 +83,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _isSplashFromLogin = MainScreen.showSplashFromLogin;
+    if (_isSplashFromLogin) {
+      _showSplash = true;
+    }
     _notifController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
@@ -705,12 +711,18 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       ),
     );
 
+    if (MainScreen.showSplashFromLogin && !_showSplash) {
+      _showSplash = true;
+      _isSplashFromLogin = true;
+    }
+
     return Stack(
       children: [
         scaffold,
         if (_showSplash)
           Positioned.fill(
             child: AppLaunchSplashScreen(
+              restrictSkipToLogo: _isSplashFromLogin,
               onStartZoom: () {
                 MainScreen.cardEntranceTrigger.value++;
               },
@@ -719,6 +731,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   setState(() {
                     _showSplash = false;
                     MainScreen.hasFinishedInitialSplash = true;
+                    MainScreen.showSplashFromLogin = false;
+                    _isSplashFromLogin = false;
                   });
                 }
               },

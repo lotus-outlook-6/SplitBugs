@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
+import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -160,6 +161,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () async {
             await StorageService.setBool('is_logged_in', false);
             await StorageService.setBool('is_logged_out', true);
+            MainScreen.hasFinishedInitialSplash = false;
+            MainScreen.showSplashFromLogin = false;
             if (context.mounted) {
               context.go('/login');
             }

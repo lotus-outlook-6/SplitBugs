@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
+import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool animateLogo;
@@ -152,6 +153,9 @@ class _LoginScreenState extends State<LoginScreen>
       await StorageService.setBool('is_logged_in', true);
       await StorageService.setBool('has_logged_in_once', true);
       await StorageService.setBool('is_logged_out', false);
+
+      MainScreen.hasFinishedInitialSplash = false;
+      MainScreen.showSplashFromLogin = true;
 
       FocusScope.of(context).unfocus();
       TextInput.finishAutofillContext(shouldSave: true);
