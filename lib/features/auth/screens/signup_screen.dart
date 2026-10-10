@@ -627,7 +627,9 @@ class _SignupScreenState extends State<SignupScreen>
                           ],
                         ),
                         child: SvgPicture.asset(
-                          'assets/images/logo-symbol.svg',
+                          Theme.of(context).brightness == Brightness.dark
+                              ? 'assets/images/logo-symbol-dark.svg'
+                              : 'assets/images/logo-symbol.svg',
                           fit: BoxFit.contain,
                         ),
                       ),

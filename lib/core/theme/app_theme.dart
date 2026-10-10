@@ -37,6 +37,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      primaryColor: brandColor,
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: brandColor,

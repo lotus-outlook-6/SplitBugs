@@ -193,6 +193,8 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
+    final itemTextColor = theme.brightness == Brightness.dark ? Colors.white : Colors.black;
+    final itemHintColor = theme.brightness == Brightness.dark ? Colors.grey.shade400 : Colors.black54;
 
     return Dialog(
       backgroundColor: theme.cardColor,
@@ -217,7 +219,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface,
+                      color: itemTextColor,
                     ),
                   ),
                   IconButton(
@@ -234,7 +236,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
               // Description Section
               Text(
                 'Description',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
               ),
               const SizedBox(height: 8),
               Row(
@@ -283,9 +285,9 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                           fillColor: Colors.transparent,
                           contentPadding: EdgeInsets.zero,
                           isDense: true,
-                          hintStyle: TextStyle(color: secondaryTextColor, fontSize: 16),
+                          hintStyle: TextStyle(color: itemHintColor, fontSize: 16),
                         ),
-                        style: TextStyle(fontSize: 16, color: theme.colorScheme.onSurface),
+                        style: TextStyle(fontSize: 16, color: itemTextColor),
                       ),
                     ),
                   ),
@@ -296,7 +298,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
               // Amount Section
               Text(
                 'Amount',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
               ),
               const SizedBox(height: 8),
               Container(
@@ -325,14 +327,14 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                           children: [
                             Text(
                               _getCurrencySymbol(_selectedCurrency),
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: itemTextColor),
                             ),
                             const SizedBox(width: 4),
                             AnimatedRotation(
                               turns: isOpen ? 0.5 : 0.0,
                               duration: const Duration(milliseconds: 250),
                               curve: Curves.easeInOutCubic,
-                              child: Icon(Icons.keyboard_arrow_down, size: 20, color: theme.colorScheme.onSurface),
+                              child: Icon(Icons.keyboard_arrow_down, size: 20, color: itemTextColor),
                             ),
                           ],
                         ),
@@ -365,9 +367,9 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                             fillColor: Colors.transparent,
                             contentPadding: EdgeInsets.zero,
                             isDense: true,
-                            hintStyle: TextStyle(fontSize: 16, color: secondaryTextColor),
+                            hintStyle: TextStyle(fontSize: 16, color: itemHintColor),
                           ),
-                          style: TextStyle(fontSize: 16, color: theme.colorScheme.onSurface),
+                          style: TextStyle(fontSize: 16, color: itemTextColor),
                         ),
                       ),
                     ),
@@ -385,7 +387,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       children: [
                         Text(
                           'Paid by',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
                         ),
                         const SizedBox(height: 8),
                         CustomDropdownField<String>(
@@ -406,7 +408,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       children: [
                         Text(
                           'Split',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
                         ),
                         const SizedBox(height: 8),
                         CustomDropdownField<bool>(
@@ -440,7 +442,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                   children: [
                     Text(
                       'Split with:',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
                     ),
                     Visibility(
                       visible: !_isEqually,
@@ -551,8 +553,8 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                                 m.replaceAll(' (You)', ''), // Cleanup name for chips
                                 style: TextStyle(
                                   color: _isEqually
-                                      ? secondaryTextColor
-                                      : (isSelected ? (theme.brightness == Brightness.dark ? Colors.black : Colors.white) : secondaryTextColor),
+                                      ? itemTextColor
+                                      : (isSelected ? (theme.brightness == Brightness.dark ? Colors.black : Colors.white) : itemTextColor.withValues(alpha: 0.7)),
                                   fontWeight: FontWeight.w500,
                                   fontSize: 15,
                                 ),
@@ -587,7 +589,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                     child: Text(
                       'Cancel',
                       style: TextStyle(
-                        color: theme.colorScheme.onSurface,
+                        color: itemTextColor,
                         fontWeight: FontWeight.w500,
                         fontSize: 16,
                       ),

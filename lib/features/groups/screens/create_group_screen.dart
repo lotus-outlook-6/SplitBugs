@@ -177,12 +177,12 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
       firstDate: firstDate,
       lastDate: DateTime(2100),
       builder: (context, child) {
+        final theme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppTheme.brandColor, // header background color
-              onPrimary: Colors.white, // header text color
-              onSurface: Colors.black, // body text color
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
+              primary: AppTheme.brandColor,
+              onPrimary: Colors.white,
             ),
           ),
           child: child!,
@@ -527,7 +527,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+              Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -571,7 +571,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
               Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Add trip dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+            Text('Add trip dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             Switch(
               value: _isTripDatesEnabled,
               onChanged: (value) {
@@ -590,7 +590,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         const SizedBox(height: 4),
         Text(
           'Splitwise will remind friends to join, add expenses, and settle up.',
-          style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey.shade400, fontSize: 13),
         ),
         
         // Expandable Date Fields (Slides down smoothly from behind the top text)
@@ -698,7 +698,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF1F1F1F))),
+                  Text('Group members', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
                   Text(
                     '${_members.length}/100',
                     style: TextStyle(
@@ -721,17 +721,18 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                         onSubmitted: (_) => _addMember(),
                         textInputAction: TextInputAction.done,
                         enabled: _members.length < 100,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
                         decoration: InputDecoration(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                           hintText: _members.length >= 100 ? 'Member limit reached (100 max)' : 'Add a person by name...',
-                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                          hintStyle: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey.shade400, fontSize: 14),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                            borderSide: BorderSide(color: Theme.of(context).dividerColor),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                            borderSide: BorderSide(color: Theme.of(context).dividerColor),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -755,16 +756,20 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                       height: 48,
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                        border: Border.all(color: Theme.of(context).dividerColor),
                         borderRadius: BorderRadius.circular(8),
-                        color: _members.length >= 100 ? Colors.grey.shade200 : Colors.grey.shade50,
+                        color: _members.length >= 100 
+                            ? Theme.of(context).dividerColor.withValues(alpha: 0.3) 
+                            : Theme.of(context).cardColor,
                       ),
                       child: Center(
                         child: Text(
                           'Add',
                           style: TextStyle(
                             fontWeight: FontWeight.w500,
-                            color: _members.length >= 100 ? Colors.grey.shade400 : Colors.black87,
+                            color: _members.length >= 100 
+                                ? Theme.of(context).disabledColor 
+                                : Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),

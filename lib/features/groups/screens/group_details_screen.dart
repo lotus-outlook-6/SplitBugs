@@ -16,6 +16,7 @@ import 'package:splitsbug_app/features/groups/widgets/activity_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/comments_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/settle_up_dialog.dart';
+import 'package:splitsbug_app/features/groups/widgets/group_members_bottom_sheet.dart';
 
 class GroupDetailsScreen extends StatelessWidget {
   final String groupId;
@@ -35,159 +36,14 @@ class GroupDetailsScreen extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        String searchQuery = '';
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return Consumer<GroupsProvider>(
-              builder: (context, groupsProvider, child) {
-                final currentGroup = groupsProvider.groups.firstWhere((g) => g.id == group.id, orElse: () => group);
-                final displayedMembers = currentGroup.sortedMembers.where((member) {
-                  final isMe = member.endsWith('(You)');
-                  final displayName = isMe 
-                      ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
-                      : member;
-                  return displayName.toLowerCase().contains(searchQuery.toLowerCase());
-                }).toList();
-
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: SafeArea(
-                child: Container(
-                  height: MediaQuery.of(context).size.height * 0.7,
-                  child: ScaffoldMessenger(
-                    child: Scaffold(
-                      backgroundColor: Colors.transparent,
-                      body: Column(
-                    children: [
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          margin: const EdgeInsets.only(top: 12, bottom: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    const Text(
-                      'Group Members',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        onChanged: (value) {
-                          setState(() {
-                            searchQuery = value;
-                          });
-                        },
-                        decoration: InputDecoration(
-                          hintText: 'Search members...',
-                          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade400, width: 1.5)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Flexible(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        shrinkWrap: true,
-                        itemCount: displayedMembers.length,
-                        itemBuilder: (context, index) {
-                          final member = displayedMembers[index];
-                          final memberColor = ColorUtils.getColorForString(member);
-                          final isMe = member.endsWith('(You)');
-                          final displayName = isMe 
-                              ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
-                              : member;
-                          
-                          return Container(
-                            key: ValueKey(member),
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              leading: isMe 
-                                  ? UserAvatar(
-                                      radius: 20,
-                                      name: StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim(),
-                                      base64Image: StorageService.getString('user_pfp_base64'),
-                                      themeColorHex: StorageService.getString('user_pfp_color'),
-                                    )
-                                  : CircleAvatar(
-                                      backgroundColor: memberColor.withValues(alpha: 0.15),
-                                      child: Text(
-                                        member.isNotEmpty ? member[0].toUpperCase() : '?',
-                                        style: TextStyle(
-                                          color: memberColor,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                              title: Text(displayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                              subtitle: Text(
-                                member == currentGroup.members[0] ? 'Admin' : (currentGroup.roles[member] ?? 'Viewer'),
-                                style: TextStyle(color: Colors.grey.shade500, fontSize: 13)
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        'SETTLED UP',
-                                        style: TextStyle(fontSize: 10, color: Colors.grey.shade500, fontWeight: FontWeight.bold),
-                                      ),
-                                      const Text(
-                                        '₹0.00',
-                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                      ),
-                                    ],
-                                  ),
-                                  if (member != currentGroup.members[0]) ...[
-                                    IconButton(
-                                      icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
-                                      onPressed: () {
-                                        _showInviteMemberDialog(context, currentGroup, groupsProvider, member);
-                                      },
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-              },
-            );
-          },
+      builder: (bottomSheetContext) {
+        return GroupMembersBottomSheet(
+          group: group,
+          onInviteMember: (ctx, g, gp, m) => _showInviteMemberDialog(ctx, g, gp, m),
         );
       },
     );
@@ -599,12 +455,16 @@ class GroupDetailsScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.add_box_outlined, color: Colors.white, size: 18),
+                    Icon(
+                      Icons.add_box_outlined,
+                      color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       'Add Expense',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),

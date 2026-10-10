@@ -225,9 +225,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                                             fontWeight: isSelected
                                               ? FontWeight.w600
                                               : FontWeight.w400,
-                                            color: isSelected
-                                              ? AppTheme.brandColor
-                                              : theme.colorScheme.onSurface,
+                                            color: theme.brightness == Brightness.dark ? Colors.white : Colors.black,
                                           ),
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -296,7 +294,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    color: theme.colorScheme.onSurface,
+                    color: theme.brightness == Brightness.dark ? Colors.white : Colors.black,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -305,7 +303,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                 turns: _isOpen ? 0.5 : 0.0,
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeInOutCubic,
-                child: Icon(Icons.keyboard_arrow_down, size: 20, color: theme.colorScheme.onSurface),
+                child: Icon(Icons.keyboard_arrow_down, size: 20, color: theme.brightness == Brightness.dark ? Colors.white : Colors.black),
               ),
             ],
           ),

@@ -341,59 +341,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onVerticalDragStart: (details) {
-                          if (_isCreatingGroup || _isSearching) return;
-                          setState(() {
-                            _showNotificationsPanel = true;
-                          });
-                        },
-                        onVerticalDragUpdate: (details) {
-                          if (_isCreatingGroup || _isSearching) return;
-                          if (constraints.maxHeight <= 0) return;
-                          // Bottom of panel directly tracks user finger with zero gap
-                          final fingerY = details.globalPosition.dy;
-                          final progress = (fingerY / constraints.maxHeight).clamp(0.0, 1.0);
-                          _notifController.value = progress;
-                          if (progress >= 0.75 && !_isNotificationsOpen) {
-                            setState(() => _isNotificationsOpen = true);
-                            _notifMorphController.animateTo(
-                              0.0,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeInOutCubic,
-                            );
-                          } else if (progress < 0.75 && _isNotificationsOpen) {
-                            setState(() => _isNotificationsOpen = false);
-                            _notifMorphController.animateTo(
-                              1.0,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeInOutCubic,
-                            );
-                          }
-                        },
-                        onVerticalDragEnd: (details) {
-                          if (_isCreatingGroup || _isSearching) return;
-                          final velocity = details.primaryVelocity ?? 0;
-                          // If less than 75% was dragged, or if flung upward, it goes up (wont open)
-                          if (_notifController.value < 0.75 || velocity < -200) {
-                            _closeNotifications();
-                          } else {
-                            _openNotifications();
-                          }
-                        },
-                        onVerticalDragCancel: () {
-                          if (_isCreatingGroup || _isSearching) return;
-                          if (_notifController.value < 0.75) {
-                            _closeNotifications();
-                          } else {
-                            _openNotifications();
-                          }
-                        },
-                        child: SafeArea(
-                          bottom: false,
-                          child: _buildAppBar(),
-                        ),
+                      SafeArea(
+                        bottom: false,
+                        child: _buildAppBar(constraints),
                       ),
                       Expanded(
                         child: PageTransitionSwitcher(
@@ -437,12 +387,27 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                               child: child,
                             ),
                           ),
-                          if (_notifController.value < 1.0)
+                          if (_notifController.value < 1.0) ...[
+                            // Subtle bottom separator edge line
+                            Positioned(
+                              top: constraints.maxHeight + slideOffset - 1,
+                              left: 0,
+                              right: 0,
+                              height: 1,
+                              child: IgnorePointer(
+                                child: Container(
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.08),
+                                ),
+                              ),
+                            ),
+                            // Grey light shadow in both theme colors
                             Positioned(
                               top: constraints.maxHeight + slideOffset,
                               left: 0,
                               right: 0,
-                              height: 16,
+                              height: 36,
                               child: IgnorePointer(
                                 child: Container(
                                   decoration: BoxDecoration(
@@ -450,7 +415,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
                                       colors: [
-                                        Colors.black.withValues(alpha: 0.16),
+                                        Theme.of(context).brightness == Brightness.dark
+                                            ? Colors.grey.shade400.withValues(alpha: 0.32)
+                                            : Colors.grey.shade700.withValues(alpha: 0.22),
                                         Colors.transparent,
                                       ],
                                     ),
@@ -458,6 +425,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       );
                     },
@@ -582,11 +550,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                   curve: Curves.easeInOut,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
+                      color: AppTheme.brandColor,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
+                          color: AppTheme.brandColor.withValues(alpha: 0.4),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -771,37 +739,22 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               ),
             );
 
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                final childIsTick = child.key == const ValueKey('fab_tick');
-                return ScaleTransition(
-                  scale: Tween<double>(begin: 0.75, end: 1.0).animate(animation),
-                  child: RotationTransition(
-                    turns: Tween<double>(
-                      begin: childIsTick ? -0.10 : 0.10,
-                      end: 0.0,
-                    ).animate(animation),
-                    child: FadeTransition(
-                      opacity: animation,
-                      child: child,
-                    ),
-                  ),
-                );
-              },
-              child: isTick
-                  ? const Icon(
-                      Icons.check_rounded,
-                      key: ValueKey('fab_tick'),
+            return TweenAnimationBuilder<double>(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeInOutCubic,
+              tween: Tween<double>(end: isTick ? 1.0 : 0.0),
+              builder: (context, tickProgress, _) {
+                if (tickProgress > 0.001) {
+                  return CustomPaint(
+                    size: const Size(24.0, 24.0),
+                    painter: _MorphXToTickPainter(
+                      progress: tickProgress,
                       color: Colors.white,
-                      size: 28,
-                    )
-                  : KeyedSubtree(
-                      key: const ValueKey('fab_morph_base'),
-                      child: baseIcon,
                     ),
+                  );
+                }
+                return baseIcon;
+              },
             );
           },
         );
@@ -854,19 +807,96 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAppBar() {
+  Widget _buildAppBar(BoxConstraints constraints) {
     Widget title;
     List<Widget> actions;
 
     switch (widget.navigationShell.currentIndex) {
       case 0:
-        title = SvgPicture.asset('assets/images/logo-symbol.svg', height: 22, key: const ValueKey('groups_title'));
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        title = Row(
+          key: const ValueKey('groups_title'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SvgPicture.asset(
+              isDark ? 'assets/images/logo-symbol-dark.svg' : 'assets/images/logo-symbol.svg',
+              height: 24,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'SplitBugs',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ],
+        );
         actions = [
           _buildActionIcon(Icons.search, onPressed: () { setState(() => _isSearching = true); }),
-          const SizedBox(width: 12),
-          _buildActionIcon(
-            Icons.notifications_none,
-            onPressed: _openNotifications,
+          const SizedBox(width: 6),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _openNotifications,
+            onVerticalDragStart: (details) {
+              if (_isCreatingGroup || _isSearching) return;
+              setState(() {
+                _showNotificationsPanel = true;
+              });
+            },
+            onVerticalDragUpdate: (details) {
+              if (_isCreatingGroup || _isSearching) return;
+              if (constraints.maxHeight <= 0) return;
+              // Bottom of panel directly tracks user finger with zero gap
+              final fingerY = details.globalPosition.dy;
+              final progress = (fingerY / constraints.maxHeight).clamp(0.0, 1.0);
+              _notifController.value = progress;
+              if (progress >= 0.20 && !_isNotificationsOpen) {
+                setState(() => _isNotificationsOpen = true);
+                _notifMorphController.animateTo(
+                  0.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOutCubic,
+                );
+              } else if (progress < 0.20 && _isNotificationsOpen) {
+                setState(() => _isNotificationsOpen = false);
+                _notifMorphController.animateTo(
+                  1.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOutCubic,
+                );
+              }
+            },
+            onVerticalDragEnd: (details) {
+              if (_isCreatingGroup || _isSearching) return;
+              final velocity = details.primaryVelocity ?? 0;
+              // If dragged down past 20% or flung downward, pull panel open; else close
+              if (_notifController.value >= 0.20 || velocity > 200) {
+                _openNotifications();
+              } else {
+                _closeNotifications();
+              }
+            },
+            onVerticalDragCancel: () {
+              if (_isCreatingGroup || _isSearching) return;
+              if (_notifController.value >= 0.20) {
+                _openNotifications();
+              } else {
+                _closeNotifications();
+              }
+            },
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.only(left: 6, right: 24),
+              alignment: Alignment.center,
+              child: _buildActionIcon(
+                Icons.notifications_none,
+                onPressed: _openNotifications,
+              ),
+            ),
           ),
         ];
         break;
@@ -942,7 +972,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                     )
                   : Padding(
                       key: ValueKey('normalAppBar_${widget.navigationShell.currentIndex}_main'),
-                      padding: const EdgeInsets.only(left: 24, right: 24),
+                      padding: EdgeInsets.only(
+                        left: 24,
+                        right: widget.navigationShell.currentIndex == 0 ? 0 : 24,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -1148,6 +1181,57 @@ class _CircularGlowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CircularGlowPainter oldDelegate) {
     return oldDelegate.fraction != fraction;
+  }
+}
+
+class _MorphXToTickPainter extends CustomPainter {
+  final double progress; // 0.0 = 'X', 1.0 = '✓' (Tick)
+  final Color color;
+
+  _MorphXToTickPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 24.0;
+    double lerp(double a, double b) => a + (b - a) * progress;
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 * scale
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Stroke 1: Top-Left to Bottom-Right in 'X' -> morphs to Left short leg of '✓'
+    // At t=0 ('X'): (7.05, 7.05) -> (16.95, 16.95)
+    // At t=1 ('✓'): (5.50, 12.00) -> (10.00, 16.50)
+    final start1 = Offset(lerp(7.05, 5.50), lerp(7.05, 12.00)) * scale;
+    final end1 = Offset(lerp(16.95, 10.00), lerp(16.95, 16.50)) * scale;
+
+    // Stroke 2: Bottom-Left to Top-Right in 'X' -> morphs to Right long leg of '✓'
+    // At t=0 ('X'): (7.05, 16.95) -> (16.95, 7.05)
+    // At t=1 ('✓'): (10.00, 16.50) -> (19.00, 7.50)
+    final start2 = Offset(lerp(7.05, 10.00), lerp(16.95, 16.50)) * scale;
+    final end2 = Offset(lerp(16.95, 19.00), lerp(7.05, 7.50)) * scale;
+
+    if (progress >= 0.98) {
+      final path = Path()
+        ..moveTo(start1.dx, start1.dy)
+        ..lineTo(end1.dx, end1.dy)
+        ..lineTo(end2.dx, end2.dy);
+      canvas.drawPath(path, paint);
+    } else {
+      canvas.drawLine(start1, end1, paint);
+      canvas.drawLine(start2, end2, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MorphXToTickPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }
 
