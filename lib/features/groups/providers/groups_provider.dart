@@ -185,7 +185,7 @@ class GroupsProvider with ChangeNotifier {
     await _saveGroups();
   }
 
-  Future<void> addExpense(String groupId, ExpenseModel expense, ActivityProvider activityProvider) async {
+  Future<void> addExpense(String groupId, ExpenseModel expense, ActivityProvider activityProvider, {bool isPayment = false}) async {
     final index = _groups.indexWhere((g) => g.id == groupId);
     if (index != -1) {
       final group = _groups[index];
@@ -198,24 +198,30 @@ class GroupsProvider with ChangeNotifier {
         lastActivityAt: now.isAfter(expense.date) ? now : expense.date,
       );
       
-      final isPayment = expense.description.trim().toLowerCase() == 'payment';
+      final actuallyIsPayment = isPayment || 
+          expense.description.trim().toLowerCase() == 'payment' ||
+          expense.description.trim().toLowerCase().startsWith('payment');
       final payer = expense.paidBy;
       final payee = expense.splitWith.isNotEmpty ? expense.splitWith.first : '';
-      final text = isPayment
-          ? '$payer paid $payee ${expense.currency}${expense.amount.toStringAsFixed(2)} for Payment'
+      final categoryOrReason = expense.categoryItem?.name ??
+          (expense.description.trim().isNotEmpty && expense.description.trim().toLowerCase() != 'payment'
+              ? expense.description.trim()
+              : 'Payment');
+      final text = actuallyIsPayment
+          ? '$payer paid $payee ${expense.currency}${expense.amount.toStringAsFixed(2)} for $categoryOrReason'
           : '$payer added ${expense.description} (${expense.currency}${expense.amount.toStringAsFixed(2)})';
 
       activityProvider.logActivity(
         groupId,
         text,
         expenseId: expense.id,
-        type: isPayment ? 'payment_settled' : 'expense_added',
+        type: actuallyIsPayment ? 'payment_settled' : 'expense_added',
         groupName: group.name,
-        targetName: expense.description,
+        targetName: actuallyIsPayment ? categoryOrReason : expense.description,
         amount: expense.amount,
         currency: expense.currency,
         actorName: payer,
-        payeeName: isPayment ? payee : null,
+        payeeName: actuallyIsPayment ? payee : null,
       );
       
       // Update in place without reordering; groups only reorder upon manual pull-to-refresh

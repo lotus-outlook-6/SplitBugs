@@ -75,6 +75,8 @@ class ExpenseCategory {
       color: Color(0xFF3B82F6), // Blue
       items: [
         ExpenseItem(name: 'Bicycle', svgPath: 'assets/icons/transportation_bicycle.svg'),
+        ExpenseItem(name: 'Bus', svgPath: 'assets/icons/transportation_bus_train.svg'),
+        ExpenseItem(name: 'Train', svgPath: 'assets/icons/transportation_bus_train.svg'),
         ExpenseItem(name: 'Bus/train', svgPath: 'assets/icons/transportation_bus_train.svg'),
         ExpenseItem(name: 'Car', svgPath: 'assets/icons/transportation_car.svg'),
         ExpenseItem(name: 'Gas/fuel', svgPath: 'assets/icons/transportation_gas_fuel.svg'),

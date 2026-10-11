@@ -196,9 +196,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
   Widget _buildCard({required Widget child, Color? borderColor, Color? backgroundColor}) {
     final theme = Theme.of(context);
+    final isMobile = MediaQuery.of(context).size.width < 600;
     return Container(
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
+      margin: EdgeInsets.only(bottom: isMobile ? 16 : 24),
       decoration: BoxDecoration(
         color: backgroundColor ?? theme.cardColor,
         borderRadius: BorderRadius.circular(16),
@@ -536,11 +537,17 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
       ),
       body: Stack(
         children: [
-        ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          children: [
-            // Change Password Card
-        _buildCard(
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                vertical: MediaQuery.of(context).size.width < 600 ? 20 : 32,
+              ),
+              children: [
+                // Change Password Card
+                _buildCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -731,16 +738,20 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             ],
           ),
         ),
-      ],
-    ),
-    CompositedTransformFollower(
-      link: _autoLockLayerLink,
-      targetAnchor: Alignment.topCenter,
-      followerAnchor: Alignment.bottomCenter,
-      showWhenUnlinked: false,
-      child: SizedBox(
-        width: MediaQuery.of(context).size.width - 96,
-        child: IgnorePointer(
+              ],
+            ),
+          ),
+        ),
+        CompositedTransformFollower(
+          link: _autoLockLayerLink,
+          targetAnchor: Alignment.topCenter,
+          followerAnchor: Alignment.bottomCenter,
+          showWhenUnlinked: false,
+          child: SizedBox(
+            width: (MediaQuery.of(context).size.width < 600
+                ? MediaQuery.of(context).size.width - 64.0
+                : 552.0).clamp(240.0, 552.0).toDouble(),
+            child: IgnorePointer(
           ignoring: !_isAutoLockDropdownOpen,
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(

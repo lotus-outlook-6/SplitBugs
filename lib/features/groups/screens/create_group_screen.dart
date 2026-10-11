@@ -229,44 +229,46 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
             _selectedType = type;
           });
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor : theme.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected ? activeColor : theme.dividerColor,
-              width: 1,
+        child: AspectRatio(
+          aspectRatio: 1.0,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: isSelected ? activeColor : theme.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isSelected ? activeColor : theme.dividerColor,
+                width: 1,
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: Center(
-                  child: customIconBuilder != null
-                      ? customIconBuilder(iconColor)
-                      : Icon(
-                          icon,
-                          color: iconColor,
-                          size: 28,
-                        ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: Center(
+                    child: customIconBuilder != null
+                        ? customIconBuilder(iconColor)
+                        : Icon(
+                            icon,
+                            color: iconColor,
+                            size: 26,
+                          ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                type,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : secondaryTextColor,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                const SizedBox(height: 6),
+                Text(
+                  type,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : secondaryTextColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

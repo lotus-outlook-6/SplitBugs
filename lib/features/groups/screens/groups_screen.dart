@@ -392,7 +392,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.all(MediaQuery.of(context).size.width < 600 ? 16 : 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -420,6 +420,8 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                     Expanded(
                       child: Text(
                         group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
@@ -639,7 +641,12 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: _ClampedBouncingScrollPhysics(maxOverscroll: _maxPullDistance),
                       ),
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                    padding: EdgeInsets.fromLTRB(
+                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                      100,
+                    ),
                     children: [
                       _buildAnimatedHeader(context, _buildOverallHeader(context, allGroups)),
                       const SizedBox(height: 24),

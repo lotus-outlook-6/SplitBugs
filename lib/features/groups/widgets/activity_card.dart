@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -561,11 +562,17 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
   Widget build(BuildContext context) {
     final expense = widget.expense;
     final currencySymbol = widget.currencySymbol;
+    final currentUserName = StorageService.getString('user_name') ?? 'Me';
+    final isPaidByMe = expense.paidBy.contains('(You)') ||
+        expense.paidBy.toLowerCase() == currentUserName.toLowerCase() ||
+        expense.paidBy.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+    final payerName = isPaidByMe ? 'You' : expense.paidBy.replaceAll('(You)', '').trim();
+
     final splitMembersStr = expense.splitWith.length == widget.group.members.length
-        ? 'Split for the whole group'
+        ? 'Split for all'
         : expense.splitWith.length <= 2
-            ? expense.splitWith.join(', ')
-            : '${expense.splitWith.take(2).join(', ')} + ${expense.splitWith.length - 2} more';
+            ? expense.splitWith.map((s) => s.contains('(You)') ? 'You' : s.replaceAll('(You)', '').trim()).join(', ')
+            : '${expense.splitWith.take(2).map((s) => s.contains('(You)') ? 'You' : s.replaceAll('(You)', '').trim()).join(', ')} + ${expense.splitWith.length - 2}';
 
     return AnimatedBuilder(
       animation: _highlightAnimation,
@@ -610,14 +617,14 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
           onTap: _toggleExpand,
           hoverColor: Colors.black.withValues(alpha: 0.015),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Date Column (matching Image 2/3: SEPT 11px, day 20px)
+                // Date Column (matching Image 2/3: SEPT 10px, day 18px)
                 SizedBox(
-                  width: 40,
-                  height: 44,
+                  width: 36,
+                  height: 40,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -626,7 +633,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                             ? 'SEPT'
                             : DateFormat('MMM').format(expense.date).toUpperCase(),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w500,
                           color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                           letterSpacing: 0.4,
@@ -636,7 +643,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                       Text(
                         expense.date.day.toString(),
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.onSurface,
                           height: 1.1,
@@ -645,17 +652,17 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
-                // Category Icon Box (44x44, radius 10)
+                const SizedBox(width: 10),
+                // Category Icon Box (38x38, radius 8)
                 CategoryIconWidget(
                   item: expense.categoryItem,
-                  size: 22,
-                  containerSize: 44,
-                  borderRadius: 10,
+                  size: 20,
+                  containerSize: 38,
+                  borderRadius: 8,
                   border: Border.all(color: Theme.of(context).dividerColor),
                 ),
-                const SizedBox(width: 14),
-                // Middle: Description & Paid Info (matching Image 2)
+                const SizedBox(width: 10),
+                // Middle: Description & Paid Info
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,23 +674,27 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                           children: [
                             Text(
                               expense.description,
+                              maxLines: _isExpanded ? null : 1,
+                              overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 4),
                             RichText(
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               text: TextSpan(
                                 style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF4B5563),
                                   fontFamily: 'Inter',
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: expense.paidBy.replaceAll('(You)', '').trim(),
+                                    text: payerName,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w400,
                                       color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
@@ -693,7 +704,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                                   TextSpan(
                                     text: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w400,
+                                      fontWeight: FontWeight.w500,
                                       color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
                                     ),
                                   ),
@@ -710,25 +721,27 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: MediaQuery.of(context).size.width * 0.38,
+                            constraints: const BoxConstraints(
+                              maxWidth: 85,
                             ),
                             child: Text(
                               splitMembersStr,
                               textAlign: TextAlign.right,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
-                                height: 1.3,
+                                height: 1.2,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           RotationTransition(
                             turns: _rotationAnimation,
                             child: Icon(
                               Icons.keyboard_arrow_down_rounded,
-                              size: 20,
+                              size: 18,
                               color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                             ),
                           ),
@@ -1075,13 +1088,13 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
           onTap: _toggleExpand,
           hoverColor: Colors.black.withValues(alpha: 0.015),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 40,
-                  height: 44,
+                  width: 36,
+                  height: 40,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -1090,7 +1103,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                             ? 'SEPT'
                             : DateFormat('MMM').format(latestDate).toUpperCase(),
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w500,
                           color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
                           letterSpacing: 0.4,
@@ -1100,7 +1113,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                       Text(
                         latestDate.day.toString(),
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.onSurface,
                           height: 1.1,
@@ -1109,20 +1122,20 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: const Color(0xFFD1FAE5),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: Theme.of(context).dividerColor),
                   ),
                   child: const Center(
-                    child: Icon(Icons.check_circle, color: Color(0xFF10B981), size: 24),
+                    child: Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1208,8 +1221,14 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                       child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
                     ),
                     ...widget.payments.map((payment) {
-                      final paidBy = payment.paidBy.replaceAll('(You)', '').trim();
-                      final splitTo = payment.splitWith.map((s) => s.replaceAll('(You)', '').trim()).join(', ');
+                      final currentUserName = StorageService.getString('user_name') ?? 'Me';
+                      final isPayerMe = payment.paidBy.contains('(You)') ||
+                          payment.paidBy.toLowerCase() == currentUserName.toLowerCase();
+                      final paidBy = isPayerMe ? 'You' : payment.paidBy.replaceAll('(You)', '').trim();
+                      final splitTo = payment.splitWith.map((s) {
+                        final isPayeeMe = s.contains('(You)') || s.toLowerCase() == currentUserName.toLowerCase();
+                        return isPayeeMe ? 'you' : s.replaceAll('(You)', '').trim();
+                      }).join(', ');
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Row(

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
@@ -297,8 +298,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
     Color onSurface,
     Color groupColor,
   ) {
+    final currentUserName = StorageService.getString('user_name') ?? 'Me';
+    final truncatedGroupName = groupName.length > 35 ? '${groupName.substring(0, 35)}...' : groupName;
+
     if (activity.type == 'group_created') {
       return RichText(
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         text: TextSpan(
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
@@ -308,7 +314,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           children: [
             const TextSpan(text: 'You created the group '),
             TextSpan(
-              text: groupName,
+              text: truncatedGroupName,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
@@ -318,6 +324,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
     if (activity.type == 'group_deleted') {
       return RichText(
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         text: TextSpan(
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
@@ -327,7 +335,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           children: [
             const TextSpan(text: 'You deleted the group '),
             TextSpan(
-              text: groupName,
+              text: truncatedGroupName,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
@@ -336,14 +344,32 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }
 
     if (activity.type == 'payment_settled') {
-      final actor = activity.actorName ?? 'Someone';
-      final payee = activity.payeeName;
+      final rawActor = activity.actorName ?? 'Someone';
+      final isActorMe = rawActor.contains('(You)') ||
+          rawActor.toLowerCase() == currentUserName.toLowerCase() ||
+          rawActor.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+      final actor = isActorMe ? 'You' : rawActor.replaceAll('(You)', '').trim();
+
+      final rawPayee = activity.payeeName ?? '';
+      final isPayeeMe = rawPayee.contains('(You)') ||
+          rawPayee.toLowerCase() == currentUserName.toLowerCase() ||
+          rawPayee.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+      final payee = isPayeeMe ? 'you' : rawPayee.replaceAll('(You)', '').trim();
+
       final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
       final amount = activity.amount != null
           ? '$cur${activity.amount!.toStringAsFixed(2)}'
           : '';
 
+      final targetReason = (activity.targetName != null &&
+              activity.targetName!.trim().isNotEmpty &&
+              activity.targetName!.trim().toLowerCase() != 'payment')
+          ? activity.targetName!.trim()
+          : 'Payment';
+
       return RichText(
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
         text: TextSpan(
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
@@ -356,7 +382,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const TextSpan(text: ' paid '),
-            if (payee != null && payee.isNotEmpty) ...[
+            if (payee.isNotEmpty) ...[
               TextSpan(
                 text: '$payee ',
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -369,14 +395,19 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 color: Color(0xFF10B981),
               ),
             ),
-            const TextSpan(text: ' for Payment'),
+            TextSpan(text: ' for $targetReason'),
           ],
         ),
       );
     }
 
     if (activity.type == 'expense_added') {
-      final actor = activity.actorName ?? 'Someone';
+      final rawActor = activity.actorName ?? 'Someone';
+      final isActorMe = rawActor.contains('(You)') ||
+          rawActor.toLowerCase() == currentUserName.toLowerCase() ||
+          rawActor.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+      final actor = isActorMe ? 'You' : rawActor.replaceAll('(You)', '').trim();
+
       final title = activity.targetName ?? 'an expense';
       final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
       final amount = activity.amount != null
@@ -384,6 +415,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
           : '';
 
       return RichText(
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         text: TextSpan(
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
@@ -417,10 +450,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }
 
     if (activity.type == 'comment_added') {
-      final actor = activity.actorName ?? 'Someone';
+      final rawActor = activity.actorName ?? 'Someone';
+      final isActorMe = rawActor.contains('(You)') ||
+          rawActor.toLowerCase() == currentUserName.toLowerCase() ||
+          rawActor.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+      final actor = isActorMe ? 'You' : rawActor.replaceAll('(You)', '').trim();
       final commentMsg = activity.extraData ?? activity.text;
 
       return RichText(
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
         text: TextSpan(
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,

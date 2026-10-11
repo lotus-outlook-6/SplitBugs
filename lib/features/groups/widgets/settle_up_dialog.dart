@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
@@ -26,12 +27,39 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   DialogStep _currentStep = DialogStep.selection;
   double _totalRecordedAmount = 0.0;
   final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _reasonController = TextEditingController();
   Debt? _singleSelectedDebt;
 
   @override
   void dispose() {
     _amountController.dispose();
+    _reasonController.dispose();
     super.dispose();
+  }
+
+  String _findPaymentReason(String from, String to) {
+    for (final exp in widget.group.expenses.reversed) {
+      if (exp.paidBy == to && exp.splitWith.contains(from) && exp.description.toLowerCase() != 'payment') {
+        if (exp.categoryItem != null) {
+          return exp.categoryItem!.name;
+        }
+        return exp.description;
+      }
+    }
+    return 'Payment';
+  }
+
+  ExpenseItem? _findPaymentCategory(String from, String to) {
+    for (final exp in widget.group.expenses.reversed) {
+      if (exp.paidBy == to && exp.splitWith.contains(from) && exp.description.toLowerCase() != 'payment') {
+        if (exp.categoryItem != null) {
+          return exp.categoryItem;
+        }
+        final item = ExpenseCategory.findItemByName(exp.description);
+        if (item != null) return item;
+      }
+    }
+    return null;
   }
 
   void _toggleAll() {
@@ -60,8 +88,11 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     if (_selectedDebts.length == 1) {
       _singleSelectedDebt = _selectedDebts.first;
       _amountController.text = _singleSelectedDebt!.amount.toStringAsFixed(2);
+      final reason = _findPaymentReason(_singleSelectedDebt!.from, _singleSelectedDebt!.to);
+      _reasonController.text = reason != 'Payment' ? reason : '';
     } else {
       _singleSelectedDebt = null;
+      _reasonController.clear();
     }
   }
 
@@ -78,31 +109,43 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
       final customAmount = double.tryParse(customAmountStr) ?? _singleSelectedDebt!.amount;
       totalAmount = customAmount;
       
+      final entered = _reasonController.text.trim();
+      final reason = entered.isNotEmpty 
+          ? entered 
+          : _findPaymentReason(_singleSelectedDebt!.from, _singleSelectedDebt!.to);
+      final catItem = ExpenseCategory.findItemByName(reason) ?? 
+          _findPaymentCategory(_singleSelectedDebt!.from, _singleSelectedDebt!.to);
+
       final expense = ExpenseModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
-        description: 'Payment',
+        description: reason,
         amount: customAmount,
         currency: widget.group.currency,
         paidBy: _singleSelectedDebt!.from,
         splitWith: [_singleSelectedDebt!.to],
         splits: {_singleSelectedDebt!.to: customAmount},
+        categoryItem: catItem,
         date: DateTime.now(),
       );
-      groupsProvider.addExpense(widget.group.id, expense, activityProvider);
+      groupsProvider.addExpense(widget.group.id, expense, activityProvider, isPayment: true);
     } else {
       for (final debt in _selectedDebts) {
         totalAmount += debt.amount;
+        final reason = _findPaymentReason(debt.from, debt.to);
+        final catItem = ExpenseCategory.findItemByName(reason) ?? 
+            _findPaymentCategory(debt.from, debt.to);
         final expense = ExpenseModel(
           id: DateTime.now().millisecondsSinceEpoch.toString() + _selectedDebts.toList().indexOf(debt).toString(),
-          description: 'Payment',
+          description: reason,
           amount: debt.amount,
           currency: widget.group.currency,
           paidBy: debt.from,
           splitWith: [debt.to],
           splits: {debt.to: debt.amount},
+          categoryItem: catItem,
           date: DateTime.now(),
         );
-        groupsProvider.addExpense(widget.group.id, expense, activityProvider);
+        groupsProvider.addExpense(widget.group.id, expense, activityProvider, isPayment: true);
       }
     }
     
@@ -274,6 +317,38 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             decoration: InputDecoration(
               prefixText: '${widget.group.currency} ',
               prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w500),
+              filled: true,
+              fillColor: theme.colorScheme.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: theme.dividerColor),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: theme.dividerColor),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+                borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Payment for (e.g., Train, Bus):',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _reasonController,
+            decoration: InputDecoration(
+              hintText: 'e.g., Train, Bus, Dinner',
+              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
               filled: true,
               fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(
