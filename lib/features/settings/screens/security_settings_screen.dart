@@ -83,99 +83,103 @@ class _PasscodeDialogWidgetState extends State<_PasscodeDialogWidget> {
     return AlertDialog(
       backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: theme.dividerColor),
       ),
-      contentPadding: const EdgeInsets.all(24),
+      contentPadding: const EdgeInsets.all(20),
       content: SizedBox(
         width: 320,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: themeColor.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: themeColor.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Icon(
+                    widget.turningOn ? Icons.lock_rounded : Icons.lock_open_rounded, 
+                    color: themeColor, 
+                    size: 24
+                  ),
+                ),
               ),
-              child: Center(
-                child: Icon(
-                  widget.turningOn ? Icons.lock_rounded : Icons.lock_open_rounded, 
-                  color: themeColor, 
-                  size: 28
-                ),
+              const SizedBox(height: 14),
+              Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+              const SizedBox(height: 6),
+              Text(subtitle, style: TextStyle(fontSize: 13, color: secondaryText), textAlign: TextAlign.center),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(4, (index) {
+                  return Container(
+                    width: 50,
+                    height: 60,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    child: TextField(
+                      controller: _controllers[index],
+                      focusNode: _focusNodes[index],
+                      onChanged: (val) => _onChanged(val, index),
+                      textAlign: TextAlign.center,
+                      textAlignVertical: TextAlignVertical.center,
+                      keyboardType: TextInputType.number,
+                      cursorHeight: 26,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(1)],
+                      style: GoogleFonts.plusJakartaSans(fontSize: 24, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
+                      decoration: InputDecoration(
+                        contentPadding: EdgeInsets.zero,
+                        filled: true,
+                        fillColor: theme.colorScheme.surface,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: theme.dividerColor)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: theme.dividerColor)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: themeColor, width: 2)),
+                      ),
+                    ),
+                  );
+                }),
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
-            const SizedBox(height: 8),
-            Text(subtitle, style: TextStyle(fontSize: 13, color: secondaryText), textAlign: TextAlign.center),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(4, (index) {
-                return Container(
-                  width: 56,
-                  height: 72,
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  child: TextField(
-                    controller: _controllers[index],
-                    focusNode: _focusNodes[index],
-                    onChanged: (val) => _onChanged(val, index),
-                    textAlign: TextAlign.center,
-                    textAlignVertical: TextAlignVertical.center,
-                    keyboardType: TextInputType.number,
-                    cursorHeight: 32,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(1)],
-                    style: GoogleFonts.plusJakartaSans(fontSize: 28, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
-                    decoration: InputDecoration(
-                      contentPadding: EdgeInsets.zero,
-                      filled: true,
-                      fillColor: theme.colorScheme.surface,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: theme.dividerColor)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: theme.dividerColor)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: themeColor, width: 2)),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: theme.dividerColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        foregroundColor: theme.colorScheme.onSurface,
+                      ),
+                      child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     ),
                   ),
-                );
-              }),
-            ),
-            const SizedBox(height: 32),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: theme.dividerColor),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      foregroundColor: theme.colorScheme.onSurface,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: isComplete ? () => Navigator.pop(context, true) : null,
+                      style: ElevatedButton.styleFrom(
+                        disabledBackgroundColor: buttonColor.withValues(alpha: 0.5),
+                        disabledForegroundColor: Colors.white,
+                        backgroundColor: buttonColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      child: Text(widget.turningOn ? 'Save Passcode' : 'Turn Off', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     ),
-                    child: const Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: isComplete ? () => Navigator.pop(context, true) : null,
-                    style: ElevatedButton.styleFrom(
-                      disabledBackgroundColor: buttonColor.withValues(alpha: 0.5),
-                      disabledForegroundColor: Colors.white,
-                      backgroundColor: buttonColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    child: Text(widget.turningOn ? 'Save Passcode' : 'Turn Off', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -277,172 +281,176 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             return AlertDialog(
               backgroundColor: theme.cardColor,
               surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(color: theme.dividerColor),
               ),
-              contentPadding: const EdgeInsets.all(24),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           content: SizedBox(
             width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Icon
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 24),
+                    ),
                   ),
-                  child: const Center(
-                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 28),
+                  const SizedBox(height: 12),
+                  
+                  // Title
+                  Text(
+                    'Delete Account?',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                
-                // Title
-                Text(
-                  'Delete Account?',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
+                  const SizedBox(height: 6),
+                  
+                  // Subtitle
+                  Text(
+                    'This will delete your profile and personal settings.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: secondaryText,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                const SizedBox(height: 8),
-                
-                // Subtitle
-                Text(
-                  'This will delete your profile and personal settings.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: secondaryText,
+                  const SizedBox(height: 10),
+                  
+                  // Note
+                  RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      style: TextStyle(fontSize: 12, color: secondaryText, height: 1.4),
+                      children: [
+                        TextSpan(text: 'Note: ', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+                        const TextSpan(text: 'Shared group data (like expenses and activity) is retained to preserve history for other members. If you create a new account with this email in the future, you will regain access to those shared records.'),
+                      ],
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                
-                // Note
-                RichText(
-                  textAlign: TextAlign.center,
-                  text: TextSpan(
-                    style: TextStyle(fontSize: 13, color: secondaryText, height: 1.5),
+                  const SizedBox(height: 14),
+                  
+                  // Instructions
+                  RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      style: TextStyle(fontSize: 12.5, color: secondaryText),
+                      children: const [
+                        TextSpan(text: 'Type '),
+                        TextSpan(text: 'DELETE', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                        TextSpan(text: ' below and enter your password to confirm.'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // Delete field
+                  TextField(
+                    onChanged: (val) => setState(() => deleteText = val),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, letterSpacing: 4, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[A-Z]')),
+                    ],
+                    decoration: InputDecoration(
+                      hintText: 'DELETE',
+                      hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 4),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFEF4444)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFEF4444)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  
+                  // Password field
+                  TextField(
+                    onChanged: (val) => setState(() => passwordText = val),
+                    obscureText: true,
+                    style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Enter your password to confirm',
+                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Action Buttons
+                  Row(
                     children: [
-                      TextSpan(text: 'Note: ', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
-                      const TextSpan(text: 'Shared group data (like expenses and activity) is retained to preserve history for other members. If you create a new account with this email in the future, you will regain access to those shared records.'),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: BorderSide(color: theme.dividerColor),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            foregroundColor: theme.colorScheme.onSurface,
+                          ),
+                          child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: isButtonEnabled ? () {
+                            Navigator.pop(context);
+                          } : null,
+                          style: ElevatedButton.styleFrom(
+                            disabledBackgroundColor: const Color(0xFFF18C8E), // Lighter red for disabled state
+                            disabledForegroundColor: Colors.white,
+                            backgroundColor: const Color(0xFFEF4444), // Strong red for active state
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                          ),
+                          child: const Text('Delete Forever', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 24),
-                
-                // Instructions
-                RichText(
-                  textAlign: TextAlign.center,
-                  text: TextSpan(
-                    style: TextStyle(fontSize: 13, color: secondaryText),
-                    children: const [
-                      TextSpan(text: 'Type '),
-                      TextSpan(text: 'DELETE', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
-                      TextSpan(text: ' below and enter your password to confirm.'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
-                // Delete field
-                TextField(
-                  onChanged: (val) => setState(() => deleteText = val),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[A-Z]')),
-                  ],
-                  decoration: InputDecoration(
-                    hintText: 'DELETE',
-                    hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 4),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                    filled: true,
-                    fillColor: theme.colorScheme.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFEF4444)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFEF4444)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
-                // Password field
-                TextField(
-                  onChanged: (val) => setState(() => passwordText = val),
-                  obscureText: true,
-                  style: TextStyle(color: theme.colorScheme.onSurface),
-                  decoration: InputDecoration(
-                    hintText: 'Enter your password to confirm',
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                    filled: true,
-                    fillColor: theme.colorScheme.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: theme.dividerColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: theme.dividerColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: theme.dividerColor),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                
-                // Action Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: BorderSide(color: theme.dividerColor),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          foregroundColor: theme.colorScheme.onSurface,
-                        ),
-                        child: const Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: isButtonEnabled ? () {
-                          Navigator.pop(context);
-                        } : null,
-                        style: ElevatedButton.styleFrom(
-                          disabledBackgroundColor: const Color(0xFFF18C8E), // Lighter red for disabled state
-                          disabledForegroundColor: Colors.white,
-                          backgroundColor: const Color(0xFFEF4444), // Strong red for active state
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        child: const Text('Delete Forever', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
             );

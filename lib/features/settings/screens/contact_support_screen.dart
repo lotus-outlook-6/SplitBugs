@@ -2,16 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class ContactSupportScreen extends StatelessWidget {
   const ContactSupportScreen({super.key});
   Widget _buildCard({required BuildContext context, required Widget child}) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
@@ -37,37 +35,37 @@ class ContactSupportScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: () {},
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: AppTheme.brandColor.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, color: AppTheme.brandColor, size: 22),
+                  child: Icon(icon, color: AppTheme.brandColor, size: 20),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
-                      const SizedBox(height: 4),
-                      Text(subtitle, style: TextStyle(fontSize: 14, color: secondaryText)),
+                      Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: TextStyle(fontSize: 13, color: secondaryText)),
                     ],
                   ),
                 ),
@@ -85,33 +83,33 @@ class ContactSupportScreen extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: () {},
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 ClipOval(
                   child: Image.asset(
                     'assets/images/developer_avatar.png',
-                    width: 44,
-                    height: 44,
+                    width: 38,
+                    height: 38,
                     fit: BoxFit.cover,
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Developer Email', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
-                      const SizedBox(height: 4),
-                      Text('kunalrabidas6@proton.me', style: TextStyle(fontSize: 14, color: secondaryText)),
+                      Text('Developer Email', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
+                      const SizedBox(height: 2),
+                      Text('kunalrabidas6@proton.me', style: TextStyle(fontSize: 13, color: secondaryText)),
                     ],
                   ),
                 ),
@@ -170,7 +168,7 @@ class ContactSupportScreen extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
           // Main Contact Card
           _buildCard(
@@ -178,26 +176,26 @@ class ContactSupportScreen extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  width: 72,
-                  height: 72,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: AppTheme.brandColor.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.phone_in_talk_outlined, color: AppTheme.brandColor, size: 32),
+                  child: const Icon(Icons.phone_in_talk_outlined, color: AppTheme.brandColor, size: 26),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
                 Text(
                   "We're here to help",
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   "Click any card to copy contact details. Double-click to open your mail or phone app directly.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: secondaryText, height: 1.5),
+                  style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
                 _buildContactOption(
                   context: context,
                   icon: Icons.email_outlined,

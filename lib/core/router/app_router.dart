@@ -321,7 +321,7 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'edit-profile',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                  pageBuilder: (context, state) => buildAuthTransitionPage(
                     context: context,
                     state: state,
                     child: const EditProfileScreen(),
@@ -330,7 +330,7 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'notifications',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                  pageBuilder: (context, state) => buildAuthTransitionPage(
                     context: context,
                     state: state,
                     child: const NotificationSettingsScreen(),
@@ -339,7 +339,7 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'security',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                  pageBuilder: (context, state) => buildAuthTransitionPage(
                     context: context,
                     state: state,
                     child: const SecuritySettingsScreen(),
@@ -348,7 +348,7 @@ final appRouter = GoRouter(
                     GoRoute(
                       path: 'export-data',
                       parentNavigatorKey: _rootNavigatorKey,
-                      pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                      pageBuilder: (context, state) => buildAuthTransitionPage(
                         context: context,
                         state: state,
                         child: const ExportDataScreen(),
@@ -359,7 +359,7 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'appearance',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                  pageBuilder: (context, state) => buildAuthTransitionPage(
                     context: context,
                     state: state,
                     child: const AppearanceSettingsScreen(),
@@ -368,7 +368,7 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'contact-support',
                   parentNavigatorKey: _rootNavigatorKey,
-                  pageBuilder: (context, state) => buildSharedAxisTransitionPage(
+                  pageBuilder: (context, state) => buildAuthTransitionPage(
                     context: context,
                     state: state,
                     child: const ContactSupportScreen(),

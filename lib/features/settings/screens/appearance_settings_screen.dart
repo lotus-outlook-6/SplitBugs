@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
-import 'package:go_router/go_router.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/theme_provider.dart';
 
@@ -33,13 +29,13 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
     bool isSelected = context.watch<ThemeProvider>().currentThemeId == id;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
+            blurRadius: 8,
             offset: const Offset(0, 2),
           )
         ],
@@ -56,68 +52,68 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
                 },
                 child: Column(
                   children: [
-                      // Upper half
-                      Container(
-                        height: 90, // slightly taller to give breathing room for bubbles
-                        color: upperColor,
-                        padding: const EdgeInsets.all(16),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.brandColor.withValues(alpha: 0.8),
-                                  borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(16),
-                                    topRight: Radius.circular(16),
-                                    bottomLeft: Radius.circular(16),
-                                    bottomRight: Radius.circular(4),
-                                  ),
+                    // Upper half
+                    Container(
+                      height: 74,
+                      color: upperColor,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppTheme.brandColor.withValues(alpha: 0.8),
+                                borderRadius: const BorderRadius.only(
+                                  topLeft: Radius.circular(14),
+                                  topRight: Radius.circular(14),
+                                  bottomLeft: Radius.circular(14),
+                                  bottomRight: Radius.circular(4),
                                 ),
-                                child: Text(badgeText, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
                               ),
+                              child: Text(badgeText, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
                             ),
-                            Align(
-                              alignment: Alignment.bottomLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: pillColor,
-                                  borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(4),
-                                    topRight: Radius.circular(16),
-                                    bottomRight: Radius.circular(16),
-                                    bottomLeft: Radius.circular(16),
-                                  ),
-                                  border: Border.all(color: pillBorderColor ?? Colors.transparent),
-                                  boxShadow: pillColor == Colors.white || pillColor == const Color(0xFFFCF6E5)
-                                      ? [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(alpha: 0.05),
-                                            blurRadius: 4,
-                                            offset: const Offset(0, 2),
-                                          )
-                                        ]
-                                      : null,
+                          ),
+                          Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: pillColor,
+                                borderRadius: const BorderRadius.only(
+                                  topLeft: Radius.circular(4),
+                                  topRight: Radius.circular(14),
+                                  bottomRight: Radius.circular(14),
+                                  bottomLeft: Radius.circular(14),
                                 ),
-                                child: Text(pillText, style: TextStyle(color: pillTextColor, fontSize: 13, fontWeight: FontWeight.w500)),
+                                border: Border.all(color: pillBorderColor ?? Colors.transparent),
+                                boxShadow: pillColor == Colors.white || pillColor == const Color(0xFFFCF6E5)
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.05),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        )
+                                      ]
+                                    : null,
                               ),
+                              child: Text(pillText, style: TextStyle(color: pillTextColor, fontSize: 11.5, fontWeight: FontWeight.w500)),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                    ),
                     // Lower half
                     Container(
                       color: lowerColor,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 36,
+                            height: 36,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: upperColor,
@@ -125,37 +121,37 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
                             ),
                             child: Center(child: icon),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(title, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 2),
-                                Text(subtitle, style: TextStyle(color: subtitleColor, fontSize: 13)),
+                                Text(title, style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 1),
+                                Text(subtitle, style: TextStyle(color: subtitleColor, fontSize: 12)),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 200),
                             transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
                             child: isSelected
                                 ? Container(
                                     key: const ValueKey('checked'),
-                                    width: 24,
-                                    height: 24,
+                                    width: 22,
+                                    height: 22,
                                     decoration: const BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: AppTheme.brandColor,
                                     ),
-                                    child: const Icon(Icons.check, color: Colors.white, size: 16),
+                                    child: const Icon(Icons.check, color: Colors.white, size: 14),
                                   )
                                 : Icon(
                                     Icons.circle_outlined,
                                     key: const ValueKey('unchecked'),
                                     color: Colors.grey.withValues(alpha: 0.3),
-                                    size: 24,
+                                    size: 22,
                                   ),
                           ),
                         ],
@@ -193,7 +189,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
         automaticallyImplyLeading: false,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
-        titleSpacing: 24,
+        titleSpacing: 16,
         title: Row(
           children: [
             Container(
@@ -230,10 +226,10 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
         ),
       ),
       body: ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       children: [
-        Text('Customize how SplitBugs looks on this device.', style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 14)),
-        const SizedBox(height: 20),
+        Text('Customize how SplitBugs looks on this device.', style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13.5)),
+        const SizedBox(height: 14),
         _buildThemeCard(
           id: 'system',
           title: 'System Default',
@@ -246,7 +242,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
           subtitleColor: Colors.grey.shade500,
           pillColor: Colors.black.withValues(alpha: 0.3),
           pillTextColor: Colors.white,
-          icon: const Icon(Icons.desktop_windows, color: Colors.white, size: 20),
+          icon: const Icon(Icons.desktop_windows, color: Colors.white, size: 18),
         ),
         _buildThemeCard(
           id: 'light_white',

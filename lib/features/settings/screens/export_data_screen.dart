@@ -24,37 +24,37 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
     final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade500;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.cardColor,
         border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: iconBackgroundColor,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: iconColor, size: 24),
+            child: Icon(icon, color: iconColor, size: 20),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   description,
-                  style: TextStyle(fontSize: 13, color: secondaryTextColor, height: 1.4),
+                  style: TextStyle(fontSize: 12.5, color: secondaryTextColor, height: 1.4),
                 ),
               ],
             ),
@@ -112,14 +112,14 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         child: Column(
           children: [
             // Top Card
             Container(
               decoration: BoxDecoration(
                 color: theme.cardColor,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: theme.dividerColor),
                 boxShadow: [
                   BoxShadow(
@@ -130,7 +130,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 child: Stack(
                   children: [
                     // Gradient Background Overlay
@@ -154,20 +154,20 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                     ),
                     // Content
                     Padding(
-                      padding: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Your Personal Data Archive',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
                           Text(
                             'SplitsBug allows you to download all information associated with your account from the moment you joined. Your data is compiled into a structured Excel archive for your records.',
-                            style: TextStyle(fontSize: 14, color: secondaryTextColor, height: 1.5),
+                            style: TextStyle(fontSize: 13.5, color: secondaryTextColor, height: 1.4),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
                           _buildDataCategory(
                             context,
                             icon: Icons.person_outline,
@@ -199,14 +199,14 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             // Bottom Card
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: theme.cardColor,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: theme.dividerColor),
                 boxShadow: [
                   BoxShadow(
@@ -228,13 +228,13 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                       letterSpacing: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        width: 24,
-                        height: 24,
+                        width: 22,
+                        height: 22,
                         child: Checkbox(
                           value: _isRequested,
                           onChanged: (value) {
@@ -247,16 +247,16 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                           side: BorderSide(color: theme.dividerColor, width: 1.5),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'I request my complete account data to be exported and sent to my registered email address.',
-                          style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurface, height: 1.4),
+                          style: TextStyle(fontSize: 13.5, color: theme.colorScheme.onSurface, height: 1.4),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
@@ -266,17 +266,17 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                         disabledBackgroundColor: AppTheme.brandColor.withValues(alpha: 0.3),
                         disabledForegroundColor: Colors.white,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         elevation: 0,
                       ),
-                      child: const Text('Request Data Over Email', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      child: const Text('Request Data Over Email', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
           ],
         ),
       ),

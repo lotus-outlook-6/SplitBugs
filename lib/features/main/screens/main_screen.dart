@@ -44,12 +44,16 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   bool _canSaveGroup = false;
   final GlobalKey<CreateGroupScreenState> _createGroupKey = GlobalKey<CreateGroupScreenState>();
   bool _hideFab = false;
+  // Set to true in future when ready to bring back the filter button on Activity tab
+  static const bool _showActivityFilterFab = false;
   bool _isNotificationsOpen = false;
   bool _showNotificationsPanel = false;
+  double _fabAngle = 0.0;
 
   void _openCreateGroup() {
     HapticFeedback.lightImpact();
     setState(() {
+      _fabAngle += math.pi / 4;
       _renderCreateGroup = true;
       _isCreatingGroup = true;
       _canSaveGroup = false;
@@ -62,6 +66,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
+      _fabAngle += math.pi / 4;
       _isCreatingGroup = false;
       _canSaveGroup = false;
     });
@@ -244,12 +249,15 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       context.read<ActivityProvider>().clearSearchQuery();
     }
     setState(() {
+      if (wasCreatingGroup) {
+        _fabAngle += math.pi / 4;
+      }
       _reverse = index < widget.navigationShell.currentIndex;
       _isSearching = false;
       _isCreatingGroup = false;
       
       if (!wasCreatingGroup) {
-        _hideFab = (index == 2);
+        _hideFab = (index == 2) || (index == 1 && !_showActivityFilterFab);
       }
     });
 
@@ -268,15 +276,15 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       });
     }
 
-    if (wasCreatingGroup && index == 2) {
+    if (wasCreatingGroup && (index == 2 || (index == 1 && !_showActivityFilterFab))) {
       _createGroupController.reverse().then((_) {
-        if (mounted && widget.navigationShell.currentIndex == 2) {
+        if (mounted && (widget.navigationShell.currentIndex == 2 || (widget.navigationShell.currentIndex == 1 && !_showActivityFilterFab))) {
           setState(() {
             _hideFab = true;
           });
         }
       });
-    } else if (wasCreatingGroup && index != 2) {
+    } else if (wasCreatingGroup && index == 0) {
       setState(() {
         _hideFab = false;
       });
@@ -311,7 +319,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 key: const ValueKey('main_content_layer'),
                 child: NotificationListener<ScrollNotification>(
                   onNotification: (notification) {
-                    if (widget.navigationShell.currentIndex == 1 &&
+                    if (_showActivityFilterFab &&
+                        widget.navigationShell.currentIndex == 1 &&
                         !_isNotificationsOpen &&
                         !_isCreatingGroup) {
                       if (notification.metrics.axis == Axis.vertical) {
@@ -545,7 +554,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                 width: 56,
                 height: 56,
                 child: AnimatedScale(
-                  scale: (_hideFab && !_isNotificationsOpen && !_isCreatingGroup) ? 0.0 : 1.0,
+                  scale: ((_hideFab || (widget.navigationShell.currentIndex == 1 && !_showActivityFilterFab) || widget.navigationShell.currentIndex == 2) &&
+                          !_isNotificationsOpen &&
+                          !_isCreatingGroup)
+                      ? 0.0
+                      : 1.0,
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeInOut,
                   child: Container(
@@ -572,7 +585,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                               SnackBar(
                                 content: const Text('Notifications marked as read'),
                                 behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -591,6 +605,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                           if (widget.navigationShell.currentIndex == 0) {
                             _openCreateGroup();
                           } else if (widget.navigationShell.currentIndex == 1) {
+                            if (!_showActivityFilterFab) return;
                             HapticFeedback.lightImpact();
                             _showFadeToast('Feature in development');
                           }
@@ -719,41 +734,47 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         : 0.0;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_notifMorphController, _createGroupController]),
+      animation: _notifMorphController,
       builder: (context, _) {
         final notifVal = _notifMorphController.value;
-        final rotateVal = _createGroupAnimation.value;
 
         return TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 350),
+          duration: const Duration(milliseconds: 320),
           curve: Curves.easeInOutCubic,
-          tween: Tween<double>(end: targetAct),
-          builder: (context, actVal, _) {
-            final baseIcon = Transform.rotate(
-              angle: rotateVal * (math.pi / 4), // Smoothly rotates '+' 45 deg into 'X'
-              child: CustomChecklistIcon(
-                size: 24.0,
-                color: Colors.white,
-                progress: notifVal,
-                activityProgress: actVal,
-              ),
-            );
-
+          tween: Tween<double>(end: _fabAngle),
+          builder: (context, angleVal, _) {
             return TweenAnimationBuilder<double>(
               duration: const Duration(milliseconds: 350),
               curve: Curves.easeInOutCubic,
-              tween: Tween<double>(end: isTick ? 1.0 : 0.0),
-              builder: (context, tickProgress, _) {
-                if (tickProgress > 0.001) {
-                  return CustomPaint(
-                    size: const Size(24.0, 24.0),
-                    painter: _MorphXToTickPainter(
-                      progress: tickProgress,
-                      color: Colors.white,
-                    ),
-                  );
-                }
-                return baseIcon;
+              tween: Tween<double>(end: targetAct),
+              builder: (context, actVal, _) {
+                final baseIcon = Transform.rotate(
+                  angle: angleVal, // Smooth continuous clockwise rotation loop: 45° -> X, 90° -> +, 135° -> X...
+                  child: CustomChecklistIcon(
+                    size: 24.0,
+                    color: Colors.white,
+                    progress: notifVal,
+                    activityProgress: actVal,
+                  ),
+                );
+
+                return TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeInOutCubic,
+                  tween: Tween<double>(end: isTick ? 1.0 : 0.0),
+                  builder: (context, tickProgress, _) {
+                    if (tickProgress > 0.001) {
+                      return CustomPaint(
+                        size: const Size(24.0, 24.0),
+                        painter: _MorphXToTickPainter(
+                          progress: tickProgress,
+                          color: Colors.white,
+                        ),
+                      );
+                    }
+                    return baseIcon;
+                  },
+                );
               },
             );
           },
@@ -1088,7 +1109,7 @@ class _AndroidToastState extends State<_AndroidToast>
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),

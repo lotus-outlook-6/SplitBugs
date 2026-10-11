@@ -194,8 +194,9 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
 
     return Dialog(
       backgroundColor: theme.cardColor,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: theme.dividerColor),
       ),
       child: AnimatedSize(
@@ -269,54 +270,54 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
 
   Widget _buildAmountState(BuildContext context) {
     final theme = Theme.of(context);
-    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
 
     return Container(
       key: const ValueKey('amount'),
       width: double.infinity,
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
             child: Container(
-              width: 48,
-              height: 48,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: Text('💸', style: TextStyle(fontSize: 24)),
+                child: Text('💸', style: TextStyle(fontSize: 20)),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             'Enter Amount',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Text(
             'Amount paid:',
             style: TextStyle(
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: theme.colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               prefixText: '${widget.group.currency} ',
-              prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w500),
+              prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.w500),
               filled: true,
               fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(
@@ -331,19 +332,20 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                 borderRadius: BorderRadius.all(Radius.circular(12)),
                 borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             ),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             'Payment for (e.g., Train, Bus):',
             style: TextStyle(
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: theme.colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextField(
             controller: _reasonController,
             decoration: InputDecoration(
@@ -363,24 +365,24 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                 borderRadius: BorderRadius.all(Radius.circular(12)),
                 borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             ),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           ElevatedButton(
             onPressed: _recordPayment,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.brandColor,
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
               ),
               elevation: 0,
             ),
             child: const Text(
               'Record Payment',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
             ),
           ),
           const SizedBox(height: 8),
@@ -391,15 +393,15 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               });
             },
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: theme.dividerColor),
               ),
             ),
             child: Text(
               'Back',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
             ),
           ),
         ],
@@ -414,44 +416,44 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     return Container(
       key: const ValueKey('selection'),
       width: double.infinity,
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
             child: Container(
-              width: 48,
-              height: 48,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: Text('💸', style: TextStyle(fontSize: 24)),
+                child: Text('💸', style: TextStyle(fontSize: 20)),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             'Settle Up',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             'Record a cash or online payment to settle a debt.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: secondaryTextColor,
-              fontSize: 16,
+              fontSize: 14,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           
           if (widget.allDebts.isEmpty)
             Padding(
@@ -599,7 +601,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             ),
           ],
           
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _selectedDebts.isEmpty 
               ? null 
@@ -615,30 +617,30 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.brandColor,
               disabledBackgroundColor: theme.dividerColor.withValues(alpha: 0.5),
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
               ),
               elevation: 0,
             ),
             child: Text(
-              _selectedDebts.length == 1 ? 'Next' : 'Record Payments',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              _selectedDebts.length > 1 ? 'Record Payments' : 'Next',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
             ),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => Navigator.pop(context),
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: theme.dividerColor),
               ),
             ),
             child: Text(
               'Cancel',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
             ),
           ),
         ],

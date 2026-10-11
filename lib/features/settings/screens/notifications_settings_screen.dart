@@ -19,7 +19,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -64,7 +63,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         children: [
           _buildSection(
             context,
@@ -74,7 +73,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               _buildToggleRow(context, 'Email Notifications', 'Receive an email whenever a notification is triggered', _email, (val) => setState(() => _email = val), isLast: true),
             ],
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
           _buildSection(
             context,
             'NOTIFICATION EVENTS',
@@ -97,7 +96,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 12),
+          padding: const EdgeInsets.only(left: 14, bottom: 10),
           child: Text(
             title,
             style: TextStyle(
@@ -136,7 +135,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Expanded(

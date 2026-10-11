@@ -202,10 +202,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: theme.dividerColor),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 18.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,28 +217,28 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                   Text(
                     'Add an expense',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: itemTextColor,
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close, color: secondaryTextColor, size: 24),
-                    splashRadius: 24,
-                    padding: const EdgeInsets.all(10),
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: Icon(Icons.close, color: secondaryTextColor, size: 20),
+                    splashRadius: 20,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Description Section
               Text(
                 'Description',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: itemTextColor),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Material(
@@ -248,18 +248,18 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       borderRadius: BorderRadius.circular(8),
                       child: CategoryIconWidget(
                         item: _selectedCategory,
-                        size: 26,
-                        containerSize: 52,
+                        size: 22,
+                        containerSize: 46,
                         borderRadius: 8,
                         animate: true,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Container(
-                      height: 52,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surface,
                         border: Border.all(color: theme.dividerColor),
@@ -285,24 +285,24 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                           fillColor: Colors.transparent,
                           contentPadding: EdgeInsets.zero,
                           isDense: true,
-                          hintStyle: TextStyle(color: itemHintColor, fontSize: 16),
+                          hintStyle: TextStyle(color: itemHintColor, fontSize: 15),
                         ),
-                        style: TextStyle(fontSize: 16, color: itemTextColor),
+                        style: TextStyle(fontSize: 15, color: itemTextColor),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // Amount Section
               Text(
                 'Amount',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: itemTextColor),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Container(
-                height: 52,
+                height: 46,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
                   border: Border.all(color: theme.dividerColor),
@@ -319,22 +319,22 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                         setState(() => _selectedCurrency = val);
                       },
                       customTriggerBuilder: (isOpen) => Container(
-                        width: 72,
-                        height: 52,
+                        width: 68,
+                        height: 46,
                         alignment: Alignment.center,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
                               _getCurrencySymbol(_selectedCurrency),
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: itemTextColor),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: itemTextColor),
                             ),
                             const SizedBox(width: 4),
                             AnimatedRotation(
                               turns: isOpen ? 0.5 : 0.0,
                               duration: const Duration(milliseconds: 250),
                               curve: Curves.easeInOutCubic,
-                              child: Icon(Icons.keyboard_arrow_down, size: 20, color: itemTextColor),
+                              child: Icon(Icons.keyboard_arrow_down, size: 18, color: itemTextColor),
                             ),
                           ],
                         ),
@@ -342,12 +342,12 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                     ),
                     Container(
                       width: 1,
-                      height: 52,
+                      height: 46,
                       color: theme.dividerColor,
                     ),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: TextField(
                           controller: _amountController,
                           cursorColor: theme.colorScheme.primary,
@@ -367,16 +367,16 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                             fillColor: Colors.transparent,
                             contentPadding: EdgeInsets.zero,
                             isDense: true,
-                            hintStyle: TextStyle(fontSize: 16, color: itemHintColor),
+                            hintStyle: TextStyle(fontSize: 15, color: itemHintColor),
                           ),
-                          style: TextStyle(fontSize: 16, color: itemTextColor),
+                          style: TextStyle(fontSize: 15, color: itemTextColor),
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // Paid by & Split Section
               Row(
@@ -387,9 +387,9 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       children: [
                         Text(
                           'Paid by',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: itemTextColor),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         CustomDropdownField<String>(
                           value: _paidBy,
                           items: widget.group.members,
@@ -401,16 +401,16 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Split',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: itemTextColor),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         CustomDropdownField<bool>(
                           value: _isEqually,
                           items: const [true, false],
@@ -429,10 +429,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
               
               Divider(color: theme.dividerColor),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               // Split with section
               SizedBox(
@@ -536,12 +536,12 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                                     });
                                   },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(
                                 color: _isEqually
                                     ? theme.dividerColor.withValues(alpha: 0.5)
                                     : (isSelected ? theme.colorScheme.onSurface : theme.cardColor),
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: _isEqually
                                       ? theme.dividerColor
@@ -556,7 +556,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                                       ? itemTextColor
                                       : (isSelected ? (theme.brightness == Brightness.dark ? Colors.black : Colors.white) : itemTextColor.withValues(alpha: 0.7)),
                                   fontWeight: FontWeight.w500,
-                                  fontSize: 15,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -568,9 +568,9 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                 ),
               ),
               
-              const SizedBox(height: 32),
+              const SizedBox(height: 18),
               Divider(color: theme.dividerColor),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               
               // Action Buttons
               Row(
@@ -579,8 +579,8 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(120, 52),
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      minimumSize: const Size(100, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
                       side: BorderSide(color: theme.dividerColor, width: 1.5),
                       shape: const StadiumBorder(),
                       backgroundColor: theme.cardColor,
@@ -591,25 +591,25 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                       style: TextStyle(
                         color: itemTextColor,
                         fontWeight: FontWeight.w500,
-                        fontSize: 16,
+                        fontSize: 15,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   ElevatedButton(
                     onPressed: _saveExpense,
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(150, 52),
+                      minimumSize: const Size(130, 44),
                       backgroundColor: AppTheme.brandColor, // Purple brand theme
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
                       shape: const StadiumBorder(),
                       elevation: 0,
                     ),
                     child: const Text(
                       'Save Expense',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),

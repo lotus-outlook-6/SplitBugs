@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:animations/animations.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +13,7 @@ import 'package:splitsbug_app/features/activity/providers/activity_provider.dart
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
@@ -60,11 +63,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
     if (activity.groupId.isEmpty) return;
 
     if (activity.type == 'group_deleted' || group == null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This group has been deleted'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: const Text(
+            'This group has been deleted',
+            style: TextStyle(fontWeight: FontWeight.w500),
+          ),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
@@ -100,6 +109,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     Color onSurface,
     Color secondary,
   ) {
+    final theme = Theme.of(context);
     final groupColor = group?.avatarColor ??
         ColorUtils.getColorForString(activity.groupName ?? activity.groupId);
     final groupName = group?.name ?? activity.groupName ?? 'Group';
@@ -201,93 +211,226 @@ class _ActivityScreenState extends State<ActivityScreen> {
       );
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: groupColor.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: groupColor.withValues(alpha: 0.1),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    if (activity.type == 'group_deleted' || group == null) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: groupColor.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _onActivityTap(context, activity, group),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                avatarWidget,
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Top Row: Group name on left, Group type icon on top-right (no chevron arrow)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              groupName,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: onSurface,
+          border: Border.all(
+            color: groupColor.withValues(alpha: 0.1),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _onActivityTap(context, activity, group),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  avatarWidget,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                groupName,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          _buildTypeIcon(
-                            groupType,
-                            secondary.withValues(alpha: 0.5),
-                            size: 18,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      // Activity description
-                      _buildActivityText(activity, groupName, onSurface, groupColor),
-                      const SizedBox(height: 8),
-                      // Timestamp
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.access_time,
-                            size: 13,
-                            color: secondary.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            DateFormat('h:mm a').format(activity.timestamp),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: secondary.withValues(alpha: 0.75),
-                              fontWeight: FontWeight.w500,
+                            const SizedBox(width: 8),
+                            _buildTypeIcon(
+                              groupType,
+                              secondary.withValues(alpha: 0.5),
+                              size: 18,
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        _buildActivityText(activity, groupName, onSurface, groupColor),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.access_time,
+                              size: 13,
+                              color: secondary.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              DateFormat('h:mm a').format(activity.timestamp),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: secondary.withValues(alpha: 0.75),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+      );
+    }
+
+    String? targetExpenseId = activity.expenseId;
+    if (targetExpenseId == null || targetExpenseId.isEmpty) {
+      if (activity.targetName != null) {
+        final match = group.expenses.where((e) =>
+          e.description.trim().toLowerCase() == activity.targetName!.trim().toLowerCase()
+        ).firstOrNull;
+        if (match != null) {
+          targetExpenseId = match.id;
+        }
+      }
+    }
+    final bool openSettleUp = activity.type == 'payment_settled';
+    final bool openComments = activity.type == 'comment_added';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: OpenContainer(
+        useRootNavigator: true,
+        tappable: false,
+        closedElevation: 0,
+        openElevation: 0,
+        closedColor: theme.cardColor,
+        openColor: theme.scaffoldBackgroundColor,
+        middleColor: theme.scaffoldBackgroundColor,
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        openShape: const RoundedRectangleBorder(),
+        clipBehavior: Clip.antiAlias,
+        transitionDuration: const Duration(milliseconds: 500),
+        transitionType: ContainerTransitionType.fade,
+        routeSettings: RouteSettings(name: '/groups/${activity.groupId}'),
+        onClosed: (_) {
+          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/activity'));
+        },
+        closedBuilder: (context, openContainer) {
+          return GestureDetector(
+            onTap: () {
+              SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${activity.groupId}'));
+              openContainer();
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(groupColor.withValues(alpha: 0.04), theme.cardColor),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Color.alphaBlend(groupColor.withValues(alpha: 0.22), theme.dividerColor),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  avatarWidget,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Top Row: Group name on left, Group type icon on top-right (no chevron arrow)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                groupName,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildTypeIcon(
+                              groupType,
+                              secondary.withValues(alpha: 0.5),
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        // Activity description
+                        _buildActivityText(activity, groupName, onSurface, groupColor),
+                        const SizedBox(height: 8),
+                        // Timestamp
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.access_time,
+                              size: 13,
+                              color: secondary.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              DateFormat('h:mm a').format(activity.timestamp),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: secondary.withValues(alpha: 0.75),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+        openBuilder: (context, closeContainer) {
+          return GroupDetailsScreen(
+            groupId: activity.groupId,
+            initialExpenseId: targetExpenseId,
+            openSettleUp: openSettleUp,
+            openComments: openComments,
+          );
+        },
       ),
     );
   }
