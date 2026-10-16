@@ -48,16 +48,20 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   static const bool _showActivityFilterFab = false;
   bool _isNotificationsOpen = false;
   bool _showNotificationsPanel = false;
-  double _fabAngle = 0.0;
+  late final AnimationController _fabRotateController;
+  double _rotationStartAngle = 0.0;
+  double _rotationEndAngle = 0.0;
 
   void _openCreateGroup() {
     HapticFeedback.lightImpact();
     setState(() {
-      _fabAngle += math.pi / 4;
+      _rotationStartAngle = 0.0;
+      _rotationEndAngle = math.pi / 4;
       _renderCreateGroup = true;
       _isCreatingGroup = true;
       _canSaveGroup = false;
     });
+    _fabRotateController.forward(from: 0.0);
     _createGroupController.forward(from: 0.0);
     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/create'));
   }
@@ -66,9 +70,19 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
-      _fabAngle += math.pi / 4;
+      _rotationStartAngle = math.pi / 4;
+      _rotationEndAngle = math.pi / 2;
       _isCreatingGroup = false;
       _canSaveGroup = false;
+    });
+    _fabRotateController.forward(from: 0.0).then((_) {
+      if (mounted && !_isCreatingGroup) {
+        setState(() {
+          _rotationStartAngle = 0.0;
+          _rotationEndAngle = 0.0;
+          _fabRotateController.value = 0.0;
+        });
+      }
     });
     _createGroupController.reverse().then((_) {
       if (mounted && !_isCreatingGroup) {
@@ -112,6 +126,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       value: 1.0,
     );
 
+    _fabRotateController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+
     _createGroupController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -134,6 +153,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     _toastEntry = null;
     _notifController.dispose();
     _notifMorphController.dispose();
+    _fabRotateController.dispose();
     _createGroupController.dispose();
     super.dispose();
   }
@@ -179,6 +199,9 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   void _openNotifications() {
     debugPrint('🔔 NOTIFICATION BELL TAPPED');
     FocusScope.of(context).unfocus();
+    if (_isCreatingGroup) {
+      _closeCreateGroup();
+    }
     setState(() {
       _isNotificationsOpen = true;
       _showNotificationsPanel = true;
@@ -249,9 +272,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       context.read<ActivityProvider>().clearSearchQuery();
     }
     setState(() {
-      if (wasCreatingGroup) {
-        _fabAngle += math.pi / 4;
-      }
       _reverse = index < widget.navigationShell.currentIndex;
       _isSearching = false;
       _isCreatingGroup = false;
@@ -267,6 +287,17 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     );
 
     if (wasCreatingGroup) {
+      _rotationStartAngle = math.pi / 4;
+      _rotationEndAngle = math.pi / 2;
+      _fabRotateController.forward(from: 0.0).then((_) {
+        if (mounted && !_isCreatingGroup) {
+          setState(() {
+            _rotationStartAngle = 0.0;
+            _rotationEndAngle = 0.0;
+            _fabRotateController.value = 0.0;
+          });
+        }
+      });
       _createGroupController.reverse().then((_) {
         if (mounted && !_isCreatingGroup) {
           setState(() {
@@ -734,47 +765,51 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
         : 0.0;
 
     return AnimatedBuilder(
-      animation: _notifMorphController,
+      animation: Listenable.merge([_notifMorphController, _fabRotateController]),
       builder: (context, _) {
         final notifVal = _notifMorphController.value;
+        final rotateProgress = CurvedAnimation(
+          parent: _fabRotateController,
+          curve: Curves.easeInOutCubic,
+        ).value;
+
+        // Current rotation angle for Create Group (+ <-> X).
+        // When not creating group and during notifications, resting angle is always 0.0
+        // so the mark as read tick ALWAYS treats + as the upright position without any tilt!
+        final currentAngle = (_isCreatingGroup || _fabRotateController.isAnimating)
+            ? _rotationStartAngle + (_rotationEndAngle - _rotationStartAngle) * rotateProgress
+            : 0.0;
 
         return TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 320),
+          duration: const Duration(milliseconds: 350),
           curve: Curves.easeInOutCubic,
-          tween: Tween<double>(end: _fabAngle),
-          builder: (context, angleVal, _) {
+          tween: Tween<double>(end: targetAct),
+          builder: (context, actVal, _) {
+            final baseIcon = Transform.rotate(
+              angle: currentAngle,
+              child: CustomChecklistIcon(
+                size: 24.0,
+                color: Colors.white,
+                progress: notifVal,
+                activityProgress: actVal,
+              ),
+            );
+
             return TweenAnimationBuilder<double>(
               duration: const Duration(milliseconds: 350),
               curve: Curves.easeInOutCubic,
-              tween: Tween<double>(end: targetAct),
-              builder: (context, actVal, _) {
-                final baseIcon = Transform.rotate(
-                  angle: angleVal, // Smooth continuous clockwise rotation loop: 45° -> X, 90° -> +, 135° -> X...
-                  child: CustomChecklistIcon(
-                    size: 24.0,
-                    color: Colors.white,
-                    progress: notifVal,
-                    activityProgress: actVal,
-                  ),
-                );
-
-                return TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeInOutCubic,
-                  tween: Tween<double>(end: isTick ? 1.0 : 0.0),
-                  builder: (context, tickProgress, _) {
-                    if (tickProgress > 0.001) {
-                      return CustomPaint(
-                        size: const Size(24.0, 24.0),
-                        painter: _MorphXToTickPainter(
-                          progress: tickProgress,
-                          color: Colors.white,
-                        ),
-                      );
-                    }
-                    return baseIcon;
-                  },
-                );
+              tween: Tween<double>(end: isTick ? 1.0 : 0.0),
+              builder: (context, tickProgress, _) {
+                if (tickProgress > 0.001) {
+                  return CustomPaint(
+                    size: const Size(24.0, 24.0),
+                    painter: _MorphXToTickPainter(
+                      progress: tickProgress,
+                      color: Colors.white,
+                    ),
+                  );
+                }
+                return baseIcon;
               },
             );
           },

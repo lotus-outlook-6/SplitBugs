@@ -12,6 +12,7 @@ class CategoryIconWidget extends StatelessWidget {
   final double borderRadius;
   final BoxBorder? border;
   final bool animate;
+  final bool isPayment;
 
   const CategoryIconWidget({
     Key? key,
@@ -23,11 +24,33 @@ class CategoryIconWidget extends StatelessWidget {
     this.borderRadius = 12.0,
     this.border,
     this.animate = false,
+    this.isPayment = false,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     final effectiveSize = containerSize ?? (size * 1.8);
+
+    if (isPayment) {
+      return Container(
+        width: effectiveSize,
+        height: effectiveSize,
+        decoration: showBackground
+            ? BoxDecoration(
+                color: const Color(0xFFD1FAE5),
+                borderRadius: BorderRadius.circular(borderRadius),
+                border: border ?? Border.all(color: Colors.grey.shade300),
+              )
+            : null,
+        child: Center(
+          child: Icon(
+            Icons.check_circle,
+            color: const Color(0xFF10B981),
+            size: size,
+          ),
+        ),
+      );
+    }
 
     if (!animate) {
       if (item == null) {

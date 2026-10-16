@@ -261,11 +261,29 @@ class _ActivityCardState extends State<ActivityCard> {
     final expenses = List<ExpenseModel>.from(widget.group.expenses)
       ..sort((a, b) => b.date.compareTo(a.date));
 
+    final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
+    bool isPaymentRecord(ExpenseModel exp) {
+      if (exp.isPayment) return true;
+      final desc = exp.description.trim().toLowerCase();
+      if (desc == 'payment' || desc.startsWith('payment')) return true;
+      if (activityProvider.activities.any((a) => a.expenseId == exp.id && a.type == 'payment_settled')) {
+        return true;
+      }
+      if (activityProvider.activities.any((a) =>
+          a.type == 'payment_settled' &&
+          a.groupId == widget.group.id &&
+          a.text.contains(exp.paidBy) &&
+          a.text.contains(exp.amount.toStringAsFixed(2)))) {
+        return true;
+      }
+      return false;
+    }
+
     final List<dynamic> displayItems = [];
     List<ExpenseModel> currentPaymentGroup = [];
 
     for (final expense in expenses) {
-      if (expense.description == 'Payment') {
+      if (isPaymentRecord(expense)) {
         currentPaymentGroup.add(expense);
       } else {
         if (currentPaymentGroup.isNotEmpty) {
@@ -509,6 +527,27 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
     super.dispose();
   }
 
+  bool get _isPayment {
+    final expense = widget.expense;
+    if (expense.isPayment) return true;
+    final desc = expense.description.trim().toLowerCase();
+    if (desc == 'payment' || desc.startsWith('payment')) return true;
+    try {
+      final actProvider = Provider.of<ActivityProvider>(context, listen: false);
+      if (actProvider.activities.any((a) => a.expenseId == expense.id && a.type == 'payment_settled')) {
+        return true;
+      }
+      if (actProvider.activities.any((a) =>
+          a.type == 'payment_settled' &&
+          a.groupId == widget.group.id &&
+          a.text.contains(expense.paidBy) &&
+          a.text.contains(expense.amount.toStringAsFixed(2)))) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   void _scrollToEnsureVisible() {
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null || widget.parentScrollController?.hasClients != true) return;
@@ -653,9 +692,10 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                   ),
                 ),
                 const SizedBox(width: 10),
-                // Category Icon Box (38x38, radius 8)
+                // Category Icon Box (38x38, radius 8) - Shows green tick if this is a payment!
                 CategoryIconWidget(
                   item: expense.categoryItem,
+                  isPayment: _isPayment,
                   size: 20,
                   containerSize: 38,
                   borderRadius: 8,
@@ -803,6 +843,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                       alignment: Alignment.centerRight,
                       child: _DeleteExpenseButton(
                         onTap: () => widget.onDelete(context, expense),
+                        label: _isPayment ? 'Delete Payment' : 'Delete Expense',
                       ),
                     ),
                   ],

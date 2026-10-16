@@ -10,6 +10,7 @@ class ExpenseModel {
   final Map<String, double> splits; // Member name -> amount they owe (share)
   final ExpenseItem? categoryItem;
   final DateTime date;
+  final bool isPayment;
 
   ExpenseModel({
     required this.id,
@@ -21,6 +22,7 @@ class ExpenseModel {
     required this.splits,
     this.categoryItem,
     required this.date,
+    this.isPayment = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -34,6 +36,7 @@ class ExpenseModel {
       'splits': splits,
       'categoryItemName': categoryItem?.name,
       'date': date.toIso8601String(),
+      'isPayment': isPayment,
     };
   }
 
@@ -50,6 +53,9 @@ class ExpenseModel {
           ? ExpenseCategory.findItemByName(json['categoryItemName']) 
           : null,
       date: DateTime.parse(json['date']),
+      isPayment: json['isPayment'] == true ||
+          json['description'] == 'Payment' ||
+          (json['description'] as String?)?.toLowerCase().startsWith('payment') == true,
     );
   }
 }

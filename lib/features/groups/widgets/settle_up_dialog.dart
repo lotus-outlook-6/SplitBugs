@@ -126,6 +126,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
         splits: {_singleSelectedDebt!.to: customAmount},
         categoryItem: catItem,
         date: DateTime.now(),
+        isPayment: true,
       );
       groupsProvider.addExpense(widget.group.id, expense, activityProvider, isPayment: true);
     } else {
@@ -144,6 +145,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
           splits: {debt.to: debt.amount},
           categoryItem: catItem,
           date: DateTime.now(),
+          isPayment: true,
         );
         groupsProvider.addExpense(widget.group.id, expense, activityProvider, isPayment: true);
       }
