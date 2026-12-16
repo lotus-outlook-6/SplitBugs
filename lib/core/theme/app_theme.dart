@@ -1,27 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:splitsbug_app/core/services/app_lock_service.dart';
-
-class _UnlockAwarePageTransitionsBuilder extends PageTransitionsBuilder {
-  final PageTransitionsBuilder delegate;
-
-  const _UnlockAwarePageTransitionsBuilder(this.delegate);
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    if (AppLockService.isUnlockingToSplash && route.settings.name == 'groups') {
-      return child;
-    }
-    return delegate.buildTransitions(route, context, animation, secondaryAnimation, child);
-  }
-}
 
 class AppTheme {
   // Brand Colors — never change across themes
@@ -141,16 +119,6 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-      ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: _UnlockAwarePageTransitionsBuilder(ZoomPageTransitionsBuilder()),
-          TargetPlatform.iOS: _UnlockAwarePageTransitionsBuilder(CupertinoPageTransitionsBuilder()),
-          TargetPlatform.macOS: _UnlockAwarePageTransitionsBuilder(CupertinoPageTransitionsBuilder()),
-          TargetPlatform.linux: _UnlockAwarePageTransitionsBuilder(ZoomPageTransitionsBuilder()),
-          TargetPlatform.windows: _UnlockAwarePageTransitionsBuilder(ZoomPageTransitionsBuilder()),
-          TargetPlatform.fuchsia: _UnlockAwarePageTransitionsBuilder(ZoomPageTransitionsBuilder()),
-        },
       ),
     );
   }

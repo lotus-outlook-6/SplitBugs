@@ -217,8 +217,16 @@ final appRouter = GoRouter(
           children: children,
         );
       },
-      builder: (context, state, navigationShell) {
-        return navigationShell;
+      pageBuilder: (context, state, navigationShell) {
+        return NoTransitionPage<void>(
+          key: state.pageKey,
+          name: state.name ?? state.path,
+          arguments: <String, String>{...state.pathParameters, ...state.uri.queryParameters},
+          restorationId: state.pageKey.value,
+          child: Builder(
+            builder: (BuildContext context) => navigationShell,
+          ),
+        );
       },
       branches: [
         StatefulShellBranch(

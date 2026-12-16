@@ -98,11 +98,13 @@ class AppLockService {
 
     _isLocked = false;
     failedAttempts = 0;
+    isUnlockingToSplash = false;
   }
 
   static void reset() {
     _isLocked = false;
     failedAttempts = 0;
     _pausedTimestamp = null;
+    isUnlockingToSplash = false;
   }
 }

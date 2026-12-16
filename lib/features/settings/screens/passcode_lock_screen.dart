@@ -257,27 +257,36 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   }
 
   Widget _buildDot(bool isFilled, Color activeColor) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: isFilled ? 18 : 16,
-      height: isFilled ? 18 : 16,
-      margin: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isFilled ? activeColor : Colors.transparent,
-        border: Border.all(
-          color: isFilled ? activeColor : Colors.grey.shade400,
-          width: 2,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: SizedBox(
+        width: 24,
+        height: 24,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isFilled ? activeColor : Colors.transparent,
+              border: Border.all(
+                color: isFilled ? activeColor : Colors.grey.shade400,
+                width: 2,
+              ),
+              boxShadow: isFilled
+                  ? [
+                      BoxShadow(
+                        color: activeColor.withValues(alpha: 0.4),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : const [],
+            ),
+          ),
         ),
-        boxShadow: isFilled
-            ? [
-                BoxShadow(
-                  color: activeColor.withValues(alpha: 0.4),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
       ),
     );
   }
@@ -405,10 +414,15 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 14, color: secondaryText, height: 1.4),
-                  textAlign: TextAlign.center,
+                SizedBox(
+                  height: 40,
+                  child: Center(
+                    child: Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 14, color: secondaryText, height: 1.4),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 32),
                 AnimatedBuilder(

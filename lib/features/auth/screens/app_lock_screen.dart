@@ -316,8 +316,8 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          width: isFilled ? 18 : 16,
-          height: isFilled ? 18 : 16,
+          width: 16,
+          height: 16,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: isFilled ? AppTheme.brandColor : Colors.transparent,
@@ -660,7 +660,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                           builder: (context, constraints) {
                             // Matches AppLaunchSplashScreen: padding 24 + Spacer(2) over (2+3) flex
                             final remaining =
-                                (constraints.maxHeight - 48.0 - 270.0).clamp(0.0, double.infinity);
+                                (constraints.maxHeight - 48.0 - 266.0).clamp(0.0, double.infinity);
                             final targetTop = 24.0 + remaining * (2.0 / 5.0);
                             final startTop = _capturedLogoStartTop ?? targetTop;
                             final currentTop = startTop + (targetTop - startTop) * moveT;
