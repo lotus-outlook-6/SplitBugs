@@ -133,16 +133,6 @@ class ContactSupportScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Copy',
-                  icon: Icon(Icons.copy_rounded, size: 18, color: secondaryText),
-                  onPressed: onTap,
-                ),
-                IconButton(
-                  tooltip: 'Open',
-                  icon: Icon(Icons.open_in_new_rounded, size: 18, color: AppTheme.brandColor),
-                  onPressed: onDoubleTap,
-                ),
               ],
             ),
           ),
@@ -189,16 +179,6 @@ class ContactSupportScreen extends StatelessWidget {
                       Text(devEmail, style: TextStyle(fontSize: 13, color: secondaryText)),
                     ],
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Copy',
-                  icon: Icon(Icons.copy_rounded, size: 18, color: secondaryText),
-                  onPressed: () => _copyToClipboard(context, devEmail, 'Developer email'),
-                ),
-                IconButton(
-                  tooltip: 'Open Mail',
-                  icon: Icon(Icons.open_in_new_rounded, size: 18, color: AppTheme.brandColor),
-                  onPressed: () => _openEmail(context, devEmail, 'Developer email'),
                 ),
               ],
             ),
