@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/features/groups/widgets/split_breakdown_bottom_sheet.dart';
 
 class BalancesCard extends StatelessWidget {
   final GroupModel group;
@@ -145,64 +146,79 @@ class BalancesCard extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: rowBg,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: avatarBg,
-            radius: 20,
-            child: Text(
-              initial,
-              style: TextStyle(
-                color: avatarText,
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
-            ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => SplitBreakdownBottomSheet.show(
+            context,
+            group: group,
+            personA: debt.from,
+            personB: debt.to,
+            currentUserName: currentUserName,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: [
-                Text(
-                  nameLabel,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (subLabel.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subLabel,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w400,
-                      fontSize: 12,
-                      color: theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF),
+                CircleAvatar(
+                  backgroundColor: avatarBg,
+                  radius: 20,
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      color: avatarText,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nameLabel,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subLabel.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subLabel,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w400,
+                            fontSize: 12,
+                            color: theme.textTheme.bodySmall?.color ?? const Color(0xFF9CA3AF),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  amountStr,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: amountColor,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            amountStr,
-            style: GoogleFonts.plusJakartaSans(
-              color: amountColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

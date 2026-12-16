@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/groups/widgets/split_breakdown_bottom_sheet.dart';
 
 class GroupMembersBottomSheet extends StatefulWidget {
   final GroupModel group;
@@ -144,9 +145,23 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                                         ? '${StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()} (You)' 
                                         : member;
                                     
+                                    final myName = StorageService.getString('user_name');
+                                    final currentUserName = currentGroup.members.firstWhere(
+                                      (m) => (myName != null && m.contains(myName) && m.contains('(You)')) || m.endsWith('(You)'),
+                                      orElse: () => currentGroup.members.isNotEmpty ? currentGroup.members.first : 'Me',
+                                    );
+
                                     return GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: () {},
+                                      onTap: () {
+                                        SplitBreakdownBottomSheet.show(
+                                          context,
+                                          group: currentGroup,
+                                          personA: currentUserName,
+                                          personB: isMe ? null : member,
+                                          currentUserName: currentUserName,
+                                        );
+                                      },
                                       child: Container(
                                         key: ValueKey(member),
                                         margin: const EdgeInsets.only(bottom: 10),
