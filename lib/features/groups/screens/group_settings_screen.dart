@@ -614,27 +614,24 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Transform.translate(
-                      offset: const Offset(-12, 0),
-                      child: InkWell(
-                        onTap: () => _showManageMembersDialog(context, group, groupsProvider),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                          child: Row(
-                            children: [
-                              Icon(Icons.person_add_outlined, color: Theme.of(context).colorScheme.onSurface),
-                              const SizedBox(width: 16),
-                              Text(
-                                'Add more members',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                    InkWell(
+                      onTap: () => _showManageMembersDialog(context, group, groupsProvider),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        child: Row(
+                          children: [
+                            Icon(Icons.person_add_outlined, color: Theme.of(context).colorScheme.onSurface),
+                            const SizedBox(width: 16),
+                            Text(
+                              'Add more members',
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontWeight: FontWeight.w500,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
