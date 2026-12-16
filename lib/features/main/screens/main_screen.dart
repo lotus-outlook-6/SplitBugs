@@ -756,6 +756,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                     MainScreen.hasFinishedInitialSplash = true;
                     MainScreen.showSplashFromLogin = false;
                     MainScreen.showSplashFromUnlock = false;
+                    AppLockService.isUnlockingToSplash = false;
                     _isSplashFromLogin = false;
                     _isSplashFromUnlock = false;
                   });

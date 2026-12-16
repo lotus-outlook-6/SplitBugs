@@ -4,6 +4,7 @@ class AppLockService {
   static const int maxFailedAttempts = 5;
   static int failedAttempts = 0;
   static int? _pausedTimestamp;
+  static bool isUnlockingToSplash = false;
 
   /// Whether the app is currently in a locked state requiring passcode entry.
   /// Initialized to true on cold starts if app lock is enabled.

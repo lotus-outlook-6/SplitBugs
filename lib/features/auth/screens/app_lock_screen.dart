@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -181,6 +182,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       });
       await _unlockMoveController.forward();
       AppLockService.unlock();
+      AppLockService.isUnlockingToSplash = true;
       MainScreen.hasFinishedInitialSplash = false;
       MainScreen.showSplashFromUnlock = true;
       if (mounted) {
@@ -421,23 +423,8 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     } else if (revealT >= 0.999) {
       overlayLayer = sbLogoCard;
     } else {
-      final outerRadius = 0.16 + revealT * 0.88;
-      final edgeAlpha = revealT > 0.82 ? ((revealT - 0.82) / 0.18).clamp(0.0, 1.0) : 0.0;
-
-      overlayLayer = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (Rect bounds) {
-          return RadialGradient(
-            center: Alignment.center,
-            radius: outerRadius,
-            colors: [
-              Colors.white,
-              Colors.white,
-              Colors.white.withValues(alpha: edgeAlpha),
-            ],
-            stops: const [0.0, 0.58, 1.0],
-          ).createShader(bounds);
-        },
+      overlayLayer = _FeatheredSquircleMask(
+        progress: revealT,
         child: sbLogoCard,
       );
     }
@@ -701,5 +688,94 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         ),
       ),
     );
+  }
+}
+
+class _FeatheredSquircleMask extends SingleChildRenderObjectWidget {
+  final double progress;
+
+  const _FeatheredSquircleMask({
+    required this.progress,
+    super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderFeatheredSquircleMask(progress);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderFeatheredSquircleMask renderObject,
+  ) {
+    renderObject.progress = progress;
+  }
+}
+
+class _RenderFeatheredSquircleMask extends RenderProxyBox {
+  double _progress;
+
+  _RenderFeatheredSquircleMask(this._progress);
+
+  double get progress => _progress;
+
+  set progress(double value) {
+    if (_progress == value) return;
+    _progress = value;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _progress > 0.001 && _progress < 0.999;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null || _progress <= 0.001) return;
+
+    if (_progress >= 0.999) {
+      context.paintChild(child, offset);
+      return;
+    }
+
+    final rect = offset & size;
+    final t = _progress.clamp(0.0, 1.0);
+
+    final double scale;
+    final double sigma;
+    if (t <= 0.75) {
+      // 0.25 -> 0.56 (~58px), 0.50 -> 0.72 (~75px), 0.75 -> 0.88 (~92px)
+      scale = 0.40 + (t / 0.75) * 0.48;
+      sigma = 5.0;
+    } else {
+      final u = (t - 0.75) / 0.25;
+      scale = 0.88 + u * 0.32;
+      sigma = 5.0 * (1.0 - u);
+    }
+
+    final maskWidth = size.width * scale;
+    final maskHeight = size.height * scale;
+    final maskRect = Rect.fromCenter(
+      center: rect.center,
+      width: maskWidth,
+      height: maskHeight,
+    );
+    final cornerRadius = maskWidth * (28.0 / 104.0);
+
+    final canvas = context.canvas;
+    canvas.saveLayer(rect, Paint());
+    context.paintChild(child, offset);
+
+    canvas.saveLayer(rect, Paint()..blendMode = BlendMode.dstIn);
+    final maskPaint = Paint()
+      ..color = Colors.white
+      ..maskFilter = sigma > 0.2 ? MaskFilter.blur(BlurStyle.normal, sigma) : null;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(maskRect, Radius.circular(cornerRadius)),
+      maskPaint,
+    );
+    canvas.restore();
+    canvas.restore();
   }
 }

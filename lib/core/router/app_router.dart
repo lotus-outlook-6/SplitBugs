@@ -217,17 +217,8 @@ final appRouter = GoRouter(
           children: children,
         );
       },
-      pageBuilder: (context, state, navigationShell) {
-        if (MainScreen.showSplashFromUnlock) {
-          return NoTransitionPage(
-            key: state.pageKey,
-            child: navigationShell,
-          );
-        }
-        return MaterialPage(
-          key: state.pageKey,
-          child: navigationShell,
-        );
+      builder: (context, state, navigationShell) {
+        return navigationShell;
       },
       branches: [
         StatefulShellBranch(
