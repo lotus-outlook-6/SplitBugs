@@ -518,7 +518,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        isPairwise ? '$aName & $bName' : '$aName — Split Activity',
+                                        isPairwise ? 'Expenses & Settlements' : 'Split Activity',
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w700,
@@ -530,9 +530,9 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
                                       const SizedBox(height: 1),
                                       Text(
                                         isPairwise
-                                            ? 'Expenses & settlements between $aName and $bName'
-                                            : 'Personal split calculation in ${widget.group.name}',
-                                        style: TextStyle(fontSize: 12, color: secondaryText),
+                                            ? 'between $aName and $bName'
+                                            : 'for $aName in ${widget.group.name}',
+                                        style: TextStyle(fontSize: 12.5, color: secondaryText),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
