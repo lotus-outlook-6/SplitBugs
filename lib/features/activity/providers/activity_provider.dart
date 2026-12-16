@@ -139,4 +139,10 @@ class ActivityProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void clearAllData() {
+    _activities = [];
+    _searchQuery = '';
+    notifyListeners();
+  }
 }

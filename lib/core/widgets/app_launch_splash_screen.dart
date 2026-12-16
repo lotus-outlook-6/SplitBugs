@@ -8,12 +8,14 @@ class AppLaunchSplashScreen extends StatefulWidget {
   final VoidCallback onStartZoom;
   final VoidCallback onZoomComplete;
   final bool restrictSkipToLogo;
+  final bool startFromMorphedLogo;
 
   const AppLaunchSplashScreen({
     super.key,
     required this.onStartZoom,
     required this.onZoomComplete,
     this.restrictSkipToLogo = false,
+    this.startFromMorphedLogo = false,
   });
 
   @override
@@ -201,6 +203,9 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     });
 
     // Start entrance, then cycle through ALL 8 words
+    if (widget.startFromMorphedLogo) {
+      _entranceController.value = 0.248;
+    }
     _entranceController.forward().then((_) {
       if (mounted) {
         _startWordCyclingSequence();

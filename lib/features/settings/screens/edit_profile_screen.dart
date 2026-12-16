@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -143,11 +146,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
 
   Future<void> _pickImage() async {
+    final theme = Theme.of(context);
+    final scaffoldBg = theme.scaffoldBackgroundColor;
+    final onSurface = theme.colorScheme.onSurface;
+
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
     if (image == null) return;
-    
-    final bytes = await image.readAsBytes();
+
+    Uint8List bytes;
+    if (!kIsWeb) {
+      final croppedFile = await ImageCropper().cropImage(
+        sourcePath: image.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop Profile Photo',
+            toolbarColor: scaffoldBg,
+            toolbarWidgetColor: onSurface,
+            activeControlsWidgetColor: AppTheme.brandColor,
+            initAspectRatio: CropAspectRatioPreset.square,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(
+            title: 'Crop Profile Photo',
+            aspectRatioLockEnabled: true,
+          ),
+        ],
+      );
+      if (croppedFile == null) return;
+      bytes = await croppedFile.readAsBytes();
+    } else {
+      bytes = await image.readAsBytes();
+    }
+
     if (bytes.lengthInBytes > 3 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -156,12 +188,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
       return;
     }
-    
+
     final base64String = base64Encode(bytes);
-    setState(() {
-      _pfpBase64 = base64String;
-      _themeColor = '';
-    });
+    if (mounted) {
+      setState(() {
+        _pfpBase64 = base64String;
+        _themeColor = '';
+      });
+    }
   }
 
   void _cycleThemeColor() {

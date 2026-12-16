@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -15,6 +17,53 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   bool _expenses = true;
   bool _settlements = true;
   bool _invites = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationPreferences();
+  }
+
+  void _loadNotificationPreferences() {
+    setState(() {
+      _browserPush = StorageService.getBool('notif_browser_push') ?? true;
+      _email = StorageService.getBool('notif_email') ?? true;
+      _expenses = StorageService.getBool('notif_expenses') ?? true;
+      _settlements = StorageService.getBool('notif_settlements') ?? true;
+      _invites = StorageService.getBool('notif_invites') ?? true;
+    });
+  }
+
+  bool get _allNotificationsEnabled =>
+      _browserPush && _email && _expenses && _settlements && _invites;
+
+  Future<void> _updatePref(String key, bool val, void Function(bool) updateState) async {
+    HapticFeedback.selectionClick();
+    await StorageService.setBool(key, val);
+    setState(() {
+      updateState(val);
+    });
+  }
+
+  Future<void> _toggleAllNotifications(bool val) async {
+    HapticFeedback.selectionClick();
+    await Future.wait([
+      StorageService.setBool('notif_browser_push', val),
+      StorageService.setBool('notif_email', val),
+      StorageService.setBool('notif_expenses', val),
+      StorageService.setBool('notif_settlements', val),
+      StorageService.setBool('notif_invites', val),
+    ]);
+    if (mounted) {
+      setState(() {
+        _browserPush = val;
+        _email = val;
+        _expenses = val;
+        _settlements = val;
+        _invites = val;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +94,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             ),
             const SizedBox(width: 12),
             Text(
-              'Notification settings',
+              'Notification',
               style: TextStyle(
                 color: theme.colorScheme.onSurface,
                 fontSize: 20,
@@ -65,12 +114,48 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         children: [
+          Container(
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: theme.dividerColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.02),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: _buildToggleRow(
+              context,
+              'All Notifications',
+              'Toggle all notification channels and events at once',
+              _allNotificationsEnabled,
+              _toggleAllNotifications,
+              isLast: true,
+            ),
+          ),
+          const SizedBox(height: 24),
           _buildSection(
             context,
             'NOTIFICATION CHANNELS',
             [
-              _buildToggleRow(context, 'Browser & Push Notifications', 'Receive instant notifications in your browser when away', _browserPush, (val) => setState(() => _browserPush = val)),
-              _buildToggleRow(context, 'Email Notifications', 'Receive an email whenever a notification is triggered', _email, (val) => setState(() => _email = val), isLast: true),
+              _buildToggleRow(
+                context,
+                'Browser & Push Notifications',
+                'Receive instant notifications in your browser when away',
+                _browserPush,
+                (val) => _updatePref('notif_browser_push', val, (v) => _browserPush = v),
+              ),
+              _buildToggleRow(
+                context,
+                'Email Notifications',
+                'Receive an email whenever a notification is triggered',
+                _email,
+                (val) => _updatePref('notif_email', val, (v) => _email = v),
+                isLast: true,
+              ),
             ],
           ),
           const SizedBox(height: 24),
@@ -78,9 +163,28 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
             context,
             'NOTIFICATION EVENTS',
             [
-              _buildToggleRow(context, 'Expenses Added / Edited', 'When someone adds or edits an expense in your groups', _expenses, (val) => setState(() => _expenses = val)),
-              _buildToggleRow(context, 'Settlements Recorded', 'When a group member records a payment or settlement', _settlements, (val) => setState(() => _settlements = val)),
-              _buildToggleRow(context, 'Group Invites & Activity', 'When you are invited to a new group or member leaves', _invites, (val) => setState(() => _invites = val), isLast: true),
+              _buildToggleRow(
+                context,
+                'Expenses Added / Edited',
+                'When someone adds or edits an expense in your groups',
+                _expenses,
+                (val) => _updatePref('notif_expenses', val, (v) => _expenses = v),
+              ),
+              _buildToggleRow(
+                context,
+                'Settlements Recorded',
+                'When a group member records a payment or settlement',
+                _settlements,
+                (val) => _updatePref('notif_settlements', val, (v) => _settlements = v),
+              ),
+              _buildToggleRow(
+                context,
+                'Group Invites & Activity',
+                'When you are invited to a new group or member leaves',
+                _invites,
+                (val) => _updatePref('notif_invites', val, (v) => _invites = v),
+                isLast: true,
+              ),
             ],
           ),
         ],

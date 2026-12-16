@@ -14,11 +14,13 @@ import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:flutter/rendering.dart';
 import 'package:splitsbug_app/core/widgets/app_launch_splash_screen.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class MainScreen extends StatefulWidget {
   static bool hasFinishedInitialSplash = false;
   static bool showSplashFromLogin = false;
+  static bool showSplashFromUnlock = false;
   static final ValueNotifier<int> cardEntranceTrigger = ValueNotifier<int>(0);
 
   final StatefulNavigationShell navigationShell;
@@ -35,8 +37,9 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
-  bool _showSplash = !MainScreen.hasFinishedInitialSplash || MainScreen.showSplashFromLogin;
+  bool _showSplash = !MainScreen.hasFinishedInitialSplash || MainScreen.showSplashFromLogin || MainScreen.showSplashFromUnlock;
   bool _isSplashFromLogin = MainScreen.showSplashFromLogin;
+  bool _isSplashFromUnlock = MainScreen.showSplashFromUnlock;
   bool _reverse = false;
   bool _isSearching = false;
   bool _isCreatingGroup = false;
@@ -103,7 +106,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _isSplashFromLogin = MainScreen.showSplashFromLogin;
-    if (_isSplashFromLogin) {
+    _isSplashFromUnlock = MainScreen.showSplashFromUnlock;
+    if (_isSplashFromLogin || _isSplashFromUnlock) {
       _showSplash = true;
     }
     _notifController = AnimationController(
@@ -729,6 +733,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       _showSplash = true;
       _isSplashFromLogin = true;
     }
+    if (MainScreen.showSplashFromUnlock && !_showSplash) {
+      _showSplash = true;
+      _isSplashFromUnlock = true;
+    }
 
     return Stack(
       children: [
@@ -737,6 +745,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           Positioned.fill(
             child: AppLaunchSplashScreen(
               restrictSkipToLogo: _isSplashFromLogin,
+              startFromMorphedLogo: _isSplashFromUnlock,
               onStartZoom: () {
                 MainScreen.cardEntranceTrigger.value++;
               },
@@ -746,8 +755,13 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                     _showSplash = false;
                     MainScreen.hasFinishedInitialSplash = true;
                     MainScreen.showSplashFromLogin = false;
+                    MainScreen.showSplashFromUnlock = false;
                     _isSplashFromLogin = false;
+                    _isSplashFromUnlock = false;
                   });
+                  if (AppLockService.isAppLockEnabled() && AppLockService.isLocked) {
+                    context.go('/app-lock');
+                  }
                 }
               },
             ),

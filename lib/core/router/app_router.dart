@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 export 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/features/auth/screens/welcome_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/login_screen.dart';
 import 'package:splitsbug_app/features/auth/screens/signup_screen.dart';
@@ -12,6 +13,7 @@ import 'package:animations/animations.dart';
 import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/notifications_settings_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/security_settings_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/passcode_lock_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/appearance_settings_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/contact_support_screen.dart';
@@ -144,7 +146,11 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   observers: [authRouteObserver],
-  initialLocation: (StorageService.getBool('is_logged_in') ?? false) ? '/groups' : '/welcome',
+  initialLocation: (StorageService.getBool('is_logged_in') ?? false)
+      ? ((AppLockService.isAppLockEnabled() && AppLockService.isLocked)
+          ? '/app-lock'
+          : '/groups')
+      : '/welcome',
   redirect: (context, state) {
     final isLoggedIn = StorageService.getBool('is_logged_in') ?? false;
     final loc = state.matchedLocation;
@@ -158,6 +164,18 @@ final appRouter = GoRouter(
     // If not logged in and trying to access internal screens (except /app-lock), take to /welcome
     if (!isLoggedIn && !isAuthRoute && loc != '/app-lock') {
       return '/welcome';
+    }
+
+    // App Lock Enforcement: If logged in, lock is enabled and app is locked, go straight to /app-lock
+    if (isLoggedIn && AppLockService.isAppLockEnabled() && AppLockService.isLocked) {
+      if (loc != '/app-lock') {
+        return '/app-lock';
+      }
+    }
+
+    // If logged in and unlocked (or lock disabled), avoid staying on /app-lock
+    if (isLoggedIn && (!AppLockService.isAppLockEnabled() || !AppLockService.isLocked) && loc == '/app-lock') {
+      return '/groups';
     }
 
     return null;
@@ -199,8 +217,17 @@ final appRouter = GoRouter(
           children: children,
         );
       },
-      builder: (context, state, navigationShell) {
-        return navigationShell;
+      pageBuilder: (context, state, navigationShell) {
+        if (MainScreen.showSplashFromUnlock) {
+          return NoTransitionPage(
+            key: state.pageKey,
+            child: navigationShell,
+          );
+        }
+        return MaterialPage(
+          key: state.pageKey,
+          child: navigationShell,
+        );
       },
       branches: [
         StatefulShellBranch(
@@ -346,6 +373,15 @@ final appRouter = GoRouter(
                   ),
                   routes: [
                     GoRoute(
+                      path: 'passcode-lock',
+                      parentNavigatorKey: _rootNavigatorKey,
+                      pageBuilder: (context, state) => buildAuthTransitionPage(
+                        context: context,
+                        state: state,
+                        child: const PasscodeLockScreen(),
+                      ),
+                    ),
+                    GoRoute(
                       path: 'export-data',
                       parentNavigatorKey: _rootNavigatorKey,
                       pageBuilder: (context, state) => buildAuthTransitionPage(
@@ -423,9 +459,8 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/app-lock',
       name: 'app_lock',
-      pageBuilder: (context, state) => buildPageWithDefaultTransition(
-        context: context,
-        state: state,
+      pageBuilder: (context, state) => NoTransitionPage(
+        key: state.pageKey,
         child: const AppLockScreen(),
       ),
     ),

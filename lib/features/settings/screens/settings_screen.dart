@@ -141,7 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _buildSectionHeader(context, 'PREFERENCES'),
         const SizedBox(height: 12),
         _buildSettingsGroup(context, [
-          _buildSettingsTile(context, Icons.notifications_outlined, 'Notification settings', route: '/settings/notifications'),
+          _buildSettingsTile(context, Icons.notifications_outlined, 'Notification', route: '/settings/notifications'),
           _buildSettingsTile(context, Icons.lock_outline, 'Security', route: '/settings/security'),
           _buildSettingsTile(context, Icons.palette_outlined, 'Appearance', route: '/settings/appearance'),
         ]),

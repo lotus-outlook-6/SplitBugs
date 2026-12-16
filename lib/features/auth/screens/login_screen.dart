@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
@@ -154,14 +155,20 @@ class _LoginScreenState extends State<LoginScreen>
       await StorageService.setBool('has_logged_in_once', true);
       await StorageService.setBool('is_logged_out', false);
 
+      // If app lock was auto-disabled due to 5 incorrect attempts, re-enable it upon successful login
+      if (StorageService.getBool('app_lock_was_auto_disabled') == true) {
+        await StorageService.setBool('app_lock_enabled', true);
+        await StorageService.remove('app_lock_was_auto_disabled');
+      }
+      AppLockService.unlock();
+
       MainScreen.hasFinishedInitialSplash = false;
       MainScreen.showSplashFromLogin = true;
 
+      if (!mounted) return;
       FocusScope.of(context).unfocus();
       TextInput.finishAutofillContext(shouldSave: true);
-      if (context.mounted) {
-        context.go('/groups');
-      }
+      context.go('/groups');
     } else {
       _showError('Invalid email or password');
     }

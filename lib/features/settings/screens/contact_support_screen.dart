@@ -1,10 +1,71 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class ContactSupportScreen extends StatelessWidget {
   const ContactSupportScreen({super.key});
+
+  Future<void> _copyToClipboard(BuildContext context, String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    HapticFeedback.lightImpact();
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Text('$label copied to clipboard'),
+          ],
+        ),
+        backgroundColor: const Color(0xFF1E293B),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  Future<void> _openDialer(BuildContext context, String phone) async {
+    final cleanNumber = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    final uri = Uri(scheme: 'tel', path: cleanNumber);
+    try {
+      bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+      if (!launched && context.mounted) {
+        await _copyToClipboard(context, phone, 'Phone number');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        await _copyToClipboard(context, phone, 'Phone number');
+      }
+    }
+  }
+
+  Future<void> _openEmail(BuildContext context, String email, String label) async {
+    final uri = Uri(scheme: 'mailto', path: email);
+    try {
+      bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+      if (!launched && context.mounted) {
+        await _copyToClipboard(context, email, label);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        await _copyToClipboard(context, email, label);
+      }
+    }
+  }
+
   Widget _buildCard({required BuildContext context, required Widget child}) {
     final theme = Theme.of(context);
     return Container(
@@ -31,6 +92,8 @@ class ContactSupportScreen extends StatelessWidget {
     required IconData icon,
     required String title,
     required String subtitle,
+    required VoidCallback onTap,
+    required VoidCallback onDoubleTap,
   }) {
     final theme = Theme.of(context);
     final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
@@ -44,7 +107,8 @@ class ContactSupportScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () {},
+          onTap: onTap,
+          onDoubleTap: onDoubleTap,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -69,6 +133,16 @@ class ContactSupportScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Copy',
+                  icon: Icon(Icons.copy_rounded, size: 18, color: secondaryText),
+                  onPressed: onTap,
+                ),
+                IconButton(
+                  tooltip: 'Open',
+                  icon: Icon(Icons.open_in_new_rounded, size: 18, color: AppTheme.brandColor),
+                  onPressed: onDoubleTap,
+                ),
               ],
             ),
           ),
@@ -80,6 +154,8 @@ class ContactSupportScreen extends StatelessWidget {
   Widget _buildDeveloperContact(BuildContext context) {
     final theme = Theme.of(context);
     final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+    const devEmail = 'kunalrabidas6@proton.me';
+
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
@@ -89,7 +165,8 @@ class ContactSupportScreen extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () {},
+          onTap: () => _copyToClipboard(context, devEmail, 'Developer email'),
+          onDoubleTap: () => _openEmail(context, devEmail, 'Developer email'),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -109,9 +186,19 @@ class ContactSupportScreen extends StatelessWidget {
                     children: [
                       Text('Developer Email', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface)),
                       const SizedBox(height: 2),
-                      Text('kunalrabidas6@proton.me', style: TextStyle(fontSize: 13, color: secondaryText)),
+                      Text(devEmail, style: TextStyle(fontSize: 13, color: secondaryText)),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Copy',
+                  icon: Icon(Icons.copy_rounded, size: 18, color: secondaryText),
+                  onPressed: () => _copyToClipboard(context, devEmail, 'Developer email'),
+                ),
+                IconButton(
+                  tooltip: 'Open Mail',
+                  icon: Icon(Icons.open_in_new_rounded, size: 18, color: AppTheme.brandColor),
+                  onPressed: () => _openEmail(context, devEmail, 'Developer email'),
                 ),
               ],
             ),
@@ -125,6 +212,9 @@ class ContactSupportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final secondaryText = theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
+    const supportEmail = 'splitsbug.app@gmail.com';
+    const supportPhone = '+1 (800) 555-0199';
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -200,13 +290,17 @@ class ContactSupportScreen extends StatelessWidget {
                   context: context,
                   icon: Icons.email_outlined,
                   title: 'Email Support',
-                  subtitle: 'splitsbug.app@gmail.com',
+                  subtitle: supportEmail,
+                  onTap: () => _copyToClipboard(context, supportEmail, 'Support email'),
+                  onDoubleTap: () => _openEmail(context, supportEmail, 'Support email'),
                 ),
                 _buildContactOption(
                   context: context,
                   icon: CupertinoIcons.phone,
                   title: 'Call Us',
-                  subtitle: '+1 (800) 555-0199',
+                  subtitle: supportPhone,
+                  onTap: () => _copyToClipboard(context, supportPhone, 'Phone number'),
+                  onDoubleTap: () => _openDialer(context, supportPhone),
                 ),
               ],
             ),

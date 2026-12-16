@@ -1,7 +1,15 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 class AppLockScreen extends StatefulWidget {
   const AppLockScreen({super.key});
@@ -10,144 +18,685 @@ class AppLockScreen extends StatefulWidget {
   State<AppLockScreen> createState() => _AppLockScreenState();
 }
 
-class _AppLockScreenState extends State<AppLockScreen> {
-  final List<TextEditingController> _controllers = List.generate(4, (_) => TextEditingController());
-  final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
+class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateMixin {
+  String _enteredCode = '';
+  String? _errorMessage;
+  bool _isUnlocking = false;
+  bool _isVerifying = false;
+
+  late final AnimationController _shakeController;
+  late final AnimationController _revealController;
+  late final AnimationController _unlockMoveController;
+  late final Animation<double> _moveProgress;
+  late final Animation<double> _contentFadeOut;
+
+  final FocusNode _keyboardFocusNode = FocusNode();
+  final GlobalKey _safeAreaKey = GlobalKey();
+  final GlobalKey _logoSlotKey = GlobalKey();
+  double? _capturedLogoStartTop;
+
+  late final String _userName;
+  late final Uint8List? _pfpBytes;
+  late final Color _fallbackAvatarColor;
+  late final String _initials;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _userName = StorageService.getString('user_name') ?? 'User';
+    final pfpBase64 = StorageService.getString('user_pfp_base64') ?? '';
+    Uint8List? decoded;
+    if (pfpBase64.isNotEmpty) {
+      try {
+        decoded = base64Decode(pfpBase64);
+      } catch (_) {
+        decoded = null;
+      }
+    }
+    _pfpBytes = decoded;
+
+    final themeColorHex = StorageService.getString('user_pfp_color') ?? '';
+    Color? parsedColor;
+    if (themeColorHex.isNotEmpty) {
+      try {
+        parsedColor = Color(int.parse(themeColorHex));
+      } catch (_) {}
+    }
+    _fallbackAvatarColor = parsedColor ?? ColorUtils.getColorForString(_userName);
+    _initials = _extractInitials(_userName);
+
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _revealController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      value: 0.0,
+    );
+    _unlockMoveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+    _moveProgress = CurvedAnimation(
+      parent: _unlockMoveController,
+      curve: Curves.easeInOutCubic,
+    );
+    _contentFadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _unlockMoveController,
+        curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _keyboardFocusNode.requestFocus();
+      }
+    });
+  }
+
+  String _extractInitials(String name) {
+    final cleanName = name.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    if (cleanName.isEmpty) return 'U';
+    final parts = cleanName.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
+    return '${parts.first.substring(0, 1).toUpperCase()}${parts.last.substring(0, 1).toUpperCase()}';
+  }
 
   @override
   void dispose() {
-    for (var controller in _controllers) {
-      controller.dispose();
-    }
-    for (var focusNode in _focusNodes) {
-      focusNode.dispose();
-    }
+    _shakeController.dispose();
+    _revealController.dispose();
+    _unlockMoveController.dispose();
+    _keyboardFocusNode.dispose();
     super.dispose();
   }
 
-  void _onChanged(String value, int index) {
-    if (value.isNotEmpty) {
-      if (index < 3) {
-        _focusNodes[index + 1].requestFocus();
+  void _animateRevealToLength(int length) {
+    final target = (length * 0.25).clamp(0.0, 1.0);
+    _revealController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _onDigitPressed(String digit) {
+    if (_isUnlocking || _isVerifying) return;
+    if (_enteredCode.length < 4) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _enteredCode += digit;
+        _errorMessage = null;
+      });
+      if (_enteredCode.length < 4) {
+        _animateRevealToLength(_enteredCode.length);
       } else {
-        _focusNodes[index].unfocus();
-        // 4th digit entered - directly navigate to main screen for now
+        _verifyCode();
+      }
+    }
+  }
+
+  void _onDeletePressed() {
+    if (_isUnlocking || _isVerifying) return;
+    if (_enteredCode.isNotEmpty) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _enteredCode = _enteredCode.substring(0, _enteredCode.length - 1);
+        _errorMessage = null;
+      });
+      _animateRevealToLength(_enteredCode.length);
+    }
+  }
+
+  double? _measureLogoStartTop() {
+    final safeBox = _safeAreaKey.currentContext?.findRenderObject() as RenderBox?;
+    final logoBox = _logoSlotKey.currentContext?.findRenderObject() as RenderBox?;
+    if (safeBox == null || logoBox == null) return null;
+    final logoGlobal = logoBox.localToGlobal(Offset.zero);
+    final safeLocal = safeBox.globalToLocal(logoGlobal);
+    return safeLocal.dy;
+  }
+
+  Future<void> _verifyCode() async {
+    _isVerifying = true;
+    final isValid = AppLockService.verifyPasscode(_enteredCode);
+
+    if (isValid) {
+      // Reveal 100% SB logo at the 4th digit when passcode is correct
+      await _revealController.animateTo(
+        1.0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      final startTop = _measureLogoStartTop();
+      setState(() {
+        _capturedLogoStartTop = startTop;
+        _isUnlocking = true;
+      });
+      await _unlockMoveController.forward();
+      AppLockService.unlock();
+      MainScreen.hasFinishedInitialSplash = false;
+      MainScreen.showSplashFromUnlock = true;
+      if (mounted) {
         context.go('/groups');
       }
     } else {
-      if (index > 0) {
-        _focusNodes[index - 1].requestFocus();
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      _shakeController.forward(from: 0.0);
+      AppLockService.failedAttempts++;
+      final attempts = AppLockService.failedAttempts;
+
+      if (attempts >= AppLockService.maxFailedAttempts) {
+        setState(() {
+          _enteredCode = '';
+          _errorMessage = 'Too many attempts. Logging out...';
+        });
+        _revealController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 340),
+          curve: Curves.easeOutCubic,
+        );
+
+        await Future.delayed(const Duration(milliseconds: 600));
+        await AppLockService.handleMaxAttemptsExceeded();
+        MainScreen.hasFinishedInitialSplash = false;
+        MainScreen.showSplashFromLogin = false;
+        MainScreen.showSplashFromUnlock = false;
+
+        if (mounted) {
+          context.go('/login');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.lock_reset_rounded, color: Colors.white, size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Account logged out due to 5 incorrect passcode attempts. App lock is turned off until you log in.',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: const Color(0xFFEF4444),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
+      } else {
+        setState(() {
+          _enteredCode = '';
+          final remaining = AppLockService.maxFailedAttempts - attempts;
+          _errorMessage =
+              'Incorrect passcode. $remaining ${remaining == 1 ? "attempt" : "attempts"} remaining.';
+        });
+        // Smoothly revert circular feathered SB reveal back to the user's PFP
+        await _revealController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+        );
       }
+      _isVerifying = false;
     }
+  }
+
+  void _handleForgotPasscode() {
+    if (_isUnlocking || _isVerifying) return;
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Forgot Passcode?',
+          style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface),
+        ),
+        content: Text(
+          'To regain access, you can log out and sign back in using your email and password.',
+          style: TextStyle(
+            fontSize: 14,
+            color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+          ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              elevation: 0,
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await StorageService.setBool('is_logged_in', false);
+              await StorageService.setBool('is_logged_out', true);
+              AppLockService.unlock();
+              MainScreen.hasFinishedInitialSplash = false;
+              MainScreen.showSplashFromLogin = false;
+              MainScreen.showSplashFromUnlock = false;
+              if (mounted) {
+                context.go('/login');
+              }
+            },
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasscodeDot(bool isFilled) {
+    return SizedBox(
+      width: 24,
+      height: 24,
+      child: Center(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          width: isFilled ? 18 : 16,
+          height: isFilled ? 18 : 16,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isFilled ? AppTheme.brandColor : Colors.transparent,
+            border: Border.all(
+              color: isFilled ? AppTheme.brandColor : Colors.grey.shade400,
+              width: 2,
+            ),
+            boxShadow: isFilled
+                ? [
+                    BoxShadow(
+                      color: AppTheme.brandColor.withValues(alpha: 0.45),
+                      blurRadius: 10,
+                      spreadRadius: 2,
+                    ),
+                  ]
+                : const [],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKeypadButton(String digit, {Widget? customChild, VoidCallback? onPressed}) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed ?? () => _onDigitPressed(digit),
+        borderRadius: BorderRadius.circular(40),
+        splashColor: AppTheme.brandColor.withValues(alpha: 0.15),
+        highlightColor: AppTheme.brandColor.withValues(alpha: 0.08),
+        child: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.04)
+                : Colors.black.withValues(alpha: 0.03),
+            border: Border.all(
+              color: theme.dividerColor.withValues(alpha: 0.3),
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: customChild ??
+                Text(
+                  digit,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSquircleHeader(BuildContext context, double revealT) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final pfpWidget = _pfpBytes != null
+        ? Image.memory(
+            _pfpBytes,
+            width: 104,
+            height: 104,
+            fit: BoxFit.cover,
+          )
+        : Container(
+            width: 104,
+            height: 104,
+            color: _fallbackAvatarColor,
+            alignment: Alignment.center,
+            child: Text(
+              _initials,
+              style: GoogleFonts.plusJakartaSans(
+                color: Colors.white,
+                fontSize: 40,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          );
+
+    final sbLogoCard = Container(
+      width: 104,
+      height: 104,
+      padding: const EdgeInsets.all(22),
+      color: theme.colorScheme.surface,
+      child: SvgPicture.asset(
+        isDark ? 'assets/images/logo-symbol-dark.svg' : 'assets/images/logo-symbol.svg',
+        fit: BoxFit.contain,
+      ),
+    );
+
+    Widget overlayLayer;
+    if (revealT <= 0.001) {
+      overlayLayer = const SizedBox.shrink();
+    } else if (revealT >= 0.999) {
+      overlayLayer = sbLogoCard;
+    } else {
+      final outerRadius = 0.16 + revealT * 0.88;
+      final edgeAlpha = revealT > 0.82 ? ((revealT - 0.82) / 0.18).clamp(0.0, 1.0) : 0.0;
+
+      overlayLayer = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (Rect bounds) {
+          return RadialGradient(
+            center: Alignment.center,
+            radius: outerRadius,
+            colors: [
+              Colors.white,
+              Colors.white,
+              Colors.white.withValues(alpha: edgeAlpha),
+            ],
+            stops: const [0.0, 0.58, 1.0],
+          ).createShader(bounds);
+        },
+        child: sbLogoCard,
+      );
+    }
+
+    return Container(
+      width: 104,
+      height: 104,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: theme.dividerColor.withValues(alpha: 0.8),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26.5),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            pfpWidget,
+            overlayLayer,
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade500;
+    final secondaryText =
+        theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: Center(
-        child: Container(
-          width: 320,
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: theme.dividerColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.lock_outline_rounded,
-                    color: Color(0xFF6366F1),
-                    size: 32,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'App Locked',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Enter your 4-digit passcode to unlock',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: secondaryTextColor,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  return Container(
-                    width: 56,
-                    height: 72,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    child: TextField(
-                      controller: _controllers[index],
-                      focusNode: _focusNodes[index],
-                      onChanged: (val) => _onChanged(val, index),
-                      textAlign: TextAlign.center,
-                      textAlignVertical: TextAlignVertical.center,
-                      keyboardType: TextInputType.number,
-                      cursorHeight: 32,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(1)
-                      ],
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        contentPadding: EdgeInsets.zero,
-                        filled: true,
-                        fillColor: theme.colorScheme.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: theme.dividerColor),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: theme.dividerColor),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                              color: Color(0xFF6366F1), width: 1.5),
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        body: KeyboardListener(
+          focusNode: _keyboardFocusNode,
+          autofocus: true,
+          onKeyEvent: (event) {
+            if (event is KeyDownEvent) {
+              final keyLabel = event.logicalKey.keyLabel;
+              if (RegExp(r'^[0-9]$').hasMatch(keyLabel)) {
+                _onDigitPressed(keyLabel);
+              } else if (event.logicalKey == LogicalKeyboardKey.backspace) {
+                _onDeletePressed();
+              }
+            }
+          },
+          child: SafeArea(
+            key: _safeAreaKey,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_revealController, _unlockMoveController]),
+              builder: (context, _) {
+                final revealT = _revealController.value;
+                final moveT = _moveProgress.value;
+                final contentOpacity = _contentFadeOut.value.clamp(0.0, 1.0);
+
+                return Stack(
+                  children: [
+                    // Lock UI content (fades out smoothly after 4th digit verifies)
+                    Opacity(
+                      opacity: contentOpacity,
+                      child: IgnorePointer(
+                        ignoring: _isUnlocking,
+                        child: Center(
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 380),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    key: _logoSlotKey,
+                                    width: 104,
+                                    height: 104,
+                                    child: _isUnlocking
+                                        ? const SizedBox.shrink()
+                                        : _buildSquircleHeader(context, revealT),
+                                  ),
+                                  const SizedBox(height: 18),
+
+                                  Text(
+                                    'Welcome back, $_userName',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'SplitsBug is locked. Enter your 4-digit PIN.',
+                                    style: TextStyle(fontSize: 14, color: secondaryText),
+                                  ),
+                                  const SizedBox(height: 28),
+
+                                  // Passcode Indicator Dots with Shake Animation
+                                  AnimatedBuilder(
+                                    animation: _shakeController,
+                                    builder: (context, child) {
+                                      final sine = math.sin(_shakeController.value * math.pi * 4);
+                                      return Transform.translate(
+                                        offset: Offset(sine * 12, 0),
+                                        child: child,
+                                      );
+                                    },
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: List.generate(4, (index) {
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                                          child: _buildPasscodeDot(index < _enteredCode.length),
+                                        );
+                                      }),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+
+                                  // Error message area
+                                  AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 250),
+                                    opacity: _errorMessage != null ? 1.0 : 0.0,
+                                    child: Container(
+                                      height: 24,
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        _errorMessage ?? '',
+                                        style: const TextStyle(
+                                          color: Color(0xFFEF4444),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+
+                                  // Keypad Matrix
+                                  Column(
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          _buildKeypadButton('1'),
+                                          _buildKeypadButton('2'),
+                                          _buildKeypadButton('3'),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          _buildKeypadButton('4'),
+                                          _buildKeypadButton('5'),
+                                          _buildKeypadButton('6'),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          _buildKeypadButton('7'),
+                                          _buildKeypadButton('8'),
+                                          _buildKeypadButton('9'),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          const SizedBox(width: 72, height: 72),
+                                          _buildKeypadButton('0'),
+                                          Material(
+                                            color: Colors.transparent,
+                                            child: InkWell(
+                                              borderRadius: BorderRadius.circular(40),
+                                              onTap: _onDeletePressed,
+                                              child: SizedBox(
+                                                width: 72,
+                                                height: 72,
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.backspace_outlined,
+                                                    size: 24,
+                                                    color: theme.colorScheme.onSurface,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 28),
+
+                                  // Forgot Passcode Link
+                                  TextButton(
+                                    onPressed: _handleForgotPasscode,
+                                    child: Text(
+                                      'Forgot Passcode?',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: secondaryText,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  );
-                }),
-              ),
-            ],
+
+                    // Floating squircle gliding smoothly to the exact splash position
+                    if (_isUnlocking)
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            // Matches AppLaunchSplashScreen: padding 24 + Spacer(2) over (2+3) flex
+                            final remaining =
+                                (constraints.maxHeight - 48.0 - 270.0).clamp(0.0, double.infinity);
+                            final targetTop = 24.0 + remaining * (2.0 / 5.0);
+                            final startTop = _capturedLogoStartTop ?? targetTop;
+                            final currentTop = startTop + (targetTop - startTop) * moveT;
+
+                            return Stack(
+                              children: [
+                                Positioned(
+                                  top: currentTop,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: _buildSquircleHeader(context, 1.0),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

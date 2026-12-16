@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/router/app_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/theme/theme_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
@@ -38,8 +39,39 @@ class AppScrollBehavior extends MaterialScrollBehavior {
   };
 }
 
-class SplitsbugApp extends StatelessWidget {
+class SplitsbugApp extends StatefulWidget {
   const SplitsbugApp({super.key});
+
+  @override
+  State<SplitsbugApp> createState() => _SplitsbugAppState();
+}
+
+class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      AppLockService.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      final isLoggedIn = StorageService.getBool('is_logged_in') ?? false;
+      if (isLoggedIn && AppLockService.shouldLockOnResume()) {
+        AppLockService.lock();
+        appRouter.go('/app-lock');
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -93,16 +93,17 @@ class UserAvatar extends StatelessWidget {
       return avatarContent;
     }
 
+    final theme = Theme.of(context);
     Widget cameraIconContainer = Container(
       width: radius * 0.7,
       height: radius * 0.7,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.12),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -111,7 +112,7 @@ class UserAvatar extends StatelessWidget {
       child: Icon(
         Icons.camera_alt_outlined,
         size: radius * 0.35,
-        color: const Color(0xFF1F1F1F),
+        color: theme.colorScheme.onSurface,
       ),
     );
 
@@ -132,8 +133,12 @@ class UserAvatar extends StatelessWidget {
                     details.globalPosition & Size.zero,
                     Offset.zero & overlay.size,
                   ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: theme.dividerColor),
+                  ),
+                  color: theme.cardColor,
+                  surfaceTintColor: Colors.transparent,
                   elevation: 4,
                 ).then((value) {
                   if (value != null && onCameraMenuSelected != null) {

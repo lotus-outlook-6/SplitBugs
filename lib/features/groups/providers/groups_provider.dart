@@ -273,4 +273,10 @@ class GroupsProvider with ChangeNotifier {
       await _saveGroups();
     }
   }
+
+  void clearAllData() {
+    _groups = [];
+    _searchQuery = '';
+    notifyListeners();
+  }
 }
