@@ -1,8 +1,11 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/math_expression_evaluator.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -15,15 +18,22 @@ import 'package:splitsbug_app/core/widgets/custom_dropdown_field.dart';
 class AddExpenseDialog extends StatefulWidget {
   final GroupModel group;
 
-  const AddExpenseDialog({Key? key, required this.group}) : super(key: key);
+  const AddExpenseDialog({super.key, required this.group});
 
   @override
   State<AddExpenseDialog> createState() => _AddExpenseDialogState();
 }
 
-class _AddExpenseDialogState extends State<AddExpenseDialog> {
+class _AddExpenseDialogState extends State<AddExpenseDialog>
+    with SingleTickerProviderStateMixin {
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
+  final _amountFocusNode = FocusNode();
+  late final AnimationController _amountMorphController;
+
+  String _morphFromText = '';
+  String _morphToText = '';
+  bool _isMorphingAmount = false;
   
   ExpenseItem? _selectedCategory;
   bool _isManuallySelectedCategory = false;
@@ -59,10 +69,59 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
       orElse: () => 'INR (₹)',
     );
     _selectedMembers = List.from(widget.group.members);
+
+    _amountMorphController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
+          if (mounted && _isMorphingAmount) {
+            setState(() => _isMorphingAmount = false);
+          }
+        }
+      });
+
+    _amountFocusNode.addListener(_handleAmountFocusChange);
+  }
+
+  void _handleAmountFocusChange() {
+    if (_amountFocusNode.hasFocus) {
+      if (_isMorphingAmount) {
+        _amountMorphController.stop();
+        setState(() => _isMorphingAmount = false);
+      }
+      return;
+    }
+    _evaluateAmountExpression(animate: true);
+  }
+
+  void _evaluateAmountExpression({required bool animate}) {
+    final raw = _amountController.text.trim();
+    if (raw.isEmpty || !MathExpressionEvaluator.isExpression(raw)) return;
+
+    final formatted = MathExpressionEvaluator.evaluateToFormattedString(raw);
+    if (formatted == null) return;
+
+    _amountController.value = TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+
+    if (animate && raw != formatted && mounted) {
+      setState(() {
+        _morphFromText = raw;
+        _morphToText = formatted;
+        _isMorphingAmount = true;
+      });
+      _amountMorphController.forward(from: 0.0);
+    }
   }
 
   @override
   void dispose() {
+    _amountFocusNode.removeListener(_handleAmountFocusChange);
+    _amountFocusNode.dispose();
+    _amountMorphController.dispose();
     _descriptionController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -144,6 +203,8 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
   }
 
   void _saveExpense() {
+    _evaluateAmountExpression(animate: false);
+
     if (_descriptionController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a description')),
@@ -203,7 +264,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
         side: BorderSide(color: theme.dividerColor),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: SingleChildScrollView(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 18.0),
           child: Column(
@@ -348,28 +412,55 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: TextField(
-                          controller: _amountController,
-                          cursorColor: theme.colorScheme.primary,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                        child: Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            TextField(
+                              controller: _amountController,
+                              focusNode: _amountFocusNode,
+                              cursorColor: theme.colorScheme.primary,
+                              keyboardType: TextInputType.text,
+                              textInputAction: TextInputAction.done,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9+\-*/().\s×÷−]'),
+                                ),
+                              ],
+                              onSubmitted: (_) {
+                                _amountFocusNode.unfocus();
+                                _evaluateAmountExpression(animate: true);
+                              },
+                              decoration: InputDecoration(
+                                hintText: '0.00',
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                errorBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                focusedErrorBorder: InputBorder.none,
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                contentPadding: EdgeInsets.zero,
+                                isDense: true,
+                                hintStyle: TextStyle(fontSize: 15, color: itemHintColor),
+                              ),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: _isMorphingAmount ? Colors.transparent : itemTextColor,
+                              ),
+                            ),
+                            if (_isMorphingAmount)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: _buildAmountMorphOverlay(
+                                    itemTextColor: itemTextColor,
+                                    accentColor: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
                           ],
-                          decoration: InputDecoration(
-                            hintText: '0.00',
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
-                            filled: false,
-                            fillColor: Colors.transparent,
-                            contentPadding: EdgeInsets.zero,
-                            isDense: true,
-                            hintStyle: TextStyle(fontSize: 15, color: itemHintColor),
-                          ),
-                          style: TextStyle(fontSize: 15, color: itemTextColor),
                         ),
                       ),
                     ),
@@ -620,7 +711,108 @@ class _AddExpenseDialogState extends State<AddExpenseDialog> {
             ],
           ),
         ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildAmountMorphOverlay({
+    required Color itemTextColor,
+    required Color accentColor,
+  }) {
+    return AnimatedBuilder(
+      animation: _amountMorphController,
+      builder: (context, _) {
+        final t = _amountMorphController.value;
+
+        // Outgoing typed expression compresses and dissolves into soft focus.
+        final outProgress = Curves.easeInCubic.transform((t / 0.55).clamp(0.0, 1.0));
+        final outOpacity = (1.0 - outProgress).clamp(0.0, 1.0);
+        final outScale = 1.0 - 0.14 * outProgress;
+        final outSlideY = -4.0 * outProgress;
+        final outBlur = 4.0 * outProgress;
+
+        // Incoming calculated result crystallizes with a subtle spring settle and accent flash.
+        final inRaw = ((t - 0.25) / 0.75).clamp(0.0, 1.0);
+        final inFade = Curves.easeOutCubic.transform(inRaw);
+        final inScale = TweenSequence<double>([
+          TweenSequenceItem(
+            tween: Tween(begin: 0.82, end: 1.06).chain(CurveTween(curve: Curves.easeOutCubic)),
+            weight: 65,
+          ),
+          TweenSequenceItem(
+            tween: Tween(begin: 1.06, end: 1.0).chain(CurveTween(curve: Curves.easeInOutCubic)),
+            weight: 35,
+          ),
+        ]).transform(inRaw);
+        final inSlideY = 5.0 * (1.0 - inFade);
+        final inBlur = 4.5 * (1.0 - inFade);
+        final colorBlend = Curves.easeOut.transform(inRaw);
+        final inColor = Color.lerp(accentColor, itemTextColor, colorBlend) ?? itemTextColor;
+
+        Widget buildBlurredText(Widget child, double blur) {
+          if (blur <= 0.05) return child;
+          return ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: child,
+          );
+        }
+
+        return ClipRect(
+          clipBehavior: Clip.none,
+          child: SizedBox.expand(
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                if (outOpacity > 0.01)
+                  Transform.translate(
+                    offset: Offset(0, outSlideY),
+                    child: Transform.scale(
+                      scale: outScale,
+                      alignment: Alignment.centerLeft,
+                      child: Opacity(
+                        opacity: outOpacity,
+                        child: buildBlurredText(
+                          Text(
+                            _morphFromText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, color: itemTextColor),
+                          ),
+                          outBlur,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (inFade > 0.01)
+                  Transform.translate(
+                    offset: Offset(0, inSlideY),
+                    child: Transform.scale(
+                      scale: inScale,
+                      alignment: Alignment.centerLeft,
+                      child: Opacity(
+                        opacity: inFade,
+                        child: buildBlurredText(
+                          Text(
+                            _morphToText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: inColor,
+                            ),
+                          ),
+                          inBlur,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
