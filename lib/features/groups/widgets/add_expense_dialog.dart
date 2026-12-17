@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -257,45 +258,66 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
     final itemTextColor = theme.brightness == Brightness.dark ? Colors.white : Colors.black;
     final itemHintColor = theme.brightness == Brightness.dark ? Colors.grey.shade400 : Colors.black54;
 
+    final mediaQuery = MediaQuery.of(context);
+    final topInset = math.max(12.0, mediaQuery.viewPadding.top + 8.0);
+    final availableHeight =
+        (mediaQuery.size.height - mediaQuery.viewInsets.bottom - topInset - 16.0)
+            .clamp(240.0, 680.0);
+
     return Dialog(
       backgroundColor: theme.cardColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: theme.dividerColor),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      clipBehavior: Clip.antiAlias,
+      insetPadding: EdgeInsets.fromLTRB(16, topInset, 16, 12),
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 18.0),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: availableHeight),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Add an expense',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: itemTextColor,
+              // Sticky Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Add an expense',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: itemTextColor,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, color: secondaryTextColor, size: 20),
-                    splashRadius: 20,
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
+                    IconButton(
+                      icon: Icon(Icons.close, color: secondaryTextColor, size: 20),
+                      splashRadius: 20,
+                      padding: const EdgeInsets.all(6),
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              Divider(height: 1, thickness: 1, color: theme.dividerColor),
+
+              // Scrollable Middle Fields
+              Flexible(
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
 
               // Description Section
               Text(
@@ -531,9 +553,13 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Split with:',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                    Expanded(
+                      child: Text(
+                        'Split with:',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: itemTextColor),
+                      ),
                     ),
                     Visibility(
                       visible: !_isEqually,
@@ -659,58 +685,71 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                 ),
               ),
               
-              const SizedBox(height: 18),
-              Divider(color: theme.dividerColor),
-              const SizedBox(height: 16),
-              
-              // Action Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(100, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-                      side: BorderSide(color: theme.dividerColor, width: 1.5),
-                      shape: const StadiumBorder(),
-                      backgroundColor: theme.cardColor,
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(
-                        color: itemTextColor,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 15,
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: _saveExpense,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(130, 44),
-                      backgroundColor: AppTheme.brandColor, // Purple brand theme
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
-                      shape: const StadiumBorder(),
-                      elevation: 0,
-                    ),
-                    child: const Text(
-                      'Save Expense',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                ),
+              ),
+
+              // Sticky Action Footer
+              Divider(height: 1, thickness: 1, color: theme.dividerColor),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(96, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                          side: BorderSide(color: theme.dividerColor, width: 1.5),
+                          shape: const StadiumBorder(),
+                          backgroundColor: theme.cardColor,
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          'Cancel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: itemTextColor,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: ElevatedButton(
+                        onPressed: _saveExpense,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(124, 44),
+                          backgroundColor: AppTheme.brandColor, // Purple brand theme
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                          shape: const StadiumBorder(),
+                          elevation: 0,
+                        ),
+                        child: const Text(
+                          'Save Expense',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
         ),
       ),
     );

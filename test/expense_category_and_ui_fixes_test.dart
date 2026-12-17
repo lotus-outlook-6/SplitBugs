@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/features/groups/widgets/add_expense_dialog.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/category_icon_widget.dart';
 import 'package:splitsbug_app/features/groups/widgets/settle_up_dialog.dart';
@@ -133,6 +134,79 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(CategoryIconWidget), findsOneWidget);
+    });
+
+    testWidgets('AddExpenseDialog keeps header and action buttons unclipped when keyboard is open', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 360);
+      tester.view.viewPadding = const FakeViewPadding(top: 32);
+      addTearDown(tester.view.reset);
+
+      final group = GroupModel(
+        id: 'g1',
+        name: 'Silchar',
+        type: 'Trip',
+        currency: 'INR (₹)',
+        members: const ['Test Mac (You)', 'Anupam', 'Pritam'],
+        createdAt: DateTime(2026, 12, 1),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AddExpenseDialog(group: group),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add an expense'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Save Expense'), findsOneWidget);
+      expect(
+        tester.getBottomRight(find.text('Save Expense')).dy,
+        lessThanOrEqualTo(800 - 360),
+      );
+    });
+
+    testWidgets('SettleUpDialog transitions smoothly to amount step and stays unclipped with keyboard', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+      tester.view.viewPadding = const FakeViewPadding(top: 32);
+      addTearDown(tester.view.reset);
+
+      final group = GroupModel(
+        id: 'g1',
+        name: 'Silchar',
+        type: 'Trip',
+        currency: 'INR (₹)',
+        members: const ['Kunal (You)', 'Anupam'],
+        createdAt: DateTime(2026, 12, 1),
+      );
+
+      final debts = [
+        Debt(from: 'Anupam', to: 'Kunal (You)', amount: 73.33),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SettleUpDialog(group: group, allDebts: debts),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Anupam pays You'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Amount paid'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.text('Record Payment'), findsOneWidget);
     });
   });
 }

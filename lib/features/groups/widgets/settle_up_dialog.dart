@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,13 +70,11 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     final color = ColorUtils.getColorForString(clean);
     return CircleAvatar(
       radius: 17,
-      backgroundColor: isSelected
-          ? AppTheme.brandColor.withValues(alpha: 0.16)
-          : color.withValues(alpha: 0.16),
+      backgroundColor: color.withValues(alpha: 0.16),
       child: Text(
         clean.isNotEmpty ? clean[0].toUpperCase() : '?',
         style: TextStyle(
-          color: isSelected ? AppTheme.brandColor : color,
+          color: color,
           fontSize: 13,
           fontWeight: FontWeight.bold,
         ),
@@ -233,6 +232,11 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mediaQuery = MediaQuery.of(context);
+    final topInset = math.max(12.0, mediaQuery.viewPadding.top + 8.0);
+    final availableHeight =
+        (mediaQuery.size.height - mediaQuery.viewInsets.bottom - topInset - 16.0)
+            .clamp(240.0, 620.0);
 
     Widget currentWidget;
     switch (_currentStep) {
@@ -249,49 +253,194 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
 
     return Dialog(
       backgroundColor: theme.cardColor,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      insetPadding: EdgeInsets.fromLTRB(16, topInset, 16, 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         side: BorderSide(color: theme.dividerColor),
       ),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOutCubic,
-        alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 400),
-          reverseDuration: const Duration(milliseconds: 100),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeIn,
-          layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
-            return Stack(
-              alignment: Alignment.topCenter,
-              children: <Widget>[
-                ...previousChildren.map((w) => Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: w,
-                )),
-                if (currentChild != null) currentChild,
-              ],
-            );
-          },
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0.0, 0.05),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: currentWidget,
+      clipBehavior: Clip.antiAlias,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: availableHeight),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              reverseDuration: const Duration(milliseconds: 140),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) {
+                return Stack(
+                  alignment: Alignment.topCenter,
+                  children: <Widget>[
+                    ...previousChildren.map((w) => Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: w,
+                        )),
+                    if (currentChild != null) currentChild,
+                  ],
+                );
+              },
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: currentWidget,
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, String subtitle) {
+    final theme = Theme.of(context);
+    final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppTheme.brandColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.payments_rounded,
+                  color: AppTheme.brandColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Settle Up',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.close, color: secondaryTextColor, size: 20),
+                splashRadius: 20,
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: theme.dividerColor),
+      ],
+    );
+  }
+
+  Widget _buildFooter({
+    required BuildContext context,
+    required String cancelLabel,
+    required VoidCallback onCancel,
+    required String confirmLabel,
+    required VoidCallback? onConfirm,
+  }) {
+    final theme = Theme.of(context);
+    final itemTextColor = theme.brightness == Brightness.dark ? Colors.white : Colors.black;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Divider(height: 1, thickness: 1, color: theme.dividerColor),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onCancel,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    side: BorderSide(color: theme.dividerColor, width: 1.5),
+                    shape: const StadiumBorder(),
+                    backgroundColor: theme.cardColor,
+                    elevation: 0,
+                  ),
+                  child: Text(
+                    cancelLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: itemTextColor,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: onConfirm,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: AppTheme.brandColor,
+                    disabledBackgroundColor: theme.dividerColor.withValues(alpha: 0.4),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: theme.disabledColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    shape: const StadiumBorder(),
+                    elevation: 0,
+                  ),
+                  child: Text(
+                    confirmLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -325,142 +474,171 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
 
   Widget _buildAmountState(BuildContext context) {
     final theme = Theme.of(context);
+    final debt = _singleSelectedDebt;
+    String cleanName(String name) => name.contains('(You)') ? 'You' : name.trim();
 
-    return Container(
+    return Column(
       key: const ValueKey('amount'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Text('💸', style: TextStyle(fontSize: 20)),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(context, 'Confirm amount & optional note'),
+        Flexible(
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (debt != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.brandColor.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppTheme.brandColor.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildMemberAvatar(debt.from, isSelected: true),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${cleanName(debt.from)} pays ${cleanName(debt.to)}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '$_currencySymbol${debt.amount.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.brandColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Text(
+                    'Amount paid',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      border: Border.all(color: theme.dividerColor),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          alignment: Alignment.center,
+                          child: Text(
+                            _currencySymbol,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        Container(width: 1, height: 46, color: theme.dividerColor),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: TextField(
+                              controller: _amountController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                                contentPadding: EdgeInsets.zero,
+                                isDense: true,
+                              ),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Payment note (optional)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      border: Border.all(color: theme.dividerColor),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: TextField(
+                      controller: _reasonController,
+                      decoration: InputDecoration(
+                        hintText: 'e.g., Train, Bus, Dinner',
+                        hintStyle: TextStyle(
+                          color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.65) ??
+                              Colors.grey.shade400,
+                          fontSize: 14,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: EdgeInsets.zero,
+                        isDense: true,
+                      ),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Enter Amount',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Amount paid:',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              prefixText: '$_currencySymbol ',
-              prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.w500),
-              filled: true,
-              fillColor: theme.colorScheme.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            ),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Payment for (e.g., Train, Bus):',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _reasonController,
-            decoration: InputDecoration(
-              hintText: 'e.g., Train, Bus, Dinner',
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-              filled: true,
-              fillColor: theme.colorScheme.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: theme.dividerColor),
-              ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                borderSide: BorderSide(color: AppTheme.brandColor, width: 2),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            ),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton(
-            onPressed: _recordPayment,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.brandColor,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              elevation: 0,
-            ),
-            child: const Text(
-              'Record Payment',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () {
-              setState(() {
-                _currentStep = DialogStep.selection;
-              });
-            },
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: theme.dividerColor),
-              ),
-            ),
-            child: Text(
-              'Back',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-            ),
-          ),
-        ],
-      ),
+        ),
+        _buildFooter(
+          context: context,
+          cancelLabel: 'Back',
+          onCancel: () => setState(() => _currentStep = DialogStep.selection),
+          confirmLabel: 'Record Payment',
+          onConfirm: _recordPayment,
+        ),
+      ],
     );
   }
 
@@ -468,117 +646,86 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
     final theme = Theme.of(context);
     final secondaryTextColor = theme.textTheme.bodySmall?.color ?? Colors.grey.shade600;
 
-    return Container(
+    return Column(
       key: const ValueKey('selection'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Colors.teal.shade50.withValues(alpha: theme.brightness == Brightness.dark ? 0.2 : 1.0),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Text('💸', style: TextStyle(fontSize: 20)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Settle Up',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Record a cash or online payment to settle a debt.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: secondaryTextColor,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 16),
-          
-          if (widget.allDebts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'All settled up!',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: secondaryTextColor),
-              ),
-            )
-          else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Select debt to settle:',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                if (widget.allDebts.length > 1)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: _toggleAll,
-                      child: Container(
-                        color: Colors.transparent, // Ensures the whole area is clickable
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : theme.colorScheme.surface,
-                                borderRadius: BorderRadius.circular(6),
-                                border: _selectedDebts.length == widget.allDebts.length 
-                                    ? null 
-                                    : Border.all(color: theme.dividerColor, width: 1.5),
-                              ),
-                              child: _selectedDebts.length == widget.allDebts.length
-                                  ? const Icon(Icons.check, color: Colors.white, size: 14)
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Select all',
-                              style: TextStyle(
-                                color: _selectedDebts.length == widget.allDebts.length ? AppTheme.brandColor : secondaryTextColor,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(context, 'Record a cash or online payment'),
+        Flexible(
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.allDebts.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Text(
+                        'All settled up!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 15, color: secondaryTextColor),
                       ),
+                    )
+                  else ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Select debt to settle',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                        if (widget.allDebts.length > 1)
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              onTap: _toggleAll,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(
+                                      color: _selectedDebts.length == widget.allDebts.length
+                                          ? AppTheme.brandColor
+                                          : theme.colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: _selectedDebts.length == widget.allDebts.length
+                                          ? null
+                                          : Border.all(color: theme.dividerColor, width: 1.5),
+                                    ),
+                                    child: _selectedDebts.length == widget.allDebts.length
+                                        ? const Icon(Icons.check, color: Colors.white, size: 13)
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    'Select all',
+                                    style: TextStyle(
+                                      color: _selectedDebts.length == widget.allDebts.length
+                                          ? AppTheme.brandColor
+                                          : secondaryTextColor,
+                                      fontWeight: FontWeight.w500,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 225),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: widget.allDebts.map((debt) {
+                    const SizedBox(height: 10),
+                    ...widget.allDebts.map((debt) {
                       final isSelected = _selectedDebts.contains(debt);
 
                       String cleanName(String name) => name.contains('(You)') ? 'You' : name.trim();
@@ -588,16 +735,21 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                       return MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => _toggleDebt(debt),
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            curve: Curves.easeOutCubic,
                             margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                             decoration: BoxDecoration(
-                              color: isSelected ? AppTheme.brandColor.withValues(alpha: 0.08) : theme.cardColor,
-                              borderRadius: BorderRadius.circular(12),
+                              color: isSelected
+                                  ? AppTheme.brandColor.withValues(alpha: 0.08)
+                                  : theme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isSelected ? AppTheme.brandColor : theme.dividerColor,
-                                width: 1.0,
+                                width: 1.5,
                               ),
                             ),
                             child: Row(
@@ -612,16 +764,17 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                         '$fromName pays $toName',
                                         style: TextStyle(
                                           fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          color: isSelected ? AppTheme.brandColor : theme.colorScheme.onSurface,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.onSurface,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         '$_currencySymbol${debt.amount.toStringAsFixed(2)}',
                                         style: TextStyle(
-                                          fontSize: 14,
-                                          color: isSelected ? AppTheme.brandColor : secondaryTextColor,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: secondaryTextColor,
                                         ),
                                       ),
                                     ],
@@ -636,17 +789,20 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                           ),
                         ),
                       );
-                    }).toList(),
-                  ),
-                ),
+                    }),
+                  ],
+                ],
               ),
             ),
-          ],
-          
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _selectedDebts.isEmpty 
-              ? null 
+          ),
+        ),
+        _buildFooter(
+          context: context,
+          cancelLabel: 'Cancel',
+          onCancel: () => Navigator.pop(context),
+          confirmLabel: _selectedDebts.length > 1 ? 'Record Payments' : 'Next',
+          onConfirm: _selectedDebts.isEmpty
+              ? null
               : () {
                   if (_selectedDebts.length == 1) {
                     setState(() {
@@ -656,37 +812,8 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                     _recordPayment();
                   }
                 },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.brandColor,
-              disabledBackgroundColor: theme.dividerColor.withValues(alpha: 0.5),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              elevation: 0,
-            ),
-            child: Text(
-              _selectedDebts.length > 1 ? 'Record Payments' : 'Next',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: theme.dividerColor),
-              ),
-            ),
-            child: Text(
-              'Cancel',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
