@@ -499,56 +499,85 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
 
-          // Pinned Top Bar (circular back button & circular settings gear button)
+          // Pinned Top Bar (circular back button, collapsed group title & circular settings gear button)
           Positioned(
             top: topPadding + 10,
             left: 16,
             right: 16,
             height: 40,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: Icon(Icons.arrow_back, color: Colors.white, size: 22),
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => GroupSettingsScreen(groupId: group.id),
-                        settings: RouteSettings(name: '/groups/${group.id}/settings'),
+            child: Builder(
+              builder: (context) {
+                final double titleOpacity = ((progress - 0.55) / 0.4).clamp(0.0, 1.0);
+                return Row(
+                  children: [
+                    InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.arrow_back, color: Colors.white, size: 22),
+                        ),
                       ),
-                    ).then((_) {
-                      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}'));
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
                     ),
-                    child: const Center(
-                      child: Icon(Icons.settings_outlined, color: Colors.white, size: 22),
+                    Expanded(
+                      child: titleOpacity > 0.01
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Opacity(
+                                opacity: titleOpacity,
+                                child: Transform.translate(
+                                  offset: Offset(0, 6 * (1.0 - titleOpacity)),
+                                  child: Text(
+                                    group.name,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                ),
-              ],
+                    InkWell(
+                      onTap: () {
+                        SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => GroupSettingsScreen(groupId: group.id),
+                            settings: RouteSettings(name: '/groups/${group.id}/settings'),
+                          ),
+                        ).then((_) {
+                          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}'));
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.settings_outlined, color: Colors.white, size: 22),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
 

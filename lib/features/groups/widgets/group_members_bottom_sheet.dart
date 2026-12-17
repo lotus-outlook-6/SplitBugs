@@ -17,6 +17,78 @@ class GroupMembersBottomSheet extends StatefulWidget {
     required this.onInviteMember,
   });
 
+  static const double normalExtent = 0.75;
+  static const double peekExtent = 0.93;
+  static const double fullExtent = 1.0;
+
+  /// Applies rubbery detent resistance around [anchor] so small drags resist
+  /// stretching out of a resting position until crossing a breakaway threshold.
+  static double computeRubberExtent(double anchor, double raw) {
+    final d = raw - anchor;
+
+    if ((anchor - normalExtent).abs() < 0.01) {
+      if (d >= 0) {
+        if (d <= 0.11) {
+          return (normalExtent + d * 0.35).clamp(0.0, 1.0);
+        }
+        if (d <= 0.25) {
+          return (normalExtent + 0.11 * 0.35 + (d - 0.11) * 1.0).clamp(0.0, 1.0);
+        }
+        return (peekExtent + (d - 0.25) * 0.36).clamp(0.0, 1.0);
+      } else {
+        if (d >= -0.06) {
+          return (normalExtent + d * 0.50).clamp(0.10, 1.0);
+        }
+        return (normalExtent - 0.06 * 0.50 + (d + 0.06) * 1.05).clamp(0.10, 1.0);
+      }
+    }
+
+    if ((anchor - peekExtent).abs() < 0.01) {
+      if (d >= 0) {
+        return (peekExtent + d * 0.36).clamp(0.0, 1.0);
+      }
+      if (d >= -0.05) {
+        return (peekExtent + d * 0.55).clamp(0.10, 1.0);
+      }
+      return (peekExtent - 0.05 * 0.55 + (d + 0.05) * 1.0).clamp(0.10, 1.0);
+    }
+
+    // Anchored at full screen (1.0).
+    if (d >= 0) return 1.0;
+    if (d >= -0.06) {
+      return (fullExtent + d * 0.45).clamp(0.10, 1.0);
+    }
+    return (fullExtent - 0.06 * 0.45 + (d + 0.06) * 1.05).clamp(0.10, 1.0);
+  }
+
+  /// Resolves the resting target detent (or `0.0` to dismiss) from [anchor],
+  /// current displayed [extent], and drag release [velocity].
+  static double resolveSnapTarget({
+    required double anchor,
+    required double extent,
+    required double velocity,
+  }) {
+    if ((anchor - normalExtent).abs() < 0.01) {
+      if (velocity > 450 || extent < 0.58) return 0.0;
+      if (velocity < -1400 && extent > 0.90) return fullExtent;
+      if (velocity < -900 || extent >= 0.80) return peekExtent;
+      return normalExtent;
+    }
+
+    if ((anchor - peekExtent).abs() < 0.01) {
+      if ((velocity > 700 && extent < 0.72) || extent < 0.52) return 0.0;
+      if (velocity > 350 || extent < 0.85) return normalExtent;
+      if (velocity < -950 || extent >= 0.962) return fullExtent;
+      return peekExtent;
+    }
+
+    // Anchored at full screen (1.0).
+    if ((velocity > 1200 && extent < 0.85) || extent < 0.52) return 0.0;
+    if (extent < 0.79) return normalExtent;
+    if (velocity > 420 || extent < 0.975) return peekExtent;
+    return fullExtent;
+  }
+
   @override
   State<GroupMembersBottomSheet> createState() => _GroupMembersBottomSheetState();
 }
@@ -24,7 +96,10 @@ class GroupMembersBottomSheet extends StatefulWidget {
 class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _animation;
-  double _currentExtent = 0.75;
+  double _currentExtent = GroupMembersBottomSheet.normalExtent;
+  double _settledExtent = GroupMembersBottomSheet.normalExtent;
+  double _dragAnchorExtent = GroupMembersBottomSheet.normalExtent;
+  double _rawExtent = GroupMembersBottomSheet.normalExtent;
   String _searchQuery = '';
   bool _isPopping = false;
 
@@ -40,7 +115,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 340),
     );
   }
 
@@ -52,8 +127,14 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
 
   void _animateTo(double targetExtent, {VoidCallback? onComplete}) {
     final start = _currentExtent;
+    if (targetExtent > 0) {
+      _settledExtent = targetExtent;
+    }
+    final Curve curve = targetExtent == 0.0
+        ? Curves.easeInCubic
+        : (targetExtent >= GroupMembersBottomSheet.fullExtent ? Curves.easeOutCubic : Curves.easeOutBack);
     _animation = Tween<double>(begin: start, end: targetExtent).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+      CurvedAnimation(parent: _animController, curve: curve),
     )..addListener(() {
         if (mounted) {
           setState(() {
@@ -96,6 +177,13 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
           return displayName.toLowerCase().contains(_searchQuery.toLowerCase());
         }).toList();
 
+        final fullScreenProgress = ((_currentExtent - GroupMembersBottomSheet.peekExtent) /
+                (GroupMembersBottomSheet.fullExtent - GroupMembersBottomSheet.peekExtent))
+            .clamp(0.0, 1.0);
+        final topCornerRadius = 24.0 * (1.0 - fullScreenProgress);
+        final topSafePadding = MediaQuery.of(context).padding.top * fullScreenProgress;
+        final clampedHeightFactor = _currentExtent.clamp(0.0, 1.0);
+
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _safePop,
@@ -106,14 +194,14 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
             child: Align(
               alignment: Alignment.bottomCenter,
               child: FractionallySizedBox(
-                heightFactor: _currentExtent,
+                heightFactor: clampedHeightFactor,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _safePop,
+                  onTap: () {},
                   child: Container(
                     decoration: BoxDecoration(
                       color: theme.scaffoldBackgroundColor,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(topCornerRadius)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
@@ -123,7 +211,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                           child: displayedMembers.isEmpty
                               ? Center(
                                   child: Padding(
-                                    padding: const EdgeInsets.only(top: 80),
+                                    padding: EdgeInsets.only(top: 80 + topSafePadding),
                                     child: Text(
                                       'No members found',
                                       style: TextStyle(
@@ -135,7 +223,12 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                                 )
                               : ListView.builder(
                                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                                  padding: const EdgeInsets.only(left: 24, right: 24, top: 132, bottom: 24),
+                                  padding: EdgeInsets.only(
+                                    left: 24,
+                                    right: 24,
+                                    top: 132 + topSafePadding,
+                                    bottom: 24,
+                                  ),
                                   itemCount: displayedMembers.length,
                                   itemBuilder: (context, index) {
                                     final member = displayedMembers[index];
@@ -239,29 +332,43 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                           child: Container(
                             decoration: BoxDecoration(
                               color: theme.scaffoldBackgroundColor,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(topCornerRadius)),
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                SizedBox(height: topSafePadding),
                                 // Draggable Pill & Title - NO internal scroll, 100% stuck to the card!
                                 GestureDetector(
                                   behavior: HitTestBehavior.opaque,
+                                  onVerticalDragStart: (_) {
+                                    _animController.stop();
+                                    _dragAnchorExtent = _settledExtent;
+                                    _rawExtent = _currentExtent;
+                                  },
                                   onVerticalDragUpdate: (details) {
                                     final screenHeight = MediaQuery.of(context).size.height;
-                                    final delta = -details.primaryDelta! / screenHeight;
+                                    if (screenHeight <= 0) return;
+                                    final delta = -(details.primaryDelta ?? 0.0) / screenHeight;
                                     setState(() {
-                                      _currentExtent = (_currentExtent + delta).clamp(0.15, 0.94);
+                                      _rawExtent = (_rawExtent + delta).clamp(0.10, 1.30);
+                                      _currentExtent = GroupMembersBottomSheet.computeRubberExtent(
+                                        _dragAnchorExtent,
+                                        _rawExtent,
+                                      );
                                     });
                                   },
                                   onVerticalDragEnd: (details) {
                                     final velocity = details.primaryVelocity ?? 0;
-                                    if (velocity > 300 || _currentExtent < 0.55) {
+                                    final target = GroupMembersBottomSheet.resolveSnapTarget(
+                                      anchor: _dragAnchorExtent,
+                                      extent: _currentExtent,
+                                      velocity: velocity,
+                                    );
+                                    if (target == 0.0) {
                                       _animateTo(0.0, onComplete: _safePop);
-                                    } else if (velocity < -300 || _currentExtent > 0.82) {
-                                      _animateTo(0.94);
                                     } else {
-                                      _animateTo(0.75);
+                                      _animateTo(target);
                                     }
                                   },
                                   child: Column(
