@@ -116,15 +116,6 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     super.dispose();
   }
 
-  void _animateRevealToLength(int length) {
-    final target = (length * 0.25).clamp(0.0, 1.0);
-    _revealController.animateTo(
-      target,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   void _onDigitPressed(String digit) {
     if (_isUnlocking || _isVerifying) return;
     if (_enteredCode.length < 4) {
@@ -133,9 +124,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         _enteredCode += digit;
         _errorMessage = null;
       });
-      if (_enteredCode.length < 4) {
-        _animateRevealToLength(_enteredCode.length);
-      } else {
+      if (_enteredCode.length == 4) {
         _verifyCode();
       }
     }
@@ -149,7 +138,6 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         _enteredCode = _enteredCode.substring(0, _enteredCode.length - 1);
         _errorMessage = null;
       });
-      _animateRevealToLength(_enteredCode.length);
     }
   }
 
@@ -167,12 +155,15 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     final isValid = AppLockService.verifyPasscode(_enteredCode);
 
     if (isValid) {
-      // Reveal 100% SB logo at the 4th digit when passcode is correct
+      // Slower circular wipe transition once the full 4-digit passcode is verified
       await _revealController.animateTo(
         1.0,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeInOutCubic,
       );
+      if (!mounted) return;
+      // Brief pause so the completed SB logo settles cleanly before launching
+      await Future.delayed(const Duration(milliseconds: 140));
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       final startTop = _measureLogoStartTop();
@@ -423,9 +414,20 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     } else if (revealT >= 0.999) {
       overlayLayer = sbLogoCard;
     } else {
-      overlayLayer = _FeatheredSquircleMask(
-        progress: revealT,
-        child: sbLogoCard,
+      overlayLayer = Stack(
+        fit: StackFit.expand,
+        children: [
+          _FeatheredSquircleMask(
+            progress: revealT,
+            child: sbLogoCard,
+          ),
+          CustomPaint(
+            painter: _CircularWipeRingPainter(
+              progress: revealT,
+              ringColor: AppTheme.brandColor,
+            ),
+          ),
+        ],
       );
     }
 
@@ -741,27 +743,10 @@ class _RenderFeatheredSquircleMask extends RenderProxyBox {
 
     final rect = offset & size;
     final t = _progress.clamp(0.0, 1.0);
-
-    final double scale;
-    final double sigma;
-    if (t <= 0.75) {
-      // 0.25 -> 0.56 (~58px), 0.50 -> 0.72 (~75px), 0.75 -> 0.88 (~92px)
-      scale = 0.40 + (t / 0.75) * 0.48;
-      sigma = 5.0;
-    } else {
-      final u = (t - 0.75) / 0.25;
-      scale = 0.88 + u * 0.32;
-      sigma = 5.0 * (1.0 - u);
-    }
-
-    final maskWidth = size.width * scale;
-    final maskHeight = size.height * scale;
-    final maskRect = Rect.fromCenter(
-      center: rect.center,
-      width: maskWidth,
-      height: maskHeight,
-    );
-    final cornerRadius = maskWidth * (28.0 / 104.0);
+    final maxRadius =
+        (math.sqrt(rect.width * rect.width + rect.height * rect.height) * 0.5) + 8.0;
+    final radius = t * maxRadius;
+    final sigma = 4.0 * (1.0 - t);
 
     final canvas = context.canvas;
     canvas.saveLayer(rect, Paint());
@@ -771,11 +756,51 @@ class _RenderFeatheredSquircleMask extends RenderProxyBox {
     final maskPaint = Paint()
       ..color = Colors.white
       ..maskFilter = sigma > 0.2 ? MaskFilter.blur(BlurStyle.normal, sigma) : null;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(maskRect, Radius.circular(cornerRadius)),
-      maskPaint,
-    );
+    canvas.drawCircle(rect.center, radius, maskPaint);
     canvas.restore();
     canvas.restore();
+  }
+}
+
+class _CircularWipeRingPainter extends CustomPainter {
+  final double progress;
+  final Color ringColor;
+
+  _CircularWipeRingPainter({
+    required this.progress,
+    required this.ringColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress.clamp(0.0, 1.0);
+    if (t <= 0.001 || t >= 0.999) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxRadius =
+        (math.sqrt(size.width * size.width + size.height * size.height) * 0.5) + 8.0;
+    final wipeRadius = t * maxRadius;
+    final fade = (1.0 - ((t - 0.72) / 0.28).clamp(0.0, 1.0));
+
+    // Outer leading accent ring ahead of the wipe edge
+    final outerPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..color = ringColor.withValues(alpha: 0.75 * fade);
+    canvas.drawCircle(center, wipeRadius + 3.0, outerPaint);
+
+    // Subtle trailing secondary ring right behind the outer ring
+    if (wipeRadius > 4.0) {
+      final innerPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = ringColor.withValues(alpha: 0.32 * fade);
+      canvas.drawCircle(center, math.max(0.0, wipeRadius - 4.0), innerPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircularWipeRingPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.ringColor != ringColor;
   }
 }

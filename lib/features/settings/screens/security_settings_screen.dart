@@ -152,11 +152,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     );
   }
 
-  Widget _buildCard({required Widget child, Color? borderColor, Color? backgroundColor}) {
+  Widget _buildCard({
+    required Widget child,
+    Color? borderColor,
+    Color? backgroundColor,
+    EdgeInsetsGeometry? padding,
+  }) {
     final theme = Theme.of(context);
     final isMobile = MediaQuery.of(context).size.width < 600;
     return Container(
-      padding: EdgeInsets.all(isMobile ? 16 : 24),
+      padding: padding ?? EdgeInsets.all(isMobile ? 16 : 24),
       margin: EdgeInsets.only(bottom: isMobile ? 16 : 24),
       decoration: BoxDecoration(
         color: backgroundColor ?? theme.cardColor,
@@ -593,59 +598,67 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                   ),
 
                   // Passcode Lock Card
-                  _buildCard(
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () async {
-                          await context.push('/settings/security/passcode-lock');
-                          if (mounted) {
-                            setState(() {
-                              _pinLock = AppLockService.isAppLockEnabled();
-                            });
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Passcode Lock',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: theme.colorScheme.onSurface,
-                                      ),
+                  Builder(
+                    builder: (context) {
+                      final isMobile = MediaQuery.of(context).size.width < 600;
+                      return _buildCard(
+                        padding: EdgeInsets.zero,
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () async {
+                              await context.push('/settings/security/passcode-lock');
+                              if (mounted) {
+                                setState(() {
+                                  _pinLock = AppLockService.isAppLockEnabled();
+                                });
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: EdgeInsets.all(isMobile ? 16 : 24),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Passcode Lock',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: theme.colorScheme.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Protect your financial data with a 4-digit PIN lock prompt when opening the app',
+                                          style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Protect your financial data with a 4-digit PIN lock prompt when opening the app',
-                                      style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Text(
+                                    _pinLock ? 'ON' : 'OFF',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: _pinLock ? AppTheme.brandColor : AppTheme.dangerColor,
+                                      letterSpacing: 0.5,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 16),
-                              Text(
-                                _pinLock ? 'ON' : 'OFF',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: _pinLock ? AppTheme.brandColor : AppTheme.dangerColor,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
 
                   // Export Account Data Card

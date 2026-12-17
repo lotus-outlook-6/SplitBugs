@@ -506,34 +506,6 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                     ),
                   ],
                 ),
-                if (_isEnabled) ...[
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          _mode = _PasscodeViewMode.manage;
-                          _currentInput = '';
-                          _firstPasscode = '';
-                          _errorMessage = null;
-                        });
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: BorderSide(color: theme.dividerColor),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        foregroundColor: theme.colorScheme.onSurface,
-                      ),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -455,6 +456,10 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   double get maxExtent => 210.0 + topPadding;
+
+  @override
+  OverScrollHeaderStretchConfiguration? get stretchConfiguration =>
+      OverScrollHeaderStretchConfiguration();
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
