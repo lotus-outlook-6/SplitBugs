@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -70,6 +71,8 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
         final croppedFile = await ImageCropper().cropImage(
           sourcePath: image.path,
           aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          compressFormat: ImageCompressFormat.jpg,
+          compressQuality: 88,
           uiSettings: [
             AndroidUiSettings(
               toolbarTitle: cropTitle,
@@ -95,6 +98,20 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Image size must be less than 3MB'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return null;
+      }
+
+      // Validate that the current platform codec can decode the image (e.g. HEIC on web).
+      try {
+        final codec = await ui.instantiateImageCodec(bytes);
+        codec.dispose();
+      } catch (_) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Unsupported image format (e.g. HEIC on web). Please use JPEG or PNG.'),
             backgroundColor: Colors.red,
           ),
         );

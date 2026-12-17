@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -484,6 +485,48 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
         child: Stack(
           clipBehavior: Clip.hardEdge,
           children: [
+          // Subtle tilted group photo on the left with right-edge feathering
+          if (fadeOut > 0.01 &&
+              group.avatarBase64 != null &&
+              group.avatarBase64!.isNotEmpty)
+            Builder(
+              builder: (context) {
+                Uint8List? bytes;
+                try {
+                  bytes = base64Decode(group.avatarBase64!);
+                } catch (_) {}
+                if (bytes == null) return const SizedBox.shrink();
+
+                return Positioned(
+                  left: -36,
+                  top: -36,
+                  bottom: -36,
+                  width: 270,
+                  child: Opacity(
+                    opacity: 0.16 * fadeOut,
+                    child: Transform.rotate(
+                      angle: -0.14,
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [Colors.white, Colors.white, Colors.transparent],
+                          stops: [0.0, 0.42, 1.0],
+                        ).createShader(bounds),
+                        blendMode: BlendMode.dstIn,
+                        child: Image.memory(
+                          bytes,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
           // Faded background icon
           if (fadeOut > 0.01)
             Positioned(

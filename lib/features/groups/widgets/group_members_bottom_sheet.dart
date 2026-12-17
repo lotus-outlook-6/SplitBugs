@@ -181,7 +181,9 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                 (GroupMembersBottomSheet.fullExtent - GroupMembersBottomSheet.peekExtent))
             .clamp(0.0, 1.0);
         final topCornerRadius = 24.0 * (1.0 - fullScreenProgress);
-        final topSafePadding = MediaQuery.of(context).padding.top * fullScreenProgress;
+        final statusBarHeight = MediaQuery.of(context).viewPadding.top;
+        final effectiveTopInset = statusBarHeight > 0 ? statusBarHeight + 8.0 : 32.0;
+        final topSafePadding = effectiveTopInset * fullScreenProgress;
         final clampedHeightFactor = _currentExtent.clamp(0.0, 1.0);
 
         return GestureDetector(

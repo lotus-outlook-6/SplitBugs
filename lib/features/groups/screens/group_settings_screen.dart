@@ -70,6 +70,59 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     );
   }
 
+  Future<void> _confirmRemoveGroupPhoto(
+    GroupModel group,
+    GroupsProvider groupsProvider,
+  ) async {
+    final theme = Theme.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: theme.cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: theme.dividerColor),
+        ),
+        title: Text(
+          'Remove group icon?',
+          style: TextStyle(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: Text(
+          'This will reset the group icon back to its default style.',
+          style: TextStyle(
+            color: theme.textTheme.bodySmall?.color ?? Colors.grey.shade500,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: theme.colorScheme.onSurface),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Remove',
+              style: TextStyle(
+                color: Color(0xFFEF4444),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await groupsProvider.updateGroup(group.copyWith(clearAvatar: true));
+    }
+  }
+
   void _showGroupPhotoSheet(
     GroupModel group,
     GroupsProvider groupsProvider,
@@ -83,7 +136,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
       onCamera: () => _pickGroupPhoto(context, group, groupsProvider, ImageSource.camera),
       onGallery: () => _pickGroupPhoto(context, group, groupsProvider, ImageSource.gallery),
       onChangeColor: () => _cycleGroupColor(group, groupsProvider),
-      onRemove: () => groupsProvider.updateGroup(group.copyWith(clearAvatar: true)),
+      onRemove: () => _confirmRemoveGroupPhoto(group, groupsProvider),
     );
   }
 
@@ -430,8 +483,13 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           body: Column(
             children: [
               // Header Banner
-              Container(
-                color: const Color(0xFF2C2C2E), // Dark grey
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                color: Color.alphaBlend(
+                  groupColor.withValues(alpha: 0.18),
+                  const Color(0xFF2C2C2E),
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 child: Row(
                   children: [
