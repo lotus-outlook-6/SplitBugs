@@ -871,32 +871,60 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(8),
-      hoverColor: const Color(0xFFFEE2E2),
-      highlightColor: const Color(0xFFFEE2E2),
-      splashColor: const Color(0xFFFCA5A5),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.delete_outline_rounded,
-              color: Color(0xFFEF4444),
-              size: 18,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              widget.label,
-              style: const TextStyle(
-                color: Color(0xFFEF4444),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hoverBg = isDark
+        ? const Color(0xFFEF4444).withValues(alpha: 0.16)
+        : const Color(0xFFFEE2E2);
+    final hoverBorderColor = const Color(0xFFEF4444).withValues(alpha: isDark ? 0.5 : 0.45);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: _isHovered ? hoverBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: _isHovered ? hoverBorderColor : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(8),
+            hoverColor: Colors.transparent,
+            highlightColor: hoverBg,
+            splashColor: const Color(0xFFEF4444).withValues(alpha: 0.22),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    widget.label,
+                    style: const TextStyle(
+                      color: Color(0xFFEF4444),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -78,15 +78,21 @@ class CategoryIconWidget extends StatelessWidget {
       final color = category?.color ?? AppTheme.brandColor;
       final effectiveIconColor = iconColor ?? color;
 
-      final iconWidget = SvgPicture.asset(
-        item!.svgPath,
-        width: size,
-        height: size,
-        colorFilter: ColorFilter.mode(
-          effectiveIconColor,
-          BlendMode.srcIn,
-        ),
-      );
+      final iconWidget = item!.iconData != null
+          ? Icon(
+              item!.iconData,
+              size: size,
+              color: effectiveIconColor,
+            )
+          : SvgPicture.asset(
+              item!.svgPath,
+              width: size,
+              height: size,
+              colorFilter: ColorFilter.mode(
+                effectiveIconColor,
+                BlendMode.srcIn,
+              ),
+            );
 
       if (!showBackground) {
         return iconWidget;
@@ -115,16 +121,23 @@ class CategoryIconWidget extends StatelessWidget {
             color: const Color(0xFF5A67D8),
             size: size,
           )
-        : SvgPicture.asset(
-            item!.svgPath,
-            key: ValueKey(item!.svgPath),
-            width: size,
-            height: size,
-            colorFilter: ColorFilter.mode(
-              effectiveIconColor,
-              BlendMode.srcIn,
-            ),
-          );
+        : (item!.iconData != null
+            ? Icon(
+                item!.iconData,
+                key: ValueKey('${item!.svgPath}_${item!.name}'),
+                color: effectiveIconColor,
+                size: size,
+              )
+            : SvgPicture.asset(
+                item!.svgPath,
+                key: ValueKey('${item!.svgPath}_${item!.name}'),
+                width: size,
+                height: size,
+                colorFilter: ColorFilter.mode(
+                  effectiveIconColor,
+                  BlendMode.srcIn,
+                ),
+              ));
 
     final Widget animatedIcon = AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
@@ -146,7 +159,7 @@ class CategoryIconWidget extends StatelessWidget {
         );
       },
       child: Center(
-        key: ValueKey(item?.svgPath ?? '__default__'),
+        key: ValueKey(item == null ? '__default__' : '${item!.svgPath}_${item!.name}'),
         child: innerIcon,
       ),
     );

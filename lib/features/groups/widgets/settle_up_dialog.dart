@@ -2,7 +2,10 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -29,6 +32,56 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();
   Debt? _singleSelectedDebt;
+
+  String get _currencySymbol {
+    final currency = widget.group.currency;
+    if (currency.contains('AUD') || currency.contains('A\$')) return 'A\$';
+    if (currency.contains('CAD') || currency.contains('C\$')) return 'C\$';
+    final matchInParen = RegExp(r'\((.*?)\)').firstMatch(currency);
+    if (matchInParen != null) {
+      return matchInParen.group(1)!;
+    }
+    final match = RegExp(r'[\u20B9$€£¥]').firstMatch(currency);
+    if (match != null) {
+      return match.group(0)!;
+    }
+    final cleaned = currency.replaceAll(RegExp(r'[\(\)]'), '').trim();
+    return cleaned.isNotEmpty ? cleaned : '₹';
+  }
+
+  Widget _buildMemberAvatar(String member, {required bool isSelected}) {
+    final myName = StorageService.getString('user_name');
+    final isMe = member.contains('(You)') ||
+        (myName != null &&
+            myName.trim().isNotEmpty &&
+            member.trim().toLowerCase() == myName.trim().toLowerCase());
+
+    if (isMe) {
+      return UserAvatar(
+        radius: 17,
+        name: myName ?? member.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim(),
+        base64Image: StorageService.getString('user_pfp_base64'),
+        themeColorHex: StorageService.getString('user_pfp_color'),
+      );
+    }
+
+    final clean = member.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    final color = ColorUtils.getColorForString(clean);
+    return CircleAvatar(
+      radius: 17,
+      backgroundColor: isSelected
+          ? AppTheme.brandColor.withValues(alpha: 0.16)
+          : color.withValues(alpha: 0.16),
+      child: Text(
+        clean.isNotEmpty ? clean[0].toUpperCase() : '?',
+        style: TextStyle(
+          color: isSelected ? AppTheme.brandColor : color,
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -257,7 +310,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
           ),
           const SizedBox(height: 24),
           Text(
-            'Payment of ${widget.group.currency}${_totalRecordedAmount.toStringAsFixed(2)} recorded!',
+            'Payment of $_currencySymbol${_totalRecordedAmount.toStringAsFixed(2)} recorded!',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
@@ -318,7 +371,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              prefixText: '${widget.group.currency} ',
+              prefixText: '$_currencySymbol ',
               prefixStyle: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.w500),
               filled: true,
               fillColor: theme.colorScheme.surface,
@@ -527,12 +580,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                     mainAxisSize: MainAxisSize.min,
                     children: widget.allDebts.map((debt) {
                       final isSelected = _selectedDebts.contains(debt);
-                      
+
                       String cleanName(String name) => name.contains('(You)') ? 'You' : name.trim();
                       final fromName = cleanName(debt.from);
                       final toName = cleanName(debt.to);
-                      final displayInitialName = fromName == 'You' ? toName : fromName;
-                      final initial = displayInitialName.isNotEmpty ? displayInitialName[0].toUpperCase() : '?';
 
                       return MouseRegion(
                         cursor: SystemMouseCursors.click,
@@ -551,18 +602,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                             ),
                             child: Row(
                               children: [
-                                CircleAvatar(
-                                  radius: 16,
-                                  backgroundColor: isSelected ? AppTheme.brandColor.withValues(alpha: 0.15) : theme.colorScheme.surface,
-                                  child: Text(
-                                    initial,
-                                    style: TextStyle(
-                                      color: isSelected ? AppTheme.brandColor : secondaryTextColor,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
+                                _buildMemberAvatar(debt.from, isSelected: isSelected),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -578,7 +618,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'INR (₹)${debt.amount.toStringAsFixed(2)}',
+                                        '$_currencySymbol${debt.amount.toStringAsFixed(2)}',
                                         style: TextStyle(
                                           fontSize: 14,
                                           color: isSelected ? AppTheme.brandColor : secondaryTextColor,
