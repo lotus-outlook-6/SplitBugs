@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:animations/animations.dart';
@@ -8,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
@@ -23,12 +25,31 @@ class ActivityScreen extends StatefulWidget {
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
+  static const int _pageSize = 10;
+
   final ScrollController _scrollController = ScrollController();
+  int _visibleCount = _pageSize;
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onRefresh() async {
+    HapticFeedback.lightImpact();
+    try {
+      await Future.wait([
+        context.read<ActivityProvider>().refreshActivities(),
+        context.read<GroupsProvider>().refreshAndSortGroups(),
+        Future.delayed(const Duration(milliseconds: 350)),
+      ]);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _visibleCount = _pageSize;
+      });
+    }
   }
 
   String _cleanCurrencySymbol(String currency) {
@@ -678,11 +699,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
     return Consumer2<ActivityProvider, GroupsProvider>(
       builder: (context, activityProvider, groupsProvider, child) {
-        final activities = activityProvider.filteredActivities;
+        final allMatching = activityProvider.filteredActivities;
         final groups = groupsProvider.groups;
         final isSearching = activityProvider.searchQuery.trim().isNotEmpty;
 
-        // Group activities by date
+        final int totalCount = allMatching.length;
+        final int visibleLimit = isSearching ? totalCount : math.min(_visibleCount, totalCount);
+        final activities = allMatching.sublist(0, visibleLimit);
+        final bool hasMore = !isSearching && visibleLimit < totalCount;
+
+        // Group visible activities by date
         final Map<DateTime, List<ActivityEntry>> groupedActivities = {};
         for (final activity in activities) {
           final day = DateTime(
@@ -768,16 +794,60 @@ class _ActivityScreenState extends State<ActivityScreen> {
             }
             sectionIndex++;
           });
+
+          if (hasMore) {
+            listChildren.add(
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: Center(
+                  child: Material(
+                    color: Theme.of(context).cardColor,
+                    shape: CircleBorder(
+                      side: BorderSide(color: Theme.of(context).dividerColor),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _visibleCount += _pageSize;
+                        });
+                      },
+                      mouseCursor: SystemMouseCursors.click,
+                      customBorder: const CircleBorder(),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: onSurface,
+                          size: 26,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
         }
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: Scrollbar(
-            controller: _scrollController,
-            child: ListView(
+          body: RefreshIndicator(
+            onRefresh: _onRefresh,
+            color: AppTheme.brandColor,
+            backgroundColor: Theme.of(context).cardColor,
+            displacement: 28,
+            edgeOffset: 4,
+            strokeWidth: 2.5,
+            child: Scrollbar(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
-              children: listChildren,
+              child: ListView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                children: listChildren,
+              ),
             ),
           ),
         );

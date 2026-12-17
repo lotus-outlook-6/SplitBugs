@@ -140,6 +140,12 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshActivities() async {
+    _loadActivities();
+    _activities.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    notifyListeners();
+  }
+
   void clearAllData() {
     _activities = [];
     _searchQuery = '';
