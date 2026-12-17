@@ -176,7 +176,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         buffer.writeln('*Paid by $secondLabel*');
         for (final item in secondItems) {
           final title = item.expense.isPayment ? 'Payment Settlement' : item.expense.description;
-          buffer.writeln('- $title: ${fmt(round2(item.signedDelta.abs()))}');
+          buffer.writeln('\u2212 $title: ${fmt(round2(item.signedDelta.abs()))}');
         }
         buffer.writeln();
         buffer.writeln('*Subtotal: ${fmt(secondSum)}*');
@@ -214,7 +214,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         buffer.writeln('*Shares owed by $aLabel*');
         for (final item in owedItems) {
           final title = item.expense.isPayment ? 'Payment Settlement' : item.expense.description;
-          buffer.writeln('- $title: ${fmt(round2(item.signedDelta.abs()))}');
+          buffer.writeln('\u2212 $title: ${fmt(round2(item.signedDelta.abs()))}');
         }
         buffer.writeln();
         buffer.writeln('*Subtotal: ${fmt(sumOwed)}*');

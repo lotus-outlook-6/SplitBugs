@@ -578,36 +578,9 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Material(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(16),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: onMembersTap,
-                            mouseCursor: SystemMouseCursors.click,
-                            borderRadius: BorderRadius.circular(16),
-                            hoverColor: Colors.white.withValues(alpha: 0.14),
-                            highlightColor: Colors.white.withValues(alpha: 0.12),
-                            splashColor: Colors.white.withValues(alpha: 0.2),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.people_outline, color: Colors.white, size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${group.members.length} ${group.members.length == 1 ? 'person' : 'people'}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        _MembersCountPill(
+                          count: group.members.length,
+                          onTap: onMembersTap,
                         ),
                         Builder(
                           builder: (context) {
@@ -733,6 +706,79 @@ class _SlideInCardState extends State<_SlideInCard> with SingleTickerProviderSta
       child: SlideTransition(
         position: _slideAnimation,
         child: widget.child,
+      ),
+    );
+  }
+}
+
+class _MembersCountPill extends StatefulWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const _MembersCountPill({
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  State<_MembersCountPill> createState() => _MembersCountPillState();
+}
+
+class _MembersCountPillState extends State<_MembersCountPill> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: _isHovered
+              ? Colors.white.withValues(alpha: 0.20)
+              : Colors.black.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _isHovered
+                ? Colors.white.withValues(alpha: 0.55)
+                : Colors.white.withValues(alpha: 0.12),
+            width: 1,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(16),
+            hoverColor: Colors.transparent,
+            highlightColor: Colors.white.withValues(alpha: 0.14),
+            splashColor: Colors.white.withValues(alpha: 0.24),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.people_outline, color: Colors.white, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${widget.count} ${widget.count == 1 ? 'person' : 'people'}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

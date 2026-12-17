@@ -6,6 +6,7 @@ import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
+import 'package:splitsbug_app/features/groups/widgets/category_icon_widget.dart';
 import 'package:splitsbug_app/features/groups/widgets/settle_up_dialog.dart';
 
 void main() {
@@ -32,7 +33,15 @@ void main() {
         expect(item.iconData, isNotNull, reason: '$name should use crisp iconData');
       }
 
-      for (final name in ['Childcare', 'Clothing', 'Education', 'Gifts', 'Gas/fuel']) {
+      for (final name in [
+        'Childcare',
+        'Clothing',
+        'Education',
+        'Gifts',
+        'Gas/fuel',
+        'Sports',
+        'Household supplies',
+      ]) {
         final item = ExpenseCategory.findItemByName(name);
         expect(item?.iconData, isNotNull, reason: '$name should use crisp iconData');
       }
@@ -50,6 +59,27 @@ void main() {
       expect(ExpenseCategory.findItemByName('Bus/train')?.name, 'Bus');
       expect(ExpenseCategory.findItemByName('dinner')?.name, 'Dining out');
       expect(ExpenseCategory.findItemByName('pet food')?.name, 'Pets');
+      expect(ExpenseCategory.findItemByName('ate sweets')?.name, 'Snacks & sweets');
+      expect(ExpenseCategory.findItemByName('cupcake')?.name, 'Snacks & sweets');
+      expect(ExpenseCategory.findItemByName('cupcake')?.svgPath, 'assets/icons/food_snacks_sweets.svg');
+      expect(ExpenseCategory.findItemByName('cupcake')?.iconData, isNull);
+      expect(ExpenseCategory.findItemByName('Kishan Sweets')?.name, 'Snacks & sweets');
+      expect(ExpenseCategory.findItemByName('chai')?.name, 'Tea / Coffee');
+      expect(ExpenseCategory.findItemByName('juice')?.name, 'Drinks');
+      expect(ExpenseCategory.findItemByName('mango juice')?.name, 'Drinks');
+      expect(ExpenseCategory.findItemByName('Liquor')?.name, 'Drinks');
+      expect(ExpenseCategory.findItemByName('zomato order')?.name, 'Food delivery');
+      expect(ExpenseCategory.findItemByName('went for shopping')?.name, 'Shopping');
+      expect(ExpenseCategory.findItemByName('shopping for cloths')?.name, 'Clothing');
+      expect(ExpenseCategory.findItemByName('bought clothes')?.name, 'Clothing');
+      expect(ExpenseCategory.findItemByName('stationary shopping')?.name, 'Stationery');
+      expect(ExpenseCategory.findItemByName('notebook and pen')?.name, 'Stationery');
+      expect(ExpenseCategory.findItemByName('haircut')?.name, 'Personal care');
+      expect(ExpenseCategory.findItemByName('scooty')?.name, 'Scooter / Bike');
+      expect(ExpenseCategory.findItemByName('highway toll')?.name, 'Tolls & tickets');
+      expect(ExpenseCategory.findItemByName('tickets for movie')?.name, 'Movies');
+      expect(ExpenseCategory.findItemByName('netflix')?.name, 'Subscriptions');
+      expect(ExpenseCategory.findItemByName('concert')?.name, 'Events & shows');
       expect(ExpenseCategory.findItemByName('xyzabc'), isNull);
     });
   });
@@ -90,6 +120,19 @@ void main() {
       expect(find.text('₹130.00'), findsOneWidget);
       expect(find.textContaining('INR (₹)'), findsNothing);
       expect(find.byType(UserAvatar), findsOneWidget);
+    });
+
+    testWidgets('renders cupcake SVG icon cleanly for Snacks & sweets', (tester) async {
+      final item = ExpenseCategory.findItemByName('Snacks & sweets');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CategoryIconWidget(item: item),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CategoryIconWidget), findsOneWidget);
     });
   });
 }

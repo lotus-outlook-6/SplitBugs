@@ -872,10 +872,12 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final restBg = const Color(0xFFEF4444).withValues(alpha: isDark ? 0.08 : 0.06);
+    final restBorderColor = const Color(0xFFEF4444).withValues(alpha: isDark ? 0.28 : 0.25);
     final hoverBg = isDark
-        ? const Color(0xFFEF4444).withValues(alpha: 0.16)
+        ? const Color(0xFFEF4444).withValues(alpha: 0.18)
         : const Color(0xFFFEE2E2);
-    final hoverBorderColor = const Color(0xFFEF4444).withValues(alpha: isDark ? 0.5 : 0.45);
+    final hoverBorderColor = const Color(0xFFEF4444).withValues(alpha: isDark ? 0.6 : 0.55);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -885,10 +887,10 @@ class _DeleteExpenseButtonState extends State<_DeleteExpenseButton> {
         duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: _isHovered ? hoverBg : Colors.transparent,
+          color: _isHovered ? hoverBg : restBg,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: _isHovered ? hoverBorderColor : Colors.transparent,
+            color: _isHovered ? hoverBorderColor : restBorderColor,
             width: 1,
           ),
         ),
