@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
@@ -243,6 +244,7 @@ class _LoginScreenState extends State<LoginScreen>
                     size: 22,
                   ),
                   onPressed: () {
+                    FeedbackService.lightImpact();
                     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/welcome'));
                     if (context.canPop()) {
                       context.pop();
@@ -459,6 +461,7 @@ class _LoginScreenState extends State<LoginScreen>
                                       size: 20,
                                     ),
                                     onPressed: () {
+                                      FeedbackService.selectionClick();
                                       setState(() {
                                         _obscurePassword = !_obscurePassword;
                                       });
@@ -476,7 +479,10 @@ class _LoginScreenState extends State<LoginScreen>
                   // Login Button
                   _buildAnimatedFormElement(
                     ElevatedButton(
-                      onPressed: _login,
+                      onPressed: () {
+                        FeedbackService.mediumImpact();
+                        _login();
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.brandColor,
                         foregroundColor: Colors.white,
@@ -536,7 +542,9 @@ class _LoginScreenState extends State<LoginScreen>
                         width: double.infinity,
                         height: 48,
                         child: OutlinedButton(
-                          onPressed: () {},
+                          onPressed: () {
+                            FeedbackService.lightImpact();
+                          },
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(color: theme.dividerColor),
                             backgroundColor: theme.colorScheme.surface,
@@ -588,6 +596,7 @@ class _LoginScreenState extends State<LoginScreen>
                           cursor: SystemMouseCursors.click,
                           child: GestureDetector(
                             onTap: () {
+                              FeedbackService.lightImpact();
                               SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
                               context.push('/signup', extra: {'animateLogo': true, 'fromLogin': true});
                             },

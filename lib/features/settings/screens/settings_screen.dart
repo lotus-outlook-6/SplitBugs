@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
-import 'package:splitsbug_app/core/theme/theme_provider.dart';
-import 'package:splitsbug_app/features/settings/screens/export_data_screen.dart';
-import 'package:google_fonts/google_fonts.dart';
-
-import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/debug_menu_screen.dart';
+import 'package:splitsbug_app/features/settings/screens/sound_haptics_screen.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
@@ -25,11 +20,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _userEmail = 'john.doe@example.com';
   String _pfpBase64 = '';
   String _themeColor = '';
+  int _versionTapCount = 0;
+  DateTime? _lastVersionTap;
 
   @override
   void initState() {
     super.initState();
     _loadUserProfile();
+  }
+
+  void _handleVersionTap() {
+    final now = DateTime.now();
+    if (_lastVersionTap == null || now.difference(_lastVersionTap!).inSeconds > 2) {
+      _versionTapCount = 1;
+    } else {
+      _versionTapCount++;
+    }
+    _lastVersionTap = now;
+
+    if (_versionTapCount >= 5) {
+      _versionTapCount = 0;
+      FeedbackService.mediumImpact();
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute(builder: (_) => const DebugMenuScreen()),
+      );
+    }
+  }
+
+  void _openSoundAndHapticsScreen() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => const SoundHapticsScreen()),
+    );
   }
 
   Future<void> _loadUserProfile() async {
@@ -93,6 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: double.infinity,
               child: OutlinedButton(
                 onPressed: () async {
+                  FeedbackService.lightImpact();
                   await context.push('/settings/edit-profile');
                   _loadUserProfile();
                 },
@@ -142,6 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 12),
         _buildSettingsGroup(context, [
           _buildSettingsTile(context, Icons.notifications_outlined, 'Notification', route: '/settings/notifications'),
+          _buildSettingsTile(context, Icons.volume_up_outlined, 'Sound & Haptics', onTap: _openSoundAndHapticsScreen),
           _buildSettingsTile(context, Icons.lock_outline, 'Security', route: '/settings/security'),
           _buildSettingsTile(context, Icons.palette_outlined, 'Appearance', route: '/settings/appearance'),
         ]),
@@ -159,6 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // Log Out Button
         OutlinedButton(
           onPressed: () async {
+            FeedbackService.mediumImpact();
             await StorageService.setBool('is_logged_in', false);
             await StorageService.setBool('is_logged_out', true);
             MainScreen.hasFinishedInitialSplash = false;
@@ -212,7 +236,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(color: AppTheme.brandColor, fontSize: 14, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 12),
-            Text('v1.0.0', style: TextStyle(color: secondary, fontSize: 12)),
+            GestureDetector(
+              onTap: _handleVersionTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Text('v1.0.0', style: TextStyle(color: secondary, fontSize: 12)),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -257,7 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSettingsTile(BuildContext context, IconData icon, String title, {bool isNavigable = true, String? route}) {
+  Widget _buildSettingsTile(BuildContext context, IconData icon, String title, {bool isNavigable = true, String? route, VoidCallback? onTap}) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Material(
       color: Colors.transparent,
@@ -266,7 +296,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         splashColor: AppTheme.brandColor.withValues(alpha: 0.1),
         highlightColor: onSurface.withValues(alpha: 0.08),
         onTap: () {
-          if (isNavigable && route != null) context.go(route);
+          FeedbackService.lightImpact();
+          if (onTap != null) {
+            onTap();
+          } else if (isNavigable && route != null) {
+            context.go(route);
+          }
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

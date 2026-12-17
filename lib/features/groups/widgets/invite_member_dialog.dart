@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/email_utils.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
@@ -446,7 +447,10 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                 Row(
                   children: [
                     TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        FeedbackService.lightImpact();
+                        Navigator.pop(context);
+                      },
                       style: TextButton.styleFrom(
                         padding:
                             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -464,6 +468,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                       ElevatedButton(
                         onPressed: isEmailLocked
                             ? () {
+                                FeedbackService.mediumImpact();
                                 final invitedEmail =
                                     group.invitedEmails[widget.memberName] ??
                                         _emailController.text.trim();
@@ -483,6 +488,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                               }
                             : (isEmailValid
                                 ? () {
+                                    FeedbackService.mediumImpact();
                                     final email = _emailController.text.trim();
                                     final updatedEmails =
                                         Map<String, String>.from(group.invitedEmails);
@@ -531,6 +537,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                     else
                       ElevatedButton(
                         onPressed: () {
+                          FeedbackService.mediumImpact();
                           final updatedRoles = Map<String, String>.from(group.roles);
                           updatedRoles[widget.memberName] = _selectedRole;
                           widget.groupsProvider.updateGroup(

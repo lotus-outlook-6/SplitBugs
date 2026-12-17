@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 
@@ -88,6 +89,7 @@ class _ExportDataScreenState extends State<ExportDataScreen> {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),

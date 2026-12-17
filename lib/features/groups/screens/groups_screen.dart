@@ -6,6 +6,7 @@ import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
@@ -311,6 +312,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
       closedBuilder: (context, openContainer) {
         return GestureDetector(
           onTap: () {
+            FeedbackService.lightImpact();
             SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}'));
             openContainer();
           },

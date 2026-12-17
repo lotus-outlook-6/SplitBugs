@@ -80,4 +80,9 @@ class StorageService {
   static Future<bool> clear() async {
     return await _prefs.clear();
   }
+
+  static Map<String, Object?> dumpAll() {
+    final keys = _prefs.getKeys().toList()..sort();
+    return {for (final key in keys) key: _prefs.get(key)};
+  }
 }

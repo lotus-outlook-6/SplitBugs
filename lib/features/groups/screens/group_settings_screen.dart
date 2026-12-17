@@ -11,6 +11,7 @@ import 'package:splitsbug_app/features/activity/providers/activity_provider.dart
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/photo_options_bottom_sheet.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
@@ -473,7 +474,10 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back, color: null),
-              onPressed: () => context.pop(),
+              onPressed: () {
+                FeedbackService.lightImpact();
+                context.pop();
+              },
             ),
             title: const Text(
               'Group settings',
@@ -739,7 +743,10 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => Navigator.pop(dialogContext),
+                        onPressed: () {
+                          FeedbackService.lightImpact();
+                          Navigator.pop(dialogContext);
+                        },
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -761,6 +768,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
+                        FeedbackService.mediumImpact();
                         final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
                         activityProvider.logActivity(
                           group.id,

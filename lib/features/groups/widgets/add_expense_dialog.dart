@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/math_expression_evaluator.dart';
@@ -248,6 +249,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
     final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
     
     groupsProvider.addExpense(widget.group.id, expense, activityProvider);
+    FeedbackService.playExpenseAdded();
     Navigator.pop(context);
   }
 
@@ -700,7 +702,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                   children: [
                     Flexible(
                       child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () {
+                          FeedbackService.lightImpact();
+                          Navigator.pop(context);
+                        },
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(96, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),

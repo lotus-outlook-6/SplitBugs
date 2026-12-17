@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class ContactSupportScreen extends StatelessWidget {
@@ -10,7 +11,7 @@ class ContactSupportScreen extends StatelessWidget {
 
   Future<void> _copyToClipboard(BuildContext context, String text, String label) async {
     await Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.lightImpact();
+    FeedbackService.lightImpact();
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -20,7 +21,12 @@ class ContactSupportScreen extends StatelessWidget {
           children: [
             const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
             const SizedBox(width: 10),
-            Text('$label copied to clipboard'),
+            Expanded(
+              child: Text(
+                '$label copied to clipboard',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+              ),
+            ),
           ],
         ),
         backgroundColor: const Color(0xFF1E293B),
@@ -214,6 +220,7 @@ class ContactSupportScreen extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),

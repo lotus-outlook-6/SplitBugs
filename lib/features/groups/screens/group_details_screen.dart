@@ -10,6 +10,7 @@ import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
 import 'package:splitsbug_app/features/groups/widgets/add_expense_dialog.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/features/groups/widgets/activity_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
@@ -144,8 +145,10 @@ class GroupDetailsScreen extends StatelessWidget {
               cursor: isLocked ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
               child: InkWell(
                 onTap: isLocked ? () {
+                  FeedbackService.lightImpact();
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact group admin to make changes')));
                 } : () {
+                FeedbackService.lightImpact();
                 final allDebts = BalancesCard.calculatePairwiseDebts(group, currentUserName);
                 
                 if (allDebts.isEmpty) {
@@ -193,8 +196,10 @@ class GroupDetailsScreen extends StatelessWidget {
               cursor: isLocked ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
               child: InkWell(
                 onTap: isLocked ? () {
+                  FeedbackService.lightImpact();
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact group admin to make changes')));
                 } : () {
+                FeedbackService.lightImpact();
                 GroupDetailsScreen.showAnimatedDialog(
                   context,
                   AddExpenseDialog(group: group),
@@ -274,16 +279,23 @@ class GroupDetailsScreen extends StatelessWidget {
         final applyExpiryRules = isExpired && hasPending;
         final groupColor = applyExpiryRules ? Colors.grey.shade600 : group.avatarColor;
 
-        return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: _GroupDetailsScrollBody(
-            group: group,
-            groupColor: groupColor,
-            onMembersTap: () => _showMembersList(context, group),
-            actionButtons: _buildActionButtons(context, group, applyExpiryRules),
-            initialExpenseId: initialExpenseId,
-            openSettleUp: openSettleUp,
-            openComments: openComments,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: groupColor,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
+          child: Scaffold(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            body: _GroupDetailsScrollBody(
+              group: group,
+              groupColor: groupColor,
+              onMembersTap: () => _showMembersList(context, group),
+              actionButtons: _buildActionButtons(context, group, applyExpiryRules),
+              initialExpenseId: initialExpenseId,
+              openSettleUp: openSettleUp,
+              openComments: openComments,
+            ),
           ),
         );
       },
@@ -545,7 +557,10 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                 return Row(
                   children: [
                     InkWell(
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: () {
+                        FeedbackService.lightImpact();
+                        Navigator.of(context).pop();
+                      },
                       borderRadius: BorderRadius.circular(24),
                       child: Container(
                         width: 40,
@@ -586,6 +601,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                     ),
                     InkWell(
                       onTap: () {
+                        FeedbackService.lightImpact();
                         SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
                         Navigator.of(context).push(
                           MaterialPageRoute(

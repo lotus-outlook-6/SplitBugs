@@ -1,8 +1,8 @@
 import 'dart:math' as math;
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -208,20 +208,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
       _currentStep = DialogStep.success;
     });
 
-    HapticFeedback.mediumImpact();
-    
-    // Play the exact custom sound right as the checkmark begins
-    try {
-      final player = AudioPlayer();
-      player.play(AssetSource('sounds/tick.wav'));
-    } catch (e) {
-      debugPrint('Error playing sound: $e');
-    }
-    
-    // Add another haptic feedback when the checkmark actually draws
-    Future.delayed(const Duration(milliseconds: 300), () {
-      HapticFeedback.heavyImpact();
-    });
+    FeedbackService.playSettledUp();
 
     await Future.delayed(const Duration(seconds: 5));
     if (mounted) {
@@ -391,7 +378,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: onCancel,
+                  onPressed: () {
+                    FeedbackService.lightImpact();
+                    onCancel();
+                  },
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 44),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -415,7 +405,12 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: onConfirm,
+                  onPressed: onConfirm == null
+                      ? null
+                      : () {
+                          FeedbackService.lightImpact();
+                          onConfirm();
+                        },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 44),
                     backgroundColor: AppTheme.brandColor,

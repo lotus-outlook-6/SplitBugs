@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/theme_provider.dart';
@@ -48,6 +49,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
+                  FeedbackService.selectionClick();
                   context.read<ThemeProvider>().setTheme(id);
                 },
                 child: Column(
@@ -202,6 +204,7 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),

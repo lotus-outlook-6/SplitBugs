@@ -23,19 +23,19 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 ## 🔊 2. Audio & Haptic Feedback System
 *Deliver a tactile, premium sensory experience for user interactions.*
 
-- [ ] **Haptics Integration (`HapticFeedback` / `flutter_vibrate`)**
+- [x] **Haptics Integration (`HapticFeedback` / `flutter_vibrate`)**
   - **Light Impact**: Tab switching, bottom sheet drag snaps, list item taps.
   - **Medium Impact**: Expense added, balance settled up, member invited.
   - **Heavy / Double Pulse**: Deleting an expense, removing a member, error notifications.
   - **Selection Click**: Stepper adjustments, date picker scrolls.
-- [ ] **Sound Effects Engine (`audioplayers` / native audio chimes)**
+- [x] **Sound Effects Engine (`audioplayers` / native audio chimes)**
   - Add sound asset folder (`assets/sounds/` with lightweight `.wav` / `.mp3` files):
     - `expense_added.mp3` (pleasant positive chime)
     - `settled_up.mp3` (success fanfare/coin clink)
     - `sheet_open.mp3` / `sheet_close.mp3` (subtle swoosh)
     - `error.mp3` (gentle alert tone)
   - Create `SoundService` with caching and volume preloading.
-- [ ] **User Preference Controls**
+- [x] **User Preference Controls**
   - Global toggle in Settings to enable/disable sound effects.
   - Global toggle in Settings to enable/disable haptic vibrations.
 
@@ -60,16 +60,16 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 ## 🛠️ 4. Developer / Debug Menu
 *In-app diagnostic and testing hub for rapid development, QA, and troubleshooting.*
 
-- [ ] **Hidden Debug Entry Point**
+- [x] **Hidden Debug Entry Point**
   - Trigger via 5 rapid taps on app version in Settings, or long-press on header logo.
-- [ ] **State & Storage Inspection**
+- [x] **State & Storage Inspection**
   - View raw `SharedPreferences` key-value pairs with live editing.
   - Inspect cached group records, offline queue, and user session tokens.
-- [ ] **Mock Data & Quick Actions**
+- [x] **Mock Data & Quick Actions**
   - "Seed Dummy Data" button (instantly inject 5 test groups with 20 sample expenses).
   - "Reset Local Storage / Factory Reset" button.
   - "Simulate Offline Mode" network toggle.
-- [ ] **Device & Performance Metrics**
+- [x] **Device & Performance Metrics**
   - Screen dimensions, device DPI, render frame rate overlay, and build flavor info.
   - View real-time API call logs and error stack traces.
 
@@ -84,7 +84,7 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 - [ ] **Currency & Localization**
   - Default currency selector (₹ INR, $ USD, € EUR, £ GBP, etc.).
   - Number formatting styles (Indian numbering system `1,00,000` vs International `100,000`).
-- [ ] **Sound & Haptics Toggles**
+- [x] **Sound & Haptics Toggles**
   - Sliders/switches for interaction feedback.
 - [ ] **Account & Data Management**
   - Edit Profile (Name, Phone, UPI ID / payment handle, Avatar customization).

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
@@ -65,7 +66,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   }
 
   void _triggerShake(String message) {
-    HapticFeedback.heavyImpact();
+    FeedbackService.heavyImpact();
     setState(() {
       _errorMessage = message;
       _currentInput = '';
@@ -76,7 +77,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   void _onDigit(String digit) {
     if (_mode == _PasscodeViewMode.manage) return;
     if (_currentInput.length < 4) {
-      HapticFeedback.selectionClick();
+      FeedbackService.selectionClick();
       setState(() {
         _currentInput += digit;
         _errorMessage = null;
@@ -90,7 +91,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   void _onBackspace() {
     if (_mode == _PasscodeViewMode.manage) return;
     if (_currentInput.isNotEmpty) {
-      HapticFeedback.selectionClick();
+      FeedbackService.selectionClick();
       setState(() {
         _currentInput = _currentInput.substring(0, _currentInput.length - 1);
         _errorMessage = null;
@@ -112,7 +113,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
           });
         } else {
           if (code == _firstPasscode) {
-            HapticFeedback.mediumImpact();
+            FeedbackService.mediumImpact();
             await StorageService.setString('app_lock_passcode', code);
             await StorageService.setBool('app_lock_enabled', true);
             await StorageService.remove('app_lock_was_auto_disabled');
@@ -143,7 +144,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
 
       case _PasscodeViewMode.changeVerifyOld:
         if (AppLockService.verifyPasscode(code)) {
-          HapticFeedback.selectionClick();
+          FeedbackService.selectionClick();
           setState(() {
             _mode = _PasscodeViewMode.changeEnterNew;
             _currentInput = '';
@@ -165,7 +166,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
 
       case _PasscodeViewMode.changeConfirmNew:
         if (code == _firstPasscode) {
-          HapticFeedback.mediumImpact();
+          FeedbackService.mediumImpact();
           await StorageService.setString('app_lock_passcode', code);
           if (!mounted) return;
           setState(() {
@@ -187,7 +188,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
       case _PasscodeViewMode.verifyTurnOff:
         final currentPasscode = AppLockService.getPasscode();
         if (currentPasscode == null || code == currentPasscode) {
-          HapticFeedback.mediumImpact();
+          FeedbackService.mediumImpact();
           await StorageService.setBool('app_lock_enabled', false);
           await StorageService.remove('app_lock_passcode');
           await StorageService.remove('app_lock_was_auto_disabled');
@@ -686,7 +687,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                                         : Colors.transparent,
                                     child: InkWell(
                                       onTap: () async {
-                                        HapticFeedback.selectionClick();
+                                        FeedbackService.selectionClick();
                                         await StorageService.setString('app_lock_timer', option);
                                         if (!mounted) return;
                                         setState(() {
@@ -794,6 +795,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   if (_isEnabled && _mode != _PasscodeViewMode.manage) {
                     setState(() {
                       _mode = _PasscodeViewMode.manage;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
-import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -108,6 +108,7 @@ class _ActivityCardState extends State<ActivityCard> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
+                        FeedbackService.heavyImpact();
                         final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
                         final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
                         groupsProvider.deleteExpense(widget.group.id, expense.id, activityProvider);

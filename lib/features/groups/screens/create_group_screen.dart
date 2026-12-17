@@ -7,6 +7,7 @@ import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
@@ -406,7 +407,10 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                         Icons.arrow_back,
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
-                      onPressed: widget.onClose,
+                      onPressed: () {
+                        FeedbackService.lightImpact();
+                        widget.onClose();
+                      },
                     ),
                   ),
                 Center(
@@ -423,7 +427,10 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: _saveGroup,
+                      onPressed: () {
+                        FeedbackService.mediumImpact();
+                        _saveGroup();
+                      },
                       child: Text(
                         'Done',
                         style: TextStyle(

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/core/utils/email_utils.dart';
@@ -535,6 +536,7 @@ class _SignupScreenState extends State<SignupScreen>
                     size: 22,
                   ),
                   onPressed: () {
+                    FeedbackService.lightImpact();
                     SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
                     if (context.canPop()) {
                       context.pop();
@@ -942,6 +944,7 @@ class _SignupScreenState extends State<SignupScreen>
                                         size: 20,
                                       ),
                                       onPressed: () {
+                                        FeedbackService.selectionClick();
                                         setState(() {
                                           _obscurePassword = !_obscurePassword;
                                         });
@@ -990,7 +993,10 @@ class _SignupScreenState extends State<SignupScreen>
                           // Sign Up Button
                           _buildAnimatedFormElement(
                             ElevatedButton(
-                              onPressed: _signup,
+                              onPressed: () {
+                                FeedbackService.mediumImpact();
+                                _signup();
+                              },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppTheme.brandColor,
                                 foregroundColor: Colors.white,
@@ -1046,7 +1052,9 @@ class _SignupScreenState extends State<SignupScreen>
                                 width: double.infinity,
                                 height: 48,
                                 child: OutlinedButton(
-                                  onPressed: () {},
+                                  onPressed: () {
+                                    FeedbackService.lightImpact();
+                                  },
                                   style: OutlinedButton.styleFrom(
                                     side: BorderSide(color: theme.dividerColor),
                                     backgroundColor: theme.colorScheme.surface,
@@ -1098,6 +1106,7 @@ class _SignupScreenState extends State<SignupScreen>
                                   cursor: SystemMouseCursors.click,
                                   child: GestureDetector(
                                     onTap: () {
+                                      FeedbackService.lightImpact();
                                       SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
                                       if (widget.fromLogin && context.canPop()) {
                                         context.pop();

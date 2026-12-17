@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 
@@ -292,6 +293,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed: () {
+                              FeedbackService.lightImpact();
                               SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
                               context.push('/login', extra: true);
                             },
@@ -332,6 +334,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             cursor: SystemMouseCursors.click,
                             child: GestureDetector(
                               onTap: () {
+                                FeedbackService.lightImpact();
                                 SystemNavigator.routeInformationUpdated(uri: Uri.parse('/signup'));
                                 context.push('/signup', extra: {'animateLogo': true, 'fromLogin': false});
                               },

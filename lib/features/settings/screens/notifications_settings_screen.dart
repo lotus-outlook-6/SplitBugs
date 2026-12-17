@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 
@@ -38,7 +38,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       _browserPush && _email && _expenses && _settlements && _invites;
 
   Future<void> _updatePref(String key, bool val, void Function(bool) updateState) async {
-    HapticFeedback.selectionClick();
+    FeedbackService.selectionClick();
     await StorageService.setBool(key, val);
     setState(() {
       updateState(val);
@@ -46,7 +46,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   }
 
   Future<void> _toggleAllNotifications(bool val) async {
-    HapticFeedback.selectionClick();
+    FeedbackService.selectionClick();
     await Future.wait([
       StorageService.setBool('notif_browser_push', val),
       StorageService.setBool('notif_email', val),
@@ -88,6 +88,7 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),

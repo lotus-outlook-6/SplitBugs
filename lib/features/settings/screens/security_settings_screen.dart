@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
@@ -393,7 +394,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => Navigator.pop(dialogContext),
+                              onPressed: () {
+                                FeedbackService.lightImpact();
+                                Navigator.pop(dialogContext);
+                              },
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 side: BorderSide(color: theme.dividerColor),
@@ -505,6 +509,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),
@@ -583,7 +588,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               elevation: 0,
                             ),
-                            onPressed: _isUpdatingPassword ? null : _updatePassword,
+                            onPressed: _isUpdatingPassword
+                                ? null
+                                : () {
+                                    FeedbackService.mediumImpact();
+                                    _updatePassword();
+                                  },
                             child: _isUpdatingPassword
                                 ? const SizedBox(
                                     width: 20,
@@ -685,6 +695,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: () {
+                              FeedbackService.lightImpact();
                               context.go('/settings/security/export-data');
                             },
                           ),
@@ -720,6 +731,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               elevation: 0,
                             ),
                             onPressed: () {
+                              FeedbackService.lightImpact();
                               _showDeleteAccountDialog(context);
                             },
                           ),

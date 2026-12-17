@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
 import 'package:splitsbug_app/features/notifications/screens/notifications_screen.dart';
+import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
@@ -56,7 +58,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   double _rotationEndAngle = 0.0;
 
   void _openCreateGroup() {
-    HapticFeedback.lightImpact();
+    FeedbackService.lightImpact();
     setState(() {
       _rotationStartAngle = 0.0;
       _rotationEndAngle = math.pi / 4;
@@ -70,7 +72,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _closeCreateGroup() {
-    HapticFeedback.lightImpact();
+    FeedbackService.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _rotationStartAngle = math.pi / 4;
@@ -269,6 +271,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _switchTab(int index) {
+    FeedbackService.lightImpact();
     final wasCreatingGroup = _isCreatingGroup;
     final wasSearching = _isSearching;
     if (wasSearching) {
@@ -614,7 +617,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                       child: InkWell(
                         onTap: () {
                           if (_isNotificationsOpen) {
-                            HapticFeedback.lightImpact();
+                            FeedbackService.mediumImpact();
+                            context.read<NotificationsProvider>().markAllAsRead();
                             ScaffoldMessenger.of(context).clearSnackBars();
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -628,7 +632,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                             return;
                           }
                           if (_isCreatingGroup) {
-                            HapticFeedback.lightImpact();
+                            FeedbackService.lightImpact();
                             FocusScope.of(context).unfocus();
                             if (_canSaveGroup) {
                               _createGroupKey.currentState?.saveGroup();
@@ -641,7 +645,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                             _openCreateGroup();
                           } else if (widget.navigationShell.currentIndex == 1) {
                             if (!_showActivityFilterFab) return;
-                            HapticFeedback.lightImpact();
+                            FeedbackService.lightImpact();
                             _showFadeToast('Feature in development');
                           }
                         },
@@ -963,9 +967,38 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
               height: 56,
               padding: const EdgeInsets.only(left: 6, right: 24),
               alignment: Alignment.center,
-              child: _buildActionIcon(
-                Icons.notifications_none,
-                onPressed: _openNotifications,
+              child: Consumer<NotificationsProvider>(
+                builder: (context, notifProvider, _) {
+                  final unread = notifProvider.unreadCount;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      _buildActionIcon(
+                        Icons.notifications_none,
+                        onPressed: _openNotifications,
+                      ),
+                      if (unread > 0)
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: AppTheme.brandColor,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Theme.of(context).scaffoldBackgroundColor,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1080,7 +1113,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       ),
       child: IconButton(
         icon: Icon(icon, color: Theme.of(context).colorScheme.onSurface, size: 24),
-        onPressed: onPressed ?? () {},
+        onPressed: () {
+          FeedbackService.lightImpact();
+          onPressed?.call();
+        },
         splashRadius: 22,
       ),
     );

@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -119,7 +120,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   void _onDigitPressed(String digit) {
     if (_isUnlocking || _isVerifying) return;
     if (_enteredCode.length < 4) {
-      HapticFeedback.selectionClick();
+      FeedbackService.selectionClick();
       setState(() {
         _enteredCode += digit;
         _errorMessage = null;
@@ -133,7 +134,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   void _onDeletePressed() {
     if (_isUnlocking || _isVerifying) return;
     if (_enteredCode.isNotEmpty) {
-      HapticFeedback.selectionClick();
+      FeedbackService.selectionClick();
       setState(() {
         _enteredCode = _enteredCode.substring(0, _enteredCode.length - 1);
         _errorMessage = null;
@@ -165,7 +166,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       // Brief pause so the completed SB logo settles cleanly before launching
       await Future.delayed(const Duration(milliseconds: 140));
       if (!mounted) return;
-      HapticFeedback.mediumImpact();
+      FeedbackService.mediumImpact();
       final startTop = _measureLogoStartTop();
       setState(() {
         _capturedLogoStartTop = startTop;
@@ -181,7 +182,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       }
     } else {
       if (!mounted) return;
-      HapticFeedback.heavyImpact();
+      FeedbackService.heavyImpact();
       _shakeController.forward(from: 0.0);
       AppLockService.failedAttempts++;
       final attempts = AppLockService.failedAttempts;

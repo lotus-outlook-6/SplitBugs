@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/widgets/photo_options_bottom_sheet.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -309,6 +310,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 padding: EdgeInsets.zero,
                 icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 24),
                 onPressed: () {
+                  FeedbackService.lightImpact();
                   context.pop();
                 },
               ),
@@ -407,6 +409,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
+                    FeedbackService.mediumImpact();
                     if (!_isAgeValid(_dobController.text)) {
                       final messenger = ScaffoldMessenger.of(context);
                       messenger.hideCurrentSnackBar();
@@ -435,11 +438,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     messenger.hideCurrentSnackBar();
                     messenger.showSnackBar(
                       SnackBar(
-                        content: Text(hasChanges ? 'Profile updated successfully' : 'No changes to save'),
+                        content: Text(
+                          hasChanges ? 'Profile updated successfully' : 'No changes to save',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+                        ),
                         duration: const Duration(seconds: 2),
-                        backgroundColor: hasChanges ? AppTheme.successColor : Colors.grey[800],
+                        backgroundColor: hasChanges ? AppTheme.successColor : const Color(0xFF2C2C35),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      ).closed.then((_) {
+                    ).closed.then((_) {
                       if (hasChanges && mounted) {
                         context.pop();
                       }
