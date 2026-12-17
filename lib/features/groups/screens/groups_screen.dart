@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -333,6 +334,45 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
     );
   }
 
+  static final Map<String, Uint8List> _groupPhotoCache = {};
+
+  Widget _buildGroupCardAvatar(GroupModel group, Color groupColor) {
+    final encoded = group.avatarBase64;
+    if (encoded != null && encoded.isNotEmpty) {
+      try {
+        final bytes = _groupPhotoCache.putIfAbsent(encoded, () => base64Decode(encoded));
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Image.memory(
+            bytes,
+            width: 52,
+            height: 52,
+            fit: BoxFit.cover,
+          ),
+        );
+      } catch (_) {}
+    }
+
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: groupColor.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Center(
+        child: Text(
+          group.name.isNotEmpty ? group.name[0].toUpperCase() : '?',
+          style: TextStyle(
+            color: groupColor,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildGroupCard(BuildContext context, GroupModel group, Color onSurface, Color secondary) {
     final theme = Theme.of(context);
     final hasPending = BalancesCard.calculatePairwiseDebts(group, '').isNotEmpty;
@@ -398,24 +438,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: groupColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Center(
-                        child: Text(
-                          group.name.isNotEmpty ? group.name[0].toUpperCase() : '?',
-                          style: TextStyle(
-                            color: groupColor,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _buildGroupCardAvatar(group, groupColor),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Text(

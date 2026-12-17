@@ -691,10 +691,11 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         ),
         const SizedBox(height: 32),
 
-        // Group members Section
-        _buildStaggeredItem(
-          3,
-          Column(
+        // Group members Section (only shown when creating a new group; existing groups manage members via Group Settings)
+        if (widget.existingGroup == null) ...[
+          _buildStaggeredItem(
+            3,
+            Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -835,10 +836,11 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
           ),
         ),
         const SizedBox(height: 32),
+        ],
 
         // Currency Section
         _buildStaggeredItem(
-          4,
+          widget.existingGroup != null ? 3 : 4,
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

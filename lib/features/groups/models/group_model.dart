@@ -18,6 +18,7 @@ class GroupModel {
   final List<ExpenseModel> expenses;
   final List<CommentEntry> comments;
   final int? avatarColorValue;
+  final String? avatarBase64;
   final DateTime? lastActivityAt;
 
   GroupModel({
@@ -35,6 +36,7 @@ class GroupModel {
     this.expenses = const [],
     this.comments = const [],
     this.avatarColorValue,
+    this.avatarBase64,
     this.lastActivityAt,
   });
 
@@ -53,6 +55,8 @@ class GroupModel {
     List<ExpenseModel>? expenses,
     List<CommentEntry>? comments,
     int? avatarColorValue,
+    String? avatarBase64,
+    bool clearAvatar = false,
     DateTime? lastActivityAt,
   }) {
     return GroupModel(
@@ -70,6 +74,7 @@ class GroupModel {
       expenses: expenses ?? this.expenses,
       comments: comments ?? this.comments,
       avatarColorValue: avatarColorValue ?? this.avatarColorValue,
+      avatarBase64: clearAvatar ? null : (avatarBase64 ?? this.avatarBase64),
       lastActivityAt: lastActivityAt ?? this.lastActivityAt,
     );
   }
@@ -109,6 +114,7 @@ class GroupModel {
       'expenses': expenses.map((e) => e.toJson()).toList(),
       'comments': comments.map((c) => c.toJson()).toList(),
       'avatarColorValue': avatarColorValue,
+      'avatarBase64': avatarBase64,
       'lastActivityAt': (lastActivityAt ?? latestActivity).toIso8601String(),
     };
   }
@@ -176,6 +182,7 @@ class GroupModel {
           ? (json['comments'] as List).map((c) => CommentEntry.fromJson(c)).toList()
           : [],
       avatarColorValue: json['avatarColorValue'] as int?,
+      avatarBase64: json['avatarBase64'] as String?,
       lastActivityAt: json['lastActivityAt'] != null
           ? DateTime.tryParse(json['lastActivityAt'])
           : null,

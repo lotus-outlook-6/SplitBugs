@@ -5,7 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
+import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
 import 'package:splitsbug_app/features/groups/widgets/group_members_bottom_sheet.dart';
+import 'package:splitsbug_app/features/settings/screens/edit_profile_screen.dart';
 
 void main() {
   group('GroupMembersBottomSheet rubbery detent physics', () {
@@ -204,6 +207,119 @@ void main() {
         restoredDecoration.borderRadius,
         const BorderRadius.vertical(top: Radius.circular(24)),
       );
+    });
+  });
+
+  group('CreateGroupScreen Edit mode hides Group members', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({'user_name': 'Test Mac'});
+      await StorageService.init();
+    });
+
+    testWidgets('hides Group members section when editing an existing group', (tester) async {
+      final group = GroupModel(
+        id: 'g1',
+        name: 'Silchar',
+        type: 'Other',
+        currency: 'INR (₹)',
+        members: const ['Test Mac (You)', 'Anupam', 'Pritam'],
+        createdAt: DateTime(2026, 12, 1),
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => GroupsProvider(),
+          child: MaterialApp(
+            home: CreateGroupScreen(onClose: () {}, existingGroup: group),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit your group'), findsOneWidget);
+      expect(find.text('Group members'), findsNothing);
+      expect(find.text('Add a person by name...'), findsNothing);
+    });
+  });
+
+  group('GroupSettingsScreen camera photo menu and GroupModel persistence', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({'user_name': 'Test Mac'});
+      await StorageService.init();
+    });
+
+    test('GroupModel serializes and clears avatarBase64', () {
+      final g = GroupModel(
+        id: 'g1',
+        name: 'Silchar',
+        type: 'Other',
+        currency: 'INR (₹)',
+        members: const ['Test Mac (You)'],
+        createdAt: DateTime(2026, 12, 1),
+        avatarBase64: 'ZmFrZV9pbWFnZQ==',
+      );
+      final roundTrip = GroupModel.fromJson(g.toJson());
+      expect(roundTrip.avatarBase64, 'ZmFrZV9pbWFnZQ==');
+
+      final cleared = roundTrip.copyWith(clearAvatar: true);
+      expect(cleared.avatarBase64, isNull);
+    });
+
+    testWidgets('shows camera badge on group icon and opens Camera/Gallery/Change color theme sheet', (tester) async {
+      final provider = GroupsProvider();
+      await provider.addGroup(
+        GroupModel(
+          id: 'g1',
+          name: 'Silchar',
+          type: 'Other',
+          currency: 'INR (₹)',
+          members: const ['Test Mac (You)', 'Anupam'],
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: const MaterialApp(
+            home: GroupSettingsScreen(groupId: 'g1'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cameraIcon = find.byIcon(Icons.camera_alt_outlined);
+      expect(cameraIcon, findsOneWidget);
+
+      await tester.tap(cameraIcon);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Group picture'), findsOneWidget);
+      expect(find.text('Camera'), findsOneWidget);
+      expect(find.text('Gallery'), findsOneWidget);
+      expect(find.text('Change color theme'), findsOneWidget);
+
+      final beforeColor = provider.groups.first.avatarColorValue;
+      await tester.tap(find.text('Change color theme'));
+      await tester.pumpAndSettle();
+      expect(provider.groups.first.avatarColorValue, isNot(equals(beforeColor)));
+    });
+
+    testWidgets('EditProfileScreen opens Profile picture sheet with Camera, Gallery, and Change color theme', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: EditProfileScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.camera_alt_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Profile picture'), findsOneWidget);
+      expect(find.text('Camera'), findsOneWidget);
+      expect(find.text('Gallery'), findsOneWidget);
+      expect(find.text('Change color theme'), findsOneWidget);
     });
   });
 }

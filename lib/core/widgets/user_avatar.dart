@@ -118,38 +118,50 @@ class UserAvatar extends StatelessWidget {
 
     return Stack(
       children: [
-        avatarContent,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: cameraMenuEntries == null ? onTapCamera : null,
+          child: MouseRegion(
+            cursor: (cameraMenuEntries == null && onTapCamera != null)
+                ? SystemMouseCursors.click
+                : MouseCursor.defer,
+            child: avatarContent,
+          ),
+        ),
         Positioned(
           bottom: 0,
           right: 0,
-          child: GestureDetector(
-            onTapDown: (details) {
-              if (cameraMenuEntries != null) {
-                final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-                showMenu<int>(
-                  context: context,
-                  items: cameraMenuEntries!,
-                  position: RelativeRect.fromRect(
-                    details.globalPosition & Size.zero,
-                    Offset.zero & overlay.size,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: theme.dividerColor),
-                  ),
-                  color: theme.cardColor,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 4,
-                ).then((value) {
-                  if (value != null && onCameraMenuSelected != null) {
-                    onCameraMenuSelected!(value);
-                  }
-                });
-              } else if (onTapCamera != null) {
-                onTapCamera!();
-              }
-            },
-            child: cameraIconContainer,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTapDown: (details) {
+                if (cameraMenuEntries != null) {
+                  final RenderBox overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+                  showMenu<int>(
+                    context: context,
+                    items: cameraMenuEntries!,
+                    position: RelativeRect.fromRect(
+                      details.globalPosition & Size.zero,
+                      Offset.zero & overlay.size,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: theme.dividerColor),
+                    ),
+                    color: theme.cardColor,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 4,
+                  ).then((value) {
+                    if (value != null && onCameraMenuSelected != null) {
+                      onCameraMenuSelected!(value);
+                    }
+                  });
+                } else if (onTapCamera != null) {
+                  onTapCamera!();
+                }
+              },
+              child: cameraIconContainer,
+            ),
           ),
         ),
       ],

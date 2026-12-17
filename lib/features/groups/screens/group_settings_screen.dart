@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
@@ -8,6 +12,7 @@ import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/widgets/photo_options_bottom_sheet.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
@@ -24,6 +29,136 @@ class GroupSettingsScreen extends StatefulWidget {
 }
 
 class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
+
+  Future<void> _pickGroupPhoto(
+    BuildContext context,
+    GroupModel group,
+    GroupsProvider groupsProvider,
+    ImageSource source,
+  ) async {
+    final base64String = await PhotoOptionsBottomSheet.pickAndCropBase64Image(
+      context,
+      source: source,
+      cropTitle: 'Crop Group Photo',
+    );
+    if (base64String != null) {
+      await groupsProvider.updateGroup(group.copyWith(avatarBase64: base64String));
+    }
+  }
+
+  Future<void> _cycleGroupColor(GroupModel group, GroupsProvider groupsProvider) async {
+    const palette = [
+      Color(0xFF3B82F6),
+      Color(0xFF8B5CF6),
+      Color(0xFFEC4899),
+      Color(0xFFEF4444),
+      Color(0xFFF59E0B),
+      Color(0xFF10B981),
+      Color(0xFF06B6D4),
+      Color(0xFF6366F1),
+      Color(0xFFEA580C),
+      Color(0xFF0D9488),
+    ];
+    final current = group.avatarColor.toARGB32();
+    final candidates = palette.where((c) => c.toARGB32() != current).toList();
+    final nextColor = candidates[Random().nextInt(candidates.length)];
+    await groupsProvider.updateGroup(
+      group.copyWith(
+        avatarColorValue: nextColor.toARGB32(),
+        clearAvatar: true,
+      ),
+    );
+  }
+
+  void _showGroupPhotoSheet(
+    GroupModel group,
+    GroupsProvider groupsProvider,
+  ) {
+    final hasCustomPhoto = group.avatarBase64 != null && group.avatarBase64!.isNotEmpty;
+
+    PhotoOptionsBottomSheet.show(
+      context,
+      title: 'Group picture',
+      canRemove: hasCustomPhoto,
+      onCamera: () => _pickGroupPhoto(context, group, groupsProvider, ImageSource.camera),
+      onGallery: () => _pickGroupPhoto(context, group, groupsProvider, ImageSource.gallery),
+      onChangeColor: () => _cycleGroupColor(group, groupsProvider),
+      onRemove: () => groupsProvider.updateGroup(group.copyWith(clearAvatar: true)),
+    );
+  }
+
+  Widget _buildGroupBannerAvatar(GroupModel group, Color groupColor, GroupsProvider groupsProvider) {
+    Widget avatarBox;
+    Uint8List? photoBytes;
+    if (group.avatarBase64 != null && group.avatarBase64!.isNotEmpty) {
+      try {
+        photoBytes = base64Decode(group.avatarBase64!);
+      } catch (_) {}
+    }
+
+    if (photoBytes != null) {
+      avatarBox = ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.memory(
+          photoBytes,
+          width: 56,
+          height: 56,
+          fit: BoxFit.cover,
+        ),
+      );
+    } else {
+      avatarBox = Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: groupColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Center(
+          child: _buildTypeIcon(group.type),
+        ),
+      );
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showGroupPhotoSheet(group, groupsProvider),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            avatarBox,
+            Positioned(
+              bottom: -5,
+              right: -5,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.grey.shade300, width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.camera_alt_outlined,
+                  size: 13,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildTypeIcon(String type) {
     IconData iconData;
@@ -300,17 +435,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 child: Row(
                   children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: groupColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Center(
-                        child: _buildTypeIcon(group.type),
-                      ),
-                    ),
+                    _buildGroupBannerAvatar(group, groupColor, groupsProvider),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Text(

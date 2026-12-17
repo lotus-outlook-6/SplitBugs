@@ -528,21 +528,21 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                     Expanded(
                       child: titleOpacity > 0.01
                           ? Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.only(left: 14, right: 12),
                               child: Opacity(
                                 opacity: titleOpacity,
                                 child: Transform.translate(
                                   offset: Offset(0, 6 * (1.0 - titleOpacity)),
                                   child: Text(
                                     group.name,
-                                    textAlign: TextAlign.center,
+                                    textAlign: TextAlign.left,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 19,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.2,
+                                      letterSpacing: -0.3,
                                     ),
                                   ),
                                 ),

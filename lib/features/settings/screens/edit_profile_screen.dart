@@ -1,10 +1,7 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:splitsbug_app/core/widgets/photo_options_bottom_sheet.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
@@ -145,52 +142,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
 
 
-  Future<void> _pickImage() async {
-    final theme = Theme.of(context);
-    final scaffoldBg = theme.scaffoldBackgroundColor;
-    final onSurface = theme.colorScheme.onSurface;
-
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    if (image == null) return;
-
-    Uint8List bytes;
-    if (!kIsWeb) {
-      final croppedFile = await ImageCropper().cropImage(
-        sourcePath: image.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Crop Profile Photo',
-            toolbarColor: scaffoldBg,
-            toolbarWidgetColor: onSurface,
-            activeControlsWidgetColor: AppTheme.brandColor,
-            initAspectRatio: CropAspectRatioPreset.square,
-            lockAspectRatio: true,
-          ),
-          IOSUiSettings(
-            title: 'Crop Profile Photo',
-            aspectRatioLockEnabled: true,
-          ),
-        ],
-      );
-      if (croppedFile == null) return;
-      bytes = await croppedFile.readAsBytes();
-    } else {
-      bytes = await image.readAsBytes();
-    }
-
-    if (bytes.lengthInBytes > 3 * 1024 * 1024) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Image size must be less than 3MB'), backgroundColor: Colors.red),
-        );
-      }
-      return;
-    }
-
-    final base64String = base64Encode(bytes);
-    if (mounted) {
+  Future<void> _pickImage(ImageSource source) async {
+    final base64String = await PhotoOptionsBottomSheet.pickAndCropBase64Image(
+      context,
+      source: source,
+      cropTitle: 'Crop Profile Photo',
+    );
+    if (base64String != null && mounted) {
       setState(() {
         _pfpBase64 = base64String;
         _themeColor = '';
@@ -205,11 +163,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       Colors.green, Colors.lightGreen, Colors.orange, Colors.deepOrange,
     ];
     final random = Random();
-    final nextColor = vibrantColors[random.nextInt(vibrantColors.length)];
+    var nextColor = vibrantColors[random.nextInt(vibrantColors.length)];
+    if (vibrantColors.length > 1 && nextColor.toARGB32().toString() == _themeColor) {
+      nextColor = vibrantColors[(vibrantColors.indexOf(nextColor) + 1) % vibrantColors.length];
+    }
     setState(() {
-      _themeColor = nextColor.value.toString();
+      _themeColor = nextColor.toARGB32().toString();
       _pfpBase64 = '';
     });
+  }
+
+  void _showProfilePhotoOptions() {
+    PhotoOptionsBottomSheet.show(
+      context,
+      title: 'Profile picture',
+      canRemove: _pfpBase64.isNotEmpty,
+      onCamera: () => _pickImage(ImageSource.camera),
+      onGallery: () => _pickImage(ImageSource.gallery),
+      onChangeColor: _cycleThemeColor,
+      onRemove: () {
+        setState(() {
+          _pfpBase64 = '';
+        });
+      },
+    );
   }
 
   Widget _buildLabelRow(String label, {bool isLocked = false}) {
@@ -367,32 +344,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             base64Image: _pfpBase64,
             themeColorHex: _themeColor,
             showCameraIcon: true,
-            cameraMenuEntries: [
-              PopupMenuItem(
-                value: 1,
-                child: Row(
-                  children: [
-                    Icon(Icons.upload_outlined, color: theme.colorScheme.onSurface, size: 20),
-                    const SizedBox(width: 12),
-                    Text('Upload Photo', style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 2,
-                child: Row(
-                  children: [
-                    Icon(Icons.sync, color: theme.colorScheme.onSurface, size: 20),
-                    const SizedBox(width: 12),
-                    Text('Change Theme Color', style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15)),
-                  ],
-                ),
-              ),
-            ],
-            onCameraMenuSelected: (value) {
-              if (value == 1) _pickImage();
-              if (value == 2) _cycleThemeColor();
-            },
+            onTapCamera: _showProfilePhotoOptions,
           ),
           const SizedBox(height: 12),
           Text(
