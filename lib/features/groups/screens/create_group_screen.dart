@@ -334,7 +334,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
       final updatedRoles = Map<String, String>.from(widget.existingGroup!.roles);
       for (var m in _members) {
         if (!updatedRoles.containsKey(m)) {
-          updatedRoles[m] = 'Viewer';
+          updatedRoles[m] = 'No role';
         }
       }
       final updatedGroup = widget.existingGroup!.copyWith(
@@ -355,7 +355,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         type: _selectedType,
         currency: _selectedCurrency,
         members: _members,
-        roles: { for (var m in _members) m : (m == _members[0] ? 'Admin' : 'Viewer') },
+        roles: { for (var m in _members) m : (m == _members[0] ? 'Admin' : 'No role') },
         createdAt: DateTime.now(),
         startDate: _isTripDatesEnabled ? _startDate : null,
         endDate: _isTripDatesEnabled ? _endDate : null,

@@ -12,6 +12,7 @@ import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/features/groups/widgets/group_members_bottom_sheet.dart';
+import 'package:splitsbug_app/features/groups/widgets/invite_member_dialog.dart';
 
 class GroupSettingsScreen extends StatefulWidget {
   final String groupId;
@@ -207,7 +208,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                             final updatedMembers = List<String>.from(group.members)..addAll(newMembers);
                             final updatedRoles = Map<String, String>.from(group.roles);
                             for (var m in newMembers) {
-                              updatedRoles[m] = 'Viewer';
+                              updatedRoles[m] = 'No role';
                             }
                             groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
                           }
@@ -250,259 +251,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
   }
 
   void _showInviteMemberDialog(BuildContext parentContext, GroupModel group, GroupsProvider groupsProvider, String memberName) {
-    final String initialRole = group.roles[memberName] ?? 'Viewer';
-    String selectedRole = initialRole;
-    final TextEditingController emailController = TextEditingController();
-    String? emailError;
-    bool isRoleDropdownOpen = false;
-
-    showDialog(
-      context: parentContext,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            final bool hasEmail = emailController.text.trim().isNotEmpty;
-            return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Invite Member',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Email Address',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: emailController,
-                  onChanged: (value) {
-                    setState(() {
-                      emailError = null; // Clear error on typing
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: "Friend's email",
-                    errorText: emailError,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Role',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final theme = Theme.of(context);
-                    return PopupMenuButton<String>(
-                      position: PopupMenuPosition.under,
-                      color: theme.cardColor,
-                      elevation: 8,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: theme.dividerColor),
-                      ),
-                      constraints: BoxConstraints(
-                        minWidth: constraints.maxWidth,
-                        maxWidth: constraints.maxWidth,
-                      ),
-                      offset: const Offset(0, 8),
-                      onSelected: (value) {
-                        setState(() {
-                          selectedRole = value;
-                        });
-                      },
-                      itemBuilder: (context) => ['Editor', 'Admin', 'Viewer'].map((role) {
-                        final isSelected = selectedRole == role;
-                        final roleText = role == 'Editor' 
-                            ? 'Editor (Can add expenses)' 
-                            : role == 'Admin' 
-                                ? 'Admin (Full access)' 
-                                : 'Viewer (Read-only)';
-                        return PopupMenuItem<String>(
-                          value: role,
-                          padding: EdgeInsets.zero,
-                          height: 0,
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.05) : Colors.transparent,
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: role != 'Viewer' ? theme.dividerColor : Colors.transparent,
-                                ),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  roleText,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                    color: isSelected ? const Color(0xFF6366F1) : theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                                if (isSelected)
-                                  const Icon(Icons.check, color: Color(0xFF6366F1), size: 18),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                      child: Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: theme.cardColor,
-                          border: Border.all(color: theme.dividerColor),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              selectedRole == 'Editor' 
-                                  ? 'Editor (Can add expenses)' 
-                                  : selectedRole == 'Admin' 
-                                      ? 'Admin (Full access)' 
-                                      : 'Viewer (Read-only)',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: theme.colorScheme.onSurface),
-                            ),
-                            Icon(Icons.keyboard_arrow_down, color: theme.colorScheme.onSurface, size: 20),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () {
-                        final updatedMembers = List<String>.from(group.members)..remove(memberName);
-                        final updatedRoles = Map<String, String>.from(group.roles)..remove(memberName);
-                        groupsProvider.updateGroup(group.copyWith(members: updatedMembers, roles: updatedRoles));
-                        
-                        final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
-                        activityProvider.logActivity(group.id, 'You removed $memberName from the group');
-                        ScaffoldMessenger.of(parentContext).showSnackBar(
-                          SnackBar(
-                            content: Text('$memberName removed from group'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: const Color(0xFFEF4444),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                        Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
-                      label: const Text('Remove', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: const Text('Cancel', style: TextStyle(color: Colors.grey, fontSize: 15)),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            if (hasEmail) {
-                              final email = emailController.text.trim();
-                              final bool isValid = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
-                              if (!isValid) {
-                                setState(() {
-                                  emailError = 'Please enter a valid email address';
-                                });
-                                return;
-                              }
-                            }
-                            
-                            final updatedRoles = Map<String, String>.from(group.roles);
-                            updatedRoles[memberName] = selectedRole;
-                            groupsProvider.updateGroup(group.copyWith(roles: updatedRoles));
-                            int getRoleLevel(String role) {
-                              if (role == 'Admin') return 3;
-                              if (role == 'Editor') return 2;
-                              return 1;
-                            }
-                            int oldLevel = getRoleLevel(initialRole);
-                            int newLevel = getRoleLevel(selectedRole);
-                            bool isUpgrade = newLevel > oldLevel;
-                            Color snackBarColor = isUpgrade ? const Color(0xFF10B981) : Colors.black87;
-
-                            ScaffoldMessenger.of(parentContext).showSnackBar(
-                              SnackBar(
-                                content: Text('$memberName is now $selectedRole'),
-                                behavior: SnackBarBehavior.floating,
-                                backgroundColor: snackBarColor,
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                            
-                            if (oldLevel != newLevel) {
-                              final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
-                              final actionText = isUpgrade ? 'upgraded' : 'downgraded';
-                              activityProvider.logActivity(group.id, 'You $actionText $memberName to $selectedRole');
-                            }
-
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6366F1), // Purple-blue button color from mockup
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            elevation: 0,
-                          ),
-                          child: Text(hasEmail ? 'Send Invite' : 'Save'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-            );
-          },
-        );
-      },
-    );
+    InviteMemberDialog.show(parentContext, group, groupsProvider, memberName, logActivity: true);
   }
 
   @override
@@ -644,7 +393,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       final isCurrentUser = member.endsWith('(You)');
                       final rawName = isCurrentUser ? (StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()) : member;
                       final displayName = isCurrentUser ? '$rawName (You)' : rawName;
-                      final role = member == group.members[0] ? 'Admin' : (group.roles[member] ?? 'Viewer');
+                      final role = member == group.members[0] ? 'Admin' : (group.roles[member] ?? 'No role');
                       final memberColor = ColorUtils.getColorForString(rawName);
                       final theme = Theme.of(context);
 

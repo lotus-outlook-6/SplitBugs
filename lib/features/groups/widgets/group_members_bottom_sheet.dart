@@ -195,7 +195,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                           ),
                                           subtitle: Text(
-                                            member == currentGroup.members[0] ? 'Admin' : (currentGroup.roles[member] ?? 'Viewer'),
+                                            member == currentGroup.members[0] ? 'Admin' : (currentGroup.roles[member] ?? 'No role'),
                                             style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
                                           ),
                                           trailing: Row(

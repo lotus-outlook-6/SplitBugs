@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
+import 'package:splitsbug_app/core/utils/email_utils.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
@@ -59,18 +60,6 @@ class _SignupScreenState extends State<SignupScreen>
     {'name': 'New Zealand', 'code': '+64'},
     {'name': 'United Kingdom', 'code': '+44'},
     {'name': 'United States', 'code': '+1'},
-  ];
-
-  final List<String> _allowedDomains = [
-    '@gmail.com',
-    '@yahoo.com',
-    '@outlook.com',
-    '@hotmail.com',
-    '@icloud.com',
-    '@aol.com',
-    '@protonmail.com',
-    '@proton.me',
-    '@zoho.com',
   ];
 
   void _onScroll() {
@@ -141,9 +130,7 @@ class _SignupScreenState extends State<SignupScreen>
   }
 
   bool _isEmailValid(String email) {
-    if (email.isEmpty || !email.contains('@')) return false;
-    final domain = email.substring(email.indexOf('@')).toLowerCase();
-    return _allowedDomains.contains(domain);
+    return EmailUtils.isValidEmail(email);
   }
 
   bool _isAgeValid(String dobStr) {

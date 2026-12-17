@@ -10,6 +10,8 @@ class GroupModel {
   final String currency;
   final List<String> members;
   final Map<String, String> roles;
+  final Map<String, String> invitedEmails;
+  final Map<String, DateTime> invitedAt;
   final DateTime createdAt;
   final DateTime? startDate;
   final DateTime? endDate;
@@ -25,6 +27,8 @@ class GroupModel {
     required this.currency,
     required this.members,
     this.roles = const {},
+    this.invitedEmails = const {},
+    this.invitedAt = const {},
     required this.createdAt,
     this.startDate,
     this.endDate,
@@ -41,6 +45,8 @@ class GroupModel {
     String? currency,
     List<String>? members,
     Map<String, String>? roles,
+    Map<String, String>? invitedEmails,
+    Map<String, DateTime>? invitedAt,
     DateTime? createdAt,
     DateTime? startDate,
     DateTime? endDate,
@@ -56,6 +62,8 @@ class GroupModel {
       currency: currency ?? this.currency,
       members: members ?? this.members,
       roles: roles ?? this.roles,
+      invitedEmails: invitedEmails ?? this.invitedEmails,
+      invitedAt: invitedAt ?? this.invitedAt,
       createdAt: createdAt ?? this.createdAt,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
@@ -93,6 +101,8 @@ class GroupModel {
       'currency': currency,
       'members': members,
       'roles': roles,
+      'invitedEmails': invitedEmails,
+      'invitedAt': invitedAt.map((k, v) => MapEntry(k, v.toIso8601String())),
       'createdAt': createdAt.toIso8601String(),
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
@@ -110,12 +120,27 @@ class GroupModel {
     final others = members.sublist(1);
     
     others.sort((a, b) {
-      final roleA = roles[a] ?? 'Viewer';
-      final roleB = roles[b] ?? 'Viewer';
-      
-      final weightA = roleA == 'Admin' ? 3 : (roleA == 'Editor' ? 2 : 1);
-      final weightB = roleB == 'Admin' ? 3 : (roleB == 'Editor' ? 2 : 1);
-      
+      final roleA = roles[a] ?? 'No role';
+      final roleB = roles[b] ?? 'No role';
+
+      int weight(String r) {
+        switch (r) {
+          case 'Admin':
+            return 4;
+          case 'Editor':
+            return 3;
+          case 'Viewer':
+            return 2;
+          case 'Invited':
+            return 1;
+          default:
+            return 0;
+        }
+      }
+
+      final weightA = weight(roleA);
+      final weightB = weight(roleB);
+
       if (weightA != weightB) {
         return weightB.compareTo(weightA);
       }
@@ -133,6 +158,14 @@ class GroupModel {
       currency: json['currency'],
       members: List<String>.from(json['members']),
       roles: json['roles'] != null ? Map<String, String>.from(json['roles']) : {},
+      invitedEmails: json['invitedEmails'] != null
+          ? Map<String, String>.from(json['invitedEmails'])
+          : {},
+      invitedAt: json['invitedAt'] != null
+          ? Map<String, dynamic>.from(json['invitedAt']).map(
+              (k, v) => MapEntry(k, DateTime.tryParse(v.toString()) ?? DateTime.now()),
+            )
+          : {},
       createdAt: DateTime.parse(json['createdAt']),
       startDate: json['startDate'] != null ? DateTime.parse(json['startDate']) : null,
       endDate: json['endDate'] != null ? DateTime.parse(json['endDate']) : null,
