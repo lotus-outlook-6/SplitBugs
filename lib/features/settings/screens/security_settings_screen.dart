@@ -278,122 +278,167 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             final bool isButtonEnabled = deleteText == 'DELETE' && passwordText.isNotEmpty;
+            final mq = MediaQuery.of(dialogContext);
+            final availHeight = mq.size.height - mq.viewInsets.bottom - mq.padding.vertical - 28;
 
-            return AlertDialog(
+            return Dialog(
               backgroundColor: theme.cardColor,
               surfaceTintColor: Colors.transparent,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
                 side: BorderSide(color: theme.dividerColor),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              content: SizedBox(
-                width: 400,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Center(
-                          child: Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 24),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Delete Account?',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'This will permanently delete all your stored data locally.',
-                        style: TextStyle(fontSize: 13, color: secondaryText),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 10),
-                      RichText(
-                        textAlign: TextAlign.center,
-                        text: TextSpan(
-                          style: TextStyle(fontSize: 12, color: secondaryText, height: 1.4),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 400,
+                  maxHeight: availHeight.clamp(280.0, 560.0),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            TextSpan(text: 'Warning: ', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
-                            const TextSpan(text: 'All your local groups, expenses, activity records, credentials, and app preferences will be permanently wiped.'),
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: Color(0xFFEF4444),
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Delete Account?',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'All groups, expenses, activity records, and account details will be permanently removed.',
+                              style: TextStyle(fontSize: 12.5, color: secondaryText, height: 1.4),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            RichText(
+                              textAlign: TextAlign.center,
+                              text: TextSpan(
+                                style: TextStyle(fontSize: 12.5, color: secondaryText),
+                                children: const [
+                                  TextSpan(text: 'Type '),
+                                  TextSpan(
+                                    text: 'DELETE',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                  TextSpan(text: ' and enter your password to confirm.'),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              onChanged: (val) => setDialogState(() {
+                                deleteText = val;
+                                dialogError = null;
+                              }),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 15,
+                                letterSpacing: 4,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[A-Z]')),
+                              ],
+                              decoration: InputDecoration(
+                                hintText: 'DELETE',
+                                hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 4),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                filled: true,
+                                fillColor: theme.colorScheme.surface,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFEF4444)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFEF4444)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              onChanged: (val) => setDialogState(() {
+                                passwordText = val;
+                                dialogError = null;
+                              }),
+                              obscureText: true,
+                              style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 14),
+                              decoration: InputDecoration(
+                                hintText: 'Enter your password',
+                                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                filled: true,
+                                fillColor: theme.colorScheme.surface,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(color: theme.dividerColor),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(color: theme.dividerColor),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: AppTheme.brandColor, width: 1.3),
+                                ),
+                              ),
+                            ),
+                            if (dialogError != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                dialogError!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      RichText(
-                        textAlign: TextAlign.center,
-                        text: const TextSpan(
-                          style: TextStyle(fontSize: 12.5, color: Colors.grey),
-                          children: [
-                            TextSpan(text: 'Type '),
-                            TextSpan(text: 'DELETE', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
-                            TextSpan(text: ' below and enter your password to confirm.'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        onChanged: (val) => setDialogState(() {
-                          deleteText = val;
-                          dialogError = null;
-                        }),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 15, letterSpacing: 4, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[A-Z]')),
-                        ],
-                        decoration: InputDecoration(
-                          hintText: 'DELETE',
-                          hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 4),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                          filled: true,
-                          fillColor: theme.colorScheme.surface,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFEF4444))),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFEF4444))),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.5)),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        onChanged: (val) => setDialogState(() {
-                          passwordText = val;
-                          dialogError = null;
-                        }),
-                        obscureText: true,
-                        style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 14),
-                        decoration: InputDecoration(
-                          hintText: 'Enter your password to confirm',
-                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          filled: true,
-                          fillColor: theme.colorScheme.surface,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                        ),
-                      ),
-                      if (dialogError != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          dialogError!,
-                          style: const TextStyle(fontSize: 12.5, color: Color(0xFFEF4444), fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
+                    ),
+                    Divider(height: 1, thickness: 1, color: theme.dividerColor),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Row(
                         children: [
                           Expanded(
                             child: OutlinedButton(
@@ -404,10 +449,15 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 side: BorderSide(color: theme.dividerColor),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                                 foregroundColor: theme.colorScheme.onSurface,
                               ),
-                              child: const Text('Cancel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              child: const Text(
+                                'Cancel',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -420,10 +470,11 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                         setDialogState(() {
                                           dialogError = 'Incorrect password. Cannot delete account.';
                                         });
-                                        HapticFeedback.heavyImpact();
+                                        FeedbackService.heavyImpact();
                                         return;
                                       }
 
+                                      FeedbackService.mediumImpact();
                                       Navigator.pop(dialogContext);
 
                                       // Wipe ONLY this user's stored profile and scoped records
@@ -458,28 +509,37 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                             backgroundColor: const Color(0xFF10B981),
                                             behavior: SnackBarBehavior.floating,
                                             duration: const Duration(seconds: 4),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
                                           ),
                                         );
                                       }
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(
-                                disabledBackgroundColor: const Color(0xFFF18C8E),
-                                disabledForegroundColor: Colors.white,
+                                disabledBackgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.35),
+                                disabledForegroundColor: Colors.white70,
                                 backgroundColor: const Color(0xFFEF4444),
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                                 elevation: 0,
                               ),
-                              child: const Text('Delete Forever', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              child: const Text(
+                                'Delete Forever',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );

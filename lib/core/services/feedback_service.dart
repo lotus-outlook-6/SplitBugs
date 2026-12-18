@@ -67,11 +67,25 @@ class FeedbackService {
     }
   }
 
+  static DateTime? _lastHapticAt;
+
+  static bool _canFireHapticNow() {
+    final now = DateTime.now();
+    if (_lastHapticAt != null &&
+        now.difference(_lastHapticAt!).inMilliseconds < 65) {
+      return false;
+    }
+    _lastHapticAt = now;
+    return true;
+  }
+
   static void _triggerMediumVibration() {
-    if (!isHapticsEnabled) return;
+    if (!isHapticsEnabled || !_canFireHapticNow()) return;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _channel.invokeMethod('vibrateMedium').catchError((_) {
-        HapticFeedback.mediumImpact();
+      _channel.invokeMethod<bool>('vibrateMedium').then((ok) {
+        if (ok != true) HapticFeedback.vibrate();
+      }).catchError((_) {
+        HapticFeedback.vibrate();
       });
     } else {
       HapticFeedback.mediumImpact();
@@ -82,20 +96,26 @@ class FeedbackService {
   /// together so rapid taps never clip or lag behind.
   static void _triggerTap({required bool sound, required bool haptic}) {
     final wantsSound = sound && isSoundEnabled;
-    final wantsHaptic = haptic && isHapticsEnabled;
+    final wantsHaptic = haptic && isHapticsEnabled && _canFireHapticNow();
     if (!wantsSound && !wantsHaptic) return;
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _channel.invokeMethod<bool>('triggerTap', {
+      _channel.invokeMethod<dynamic>('triggerTap', {
         'sound': wantsSound,
         'haptic': wantsHaptic,
-      }).then((playedNative) {
-        if (wantsSound && playedNative != true) {
+      }).then((res) {
+        final map = res is Map ? res : null;
+        final playedSound = map?['sound'] == true;
+        final playedHaptic = map?['haptic'] == true;
+        if (wantsSound && !playedSound) {
           _playFallbackTapSound();
+        }
+        if (wantsHaptic && !playedHaptic) {
+          HapticFeedback.vibrate();
         }
       }).catchError((_) {
         if (wantsSound) _playFallbackTapSound();
-        if (wantsHaptic) HapticFeedback.mediumImpact();
+        if (wantsHaptic) HapticFeedback.vibrate();
       });
       return;
     }

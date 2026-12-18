@@ -276,7 +276,19 @@ class DevDummyPool {
     );
   }
 
-  /// Builds notifications synced to a seeded developer group so bell & notifications match real groups.
+  static String _firstName(String fullName) {
+    final cleaned = fullName.replaceAll('(You)', '').trim();
+    if (cleaned.isEmpty) return 'Someone';
+    return cleaned.split(RegExp(r'\s+')).first;
+  }
+
+  static String _truncateText(String text, {int maxLen = 52}) {
+    final trimmed = text.trim();
+    if (trimmed.length <= maxLen) return trimmed;
+    return '${trimmed.substring(0, maxLen - 3)}...';
+  }
+
+  /// Builds clean, readable notifications synced to a seeded developer group.
   static Future<void> pushSyncedNotificationsForGroup(
     GroupModel group,
     NotificationsProvider notifProvider, {
@@ -288,14 +300,15 @@ class DevDummyPool {
         .toList();
     final sampleExp =
         nonSettlementExpenses.isNotEmpty ? nonSettlementExpenses.first : null;
-    final actor = group.members.length > 1 ? group.members[1] : 'Alex Mercer';
+    final actor = group.members.length > 1 ? _firstName(group.members[1]) : 'Alex';
 
     if (sampleExp != null) {
+      final expActor = _firstName(sampleExp.paidBy);
+      final amt = CurrencyFormatter.format(sampleExp.amount, symbol: symbol);
       await notifProvider.pushNotification(
         type: AppNotificationType.expense,
-        title: 'New Expense Added',
-        body:
-            '$actor added ${sampleExp.description} (${CurrencyFormatter.format(sampleExp.amount, symbol: symbol)})',
+        title: 'New Expense',
+        body: '$expActor added ${_truncateText(sampleExp.description, maxLen: 26)} · $amt',
         groupId: group.id,
         groupName: group.name,
         expenseId: sampleExp.id,
@@ -306,10 +319,21 @@ class DevDummyPool {
 
     if (group.comments.isNotEmpty) {
       final comment = group.comments.last;
+      final first = _firstName(comment.authorName);
       await notifProvider.pushNotification(
         type: AppNotificationType.comment,
         title: 'New Comment',
-        body: '${comment.authorName} commented: "${comment.text}"',
+        body: '$first: ${_truncateText(comment.text, maxLen: 48)}',
+        groupId: group.id,
+        groupName: group.name,
+        isDeveloper: group.type == 'Developer',
+        notifyOs: notifyOs,
+      );
+    } else {
+      await notifProvider.pushNotification(
+        type: AppNotificationType.invite,
+        title: 'Group Invite',
+        body: '$actor invited you to ${group.name}',
         groupId: group.id,
         groupName: group.name,
         isDeveloper: group.type == 'Developer',

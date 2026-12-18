@@ -32,4 +32,30 @@ class AndroidToastService {
       );
     }
   }
+
+  /// For clipboard copy feedback: suppresses duplicate Toast on Android 13+
+  /// where the OS already displays the system clipboard chip automatically.
+  static Future<void> showClipboardFeedback(
+    BuildContext? context,
+    String message,
+  ) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await _channel.invokeMethod('showClipboardToast', {'message': message});
+        return;
+      } catch (_) {}
+    }
+
+    if (context != null && context.mounted) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.clearSnackBars();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1600),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
 }

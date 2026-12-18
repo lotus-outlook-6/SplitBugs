@@ -12,10 +12,12 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -24,6 +26,18 @@ class MainActivity : FlutterActivity() {
         private const val TOAST_CHANNEL = "com.splitsbug/toast"
         private const val FEEDBACK_CHANNEL = "com.splitsbug/feedback"
         private const val REQUEST_NOTIF_CODE = 1001
+
+        private var activeNotificationChannel: MethodChannel? = null
+
+        fun emitLiveInlineReply(payload: Map<String, Any?>): Boolean {
+            val ch = activeNotificationChannel ?: return false
+            return try {
+                ch.invokeMethod("onInlineReply", payload)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -59,8 +73,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun vibrateMedium() {
-        try {
+    private fun vibrateMedium(): Boolean {
+        return try {
             val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
                 vm?.defaultVibrator
@@ -68,16 +82,23 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-            if (vibrator == null || !vibrator.hasVibrator()) return
+            if (vibrator == null || !vibrator.hasVibrator()) return false
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                // Crisp medium tactile pulse (~22ms at moderate-medium amplitude)
-                vibrator.vibrate(VibrationEffect.createOneShot(22L, 150))
+                val amp = if (vibrator.hasAmplitudeControl()) {
+                    255
+                } else {
+                    VibrationEffect.DEFAULT_AMPLITUDE
+                }
+                vibrator.vibrate(VibrationEffect.createOneShot(55L, amp))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(22L)
+                vibrator.vibrate(55L)
             }
-        } catch (_: Exception) {}
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -87,17 +108,32 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TOAST_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method == "showToast") {
-                    val message = (call.arguments as? Map<*, *>)?.get("message")?.toString() ?: ""
-                    if (message.isNotEmpty()) {
-                        currentToast?.cancel()
-                        currentToast = Toast.makeText(this, message, Toast.LENGTH_SHORT).also {
-                            it.show()
+                when (call.method) {
+                    "showToast" -> {
+                        val message = (call.arguments as? Map<*, *>)?.get("message")?.toString() ?: ""
+                        if (message.isNotEmpty()) {
+                            currentToast?.cancel()
+                            currentToast = Toast.makeText(this, message, Toast.LENGTH_SHORT).also {
+                                it.show()
+                            }
                         }
+                        result.success(true)
                     }
-                    result.success(true)
-                } else {
-                    result.notImplemented()
+                    "showClipboardToast" -> {
+                        // Android 13+ (API 33+) shows a native OS clipboard popup automatically,
+                        // so only show an app Toast on Android < 13 to avoid duplicate "copied" popups.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            val message = (call.arguments as? Map<*, *>)?.get("message")?.toString() ?: ""
+                            if (message.isNotEmpty()) {
+                                currentToast?.cancel()
+                                currentToast = Toast.makeText(this, message, Toast.LENGTH_SHORT).also {
+                                    it.show()
+                                }
+                            }
+                        }
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
                 }
             }
 
@@ -108,19 +144,19 @@ class MainActivity : FlutterActivity() {
                         val args = call.arguments as? Map<*, *>
                         val playSound = args?.get("sound") == true
                         val playHaptic = args?.get("haptic") == true
-                        var playedNative = false
+                        var playedSound = false
+                        var playedHaptic = false
                         if (playSound && tapSoundLoaded && tapSoundId != 0) {
                             soundPool?.play(tapSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
-                            playedNative = true
+                            playedSound = true
                         }
                         if (playHaptic) {
-                            vibrateMedium()
+                            playedHaptic = vibrateMedium()
                         }
-                        result.success(playedNative)
+                        result.success(mapOf("sound" to playedSound, "haptic" to playedHaptic))
                     }
                     "vibrateMedium" -> {
-                        vibrateMedium()
-                        result.success(true)
+                        result.success(vibrateMedium())
                     }
                     else -> result.notImplemented()
                 }
@@ -128,32 +164,70 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PERM_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method == "requestNotificationPermission") {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val granted = ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (granted) {
-                            result.success(true)
-                        } else {
-                            pendingPermissionResult?.success(false)
-                            pendingPermissionResult = result
-                            ActivityCompat.requestPermissions(
+                when (call.method) {
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
                                 this,
-                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                REQUEST_NOTIF_CODE
-                            )
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                result.success(true)
+                            } else {
+                                pendingPermissionResult?.success(false)
+                                pendingPermissionResult = result
+                                ActivityCompat.requestPermissions(
+                                    this,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    REQUEST_NOTIF_CODE
+                                )
+                            }
+                        } else {
+                            result.success(true)
                         }
-                    } else {
-                        result.success(true)
                     }
-                } else {
-                    result.notImplemented()
+                    "getDeviceDiagnostics" -> {
+                        val manufacturer = Build.MANUFACTURER?.trim()?.replaceFirstChar { it.uppercase() } ?: ""
+                        val model = Build.MODEL?.trim() ?: "Android"
+                        val fullModel = if (model.lowercase().startsWith(manufacturer.lowercase())) {
+                            model
+                        } else {
+                            "$manufacturer $model".trim()
+                        }
+                        val isTablet = resources.configuration.smallestScreenWidthDp >= 600
+                        val deviceType = if (isTablet) "Tablet" else "Phone"
+                        val androidVer = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+
+                        val notifEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        val postNotifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED && notifEnabled
+                        } else {
+                            notifEnabled
+                        }
+                        val vibrateGranted = ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.VIBRATE
+                        ) == PackageManager.PERMISSION_GRANTED
+
+                        result.success(
+                            mapOf(
+                                "deviceModel" to fullModel,
+                                "deviceType" to deviceType,
+                                "osVersion" to androidVer,
+                                "notificationsGranted" to postNotifGranted,
+                                "vibrateGranted" to vibrateGranted
+                            )
+                        )
+                    }
+                    else -> result.notImplemented()
                 }
             }
 
         notificationChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIF_CHANNEL).also { ch ->
+            activeNotificationChannel = ch
             ch.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "showNotification" -> {
@@ -219,6 +293,30 @@ class MainActivity : FlutterActivity() {
                         initialNotificationPayload = null
                         result.success(payload)
                     }
+                    "getPendingInlineReplies" -> {
+                        val prefs = getSharedPreferences(
+                            NotificationReplyReceiver.PREFS_NAME,
+                            Context.MODE_PRIVATE
+                        )
+                        val raw = prefs.getString(NotificationReplyReceiver.KEY_QUEUE, "[]") ?: "[]"
+                        prefs.edit().remove(NotificationReplyReceiver.KEY_QUEUE).apply()
+                        val list = mutableListOf<Map<String, Any?>>()
+                        try {
+                            val arr = JSONArray(raw)
+                            for (i in 0 until arr.length()) {
+                                val obj = arr.getJSONObject(i)
+                                list.add(
+                                    mapOf(
+                                        "groupId" to obj.optString("groupId"),
+                                        "groupName" to obj.optString("groupName"),
+                                        "text" to obj.optString("text"),
+                                        "timestampMillis" to obj.optLong("timestampMillis")
+                                    )
+                                )
+                            }
+                        } catch (_: Exception) {}
+                        result.success(list)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -226,6 +324,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        activeNotificationChannel = null
         soundPool?.release()
         soundPool = null
         super.onDestroy()

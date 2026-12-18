@@ -12,9 +12,12 @@ class OsNotificationService {
   static const MethodChannel _channel = MethodChannel('com.splitsbug/notifications');
   static final StreamController<Map<String, dynamic>> _tapStreamController =
       StreamController<Map<String, dynamic>>.broadcast();
+  static final StreamController<Map<String, dynamic>> _replyStreamController =
+      StreamController<Map<String, dynamic>>.broadcast();
   static bool _initialized = false;
 
   static Stream<Map<String, dynamic>> get onNotificationTap => _tapStreamController.stream;
+  static Stream<Map<String, dynamic>> get onInlineReply => _replyStreamController.stream;
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -27,6 +30,11 @@ class OsNotificationService {
         if (args is Map) {
           _tapStreamController.add(Map<String, dynamic>.from(args));
         }
+      } else if (call.method == 'onInlineReply') {
+        final args = call.arguments;
+        if (args is Map) {
+          _replyStreamController.add(Map<String, dynamic>.from(args));
+        }
       }
     });
 
@@ -38,6 +46,20 @@ class OsNotificationService {
         });
       }
     } catch (_) {}
+  }
+
+  static Future<List<Map<String, dynamic>>> drainPendingInlineReplies() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return [];
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>('getPendingInlineReplies');
+      if (raw == null) return [];
+      return raw
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static bool shouldShowOsForType(AppNotificationType type) {

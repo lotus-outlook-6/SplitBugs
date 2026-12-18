@@ -229,7 +229,12 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
         ),
       ),
       body: ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Text('Customize how SplitBugs looks on this device.', style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13.5)),
         const SizedBox(height: 14),

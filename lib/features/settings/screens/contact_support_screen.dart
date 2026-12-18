@@ -14,7 +14,7 @@ class ContactSupportScreen extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: text));
     FeedbackService.lightImpact();
     if (!context.mounted) return;
-    await AndroidToastService.show(context, '$label copied to clipboard');
+    await AndroidToastService.showClipboardFeedback(context, '$label copied');
   }
 
   Future<void> _openDialer(BuildContext context, String phone) async {

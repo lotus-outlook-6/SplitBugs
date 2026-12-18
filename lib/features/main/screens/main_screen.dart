@@ -7,7 +7,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
+import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
 import 'package:splitsbug_app/core/widgets/search_bar_widget.dart';
@@ -75,7 +77,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _closeCreateGroup() {
-    FeedbackService.lightImpact();
     FocusScope.of(context).unfocus();
     setState(() {
       _rotationStartAngle = math.pi / 4;
@@ -107,6 +108,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   late final AnimationController _createGroupController;
   late final Animation<double> _createGroupAnimation;
   StreamSubscription<Map<String, dynamic>>? _osNotifTapSub;
+  StreamSubscription<Map<String, dynamic>>? _inlineReplySub;
   GroupsProvider? _groupsProviderRef;
 
   @override
@@ -158,7 +160,10 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       _groupsProviderRef = context.read<GroupsProvider>();
       _groupsProviderRef?.addListener(_onGroupsChangedForReminders);
       _syncRemindersNow();
+      _importOfflineInlineReplies();
     });
+
+    _inlineReplySub = OsNotificationService.onInlineReply.listen(_applyInlineReplyPayload);
 
     _osNotifTapSub = OsNotificationService.onNotificationTap.listen((payload) {
       if (!mounted) return;
@@ -182,6 +187,39 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     });
   }
 
+  Future<void> _importOfflineInlineReplies() async {
+    final pending = await OsNotificationService.drainPendingInlineReplies();
+    for (final reply in pending) {
+      await _applyInlineReplyPayload(reply);
+    }
+  }
+
+  Future<void> _applyInlineReplyPayload(Map<String, dynamic> payload) async {
+    if (!mounted) return;
+    final groupId = payload['groupId']?.toString() ?? '';
+    final text = payload['text']?.toString().trim() ?? '';
+    if (groupId.isEmpty || text.isEmpty) return;
+
+    final tsMillis = (payload['timestampMillis'] as num?)?.toInt();
+    final timestamp = tsMillis != null && tsMillis > 0
+        ? DateTime.fromMillisecondsSinceEpoch(tsMillis)
+        : DateTime.now();
+
+    final myName = StorageService.getString('user_name');
+    final author = (myName != null && myName.trim().isNotEmpty) ? myName.trim() : 'You';
+
+    final comment = CommentEntry(
+      id: 'reply_${timestamp.microsecondsSinceEpoch}',
+      authorName: author,
+      text: text,
+      timestamp: timestamp,
+    );
+
+    final groupsProvider = context.read<GroupsProvider>();
+    final activityProvider = context.read<ActivityProvider>();
+    await groupsProvider.addComment(groupId, comment, activityProvider);
+  }
+
   void _onGroupsChangedForReminders() {
     _syncRemindersNow(emitInApp: false);
   }
@@ -202,6 +240,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _osNotifTapSub?.cancel();
+    _inlineReplySub?.cancel();
     _groupsProviderRef?.removeListener(_onGroupsChangedForReminders);
     if (_toastEntry?.mounted ?? false) {
       _toastEntry?.remove();
@@ -390,6 +429,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           if (_isNotificationsOpen) {
             _closeNotifications();
           } else if (_isCreatingGroup) {
+            FeedbackService.lightImpact();
             _closeCreateGroup();
           } else if (_isSearching) {
             context.read<GroupsProvider>().clearSearchQuery();

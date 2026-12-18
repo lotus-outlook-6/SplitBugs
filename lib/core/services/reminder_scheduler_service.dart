@@ -130,7 +130,10 @@ class ReminderSchedulerService {
 
       final symbol = CurrencyFormatter.extractSymbol(group.currency);
       final summaryText = userOwes
-          .map((d) => '${CurrencyFormatter.format(d.amount, symbol: symbol)} to ${d.to.replaceAll(' (You)', '')}')
+          .map((d) {
+            final first = d.to.replaceAll('(You)', '').trim().split(RegExp(r'\s+')).first;
+            return '${CurrencyFormatter.format(d.amount, symbol: symbol)} to $first';
+          })
           .join(', ');
 
       final deadlineDay = DateTime(group.endDate!.year, group.endDate!.month, group.endDate!.day);
@@ -140,14 +143,14 @@ class ReminderSchedulerService {
       final String title;
       final String body;
       if (daysLeft > 0) {
-        title = isDev ? 'Settlement Reminder · Developer' : 'Settlement Reminder';
-        body = 'You owe $summaryText in ${group.name} ($daysLeft day${daysLeft == 1 ? '' : 's'} left)';
+        title = 'Payment Reminder';
+        body = 'Pay $summaryText · $daysLeft day${daysLeft == 1 ? '' : 's'} left';
       } else if (daysLeft == 0) {
-        title = isDev ? 'Due Today · Developer' : 'Settlement Due Today';
-        body = 'Final day! You owe $summaryText in ${group.name}';
+        title = 'Due Today';
+        body = 'Pay $summaryText · Final day';
       } else {
-        title = isDev ? 'Overdue Payment Reminder · Developer' : 'Overdue Payment Reminder';
-        body = 'Overdue: You still owe $summaryText in ${group.name}';
+        title = 'Overdue Reminder';
+        body = 'Overdue: Pay $summaryText';
       }
 
       // Emit an immediate in-app reminder once per due cycle if within 10-day window (every 2 days) or overdue

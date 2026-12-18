@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -30,11 +31,26 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
   bool _busy = false;
   late bool _developerModeEnabled;
   final Set<String> _expandedStorageKeys = {};
+  Map<String, dynamic> _deviceDiagnostics = {};
 
   @override
   void initState() {
     super.initState();
     _developerModeEnabled = StorageService.getBool('is_developer_mode') ?? true;
+    _loadDeviceDiagnostics();
+  }
+
+  Future<void> _loadDeviceDiagnostics() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final info = await const MethodChannel('com.splitsbug/permissions')
+          .invokeMethod<Map<dynamic, dynamic>>('getDeviceDiagnostics');
+      if (info != null && mounted) {
+        setState(() {
+          _deviceDiagnostics = Map<String, dynamic>.from(info);
+        });
+      }
+    } catch (_) {}
   }
 
   String get _meDisplay {
@@ -218,6 +234,18 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
     return group;
   }
 
+  String _firstName(String name) {
+    final cleaned = name.replaceAll('(You)', '').trim();
+    if (cleaned.isEmpty) return 'Alex';
+    return cleaned.split(RegExp(r'\s+')).first;
+  }
+
+  String _truncateMsg(String text, {int maxLen = 48}) {
+    final t = text.trim();
+    if (t.length <= maxLen) return t;
+    return '${t.substring(0, maxLen - 3)}...';
+  }
+
   Future<void> _sendSingleTestNotification(AppNotificationType type) async {
     final confirmed = await _confirmAction(
       title: 'Send Test Notification?',
@@ -232,7 +260,7 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       final notifProvider = context.read<NotificationsProvider>();
       final group = await _getOrCreatePersistentTestGroup();
       final symbol = CurrencyFormatter.extractSymbol(group.currency);
-      final peer = group.members.length > 1 ? group.members[1] : 'Alex Mercer';
+      final peer = group.members.length > 1 ? _firstName(group.members[1]) : 'Alex';
       final expense = group.expenses.isNotEmpty ? group.expenses.first : null;
       final comment = group.comments.isNotEmpty ? group.comments.last : null;
 
@@ -242,29 +270,29 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
 
       switch (type) {
         case AppNotificationType.expense:
-          title = 'New Expense in ${group.name}';
+          title = 'New Expense';
           body = expense != null
-              ? '${expense.paidBy} added ${expense.description} (${CurrencyFormatter.format(expense.amount, symbol: symbol)})'
-              : '$peer added Dinner (${CurrencyFormatter.format(640, symbol: symbol)})';
+              ? '${_firstName(expense.paidBy)} added ${_truncateMsg(expense.description, maxLen: 26)} · ${CurrencyFormatter.format(expense.amount, symbol: symbol)}'
+              : '$peer added Dinner · ${CurrencyFormatter.format(640, symbol: symbol)}';
           expenseId = expense?.id;
           break;
         case AppNotificationType.settlement:
           title = 'Payment Settled';
-          body = '$peer paid you ${CurrencyFormatter.format(130, symbol: symbol)} in ${group.name}';
+          body = '$peer paid you ${CurrencyFormatter.format(130, symbol: symbol)}';
           break;
         case AppNotificationType.reminder:
-          title = 'Settlement Reminder';
-          body = 'Reminder: You owe ${CurrencyFormatter.format(250, symbol: symbol)} to $peer in ${group.name}';
+          title = 'Payment Reminder';
+          body = 'Pay ${CurrencyFormatter.format(250, symbol: symbol)} to $peer';
           break;
         case AppNotificationType.invite:
-          title = 'Group Invitation';
-          body = '$peer invited you to join ${group.name}';
+          title = 'Group Invite';
+          body = '$peer invited you to ${group.name}';
           break;
         case AppNotificationType.comment:
-          title = 'New Comment in ${group.name}';
-          body = comment != null
-              ? '${comment.authorName} commented: "${comment.text}"'
-              : '$peer commented: "Check the split!"';
+          title = 'New Comment';
+          final cAuthor = comment != null ? _firstName(comment.authorName) : peer;
+          final cText = comment != null ? comment.text : 'Check the split!';
+          body = '$cAuthor: ${_truncateMsg(cText)}';
           break;
       }
 
@@ -280,7 +308,7 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       FeedbackService.playNotificationChime();
 
       if (!mounted) return;
-      await AndroidToastService.show(context, 'Sent to ${group.name} · Developer');
+      await AndroidToastService.show(context, 'Sent to ${group.name}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -300,16 +328,16 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       final notifProvider = context.read<NotificationsProvider>();
       final group = await _getOrCreatePersistentTestGroup();
       final symbol = CurrencyFormatter.extractSymbol(group.currency);
-      final peer = group.members.length > 1 ? group.members[1] : 'Alex Mercer';
+      final peer = group.members.length > 1 ? _firstName(group.members[1]) : 'Alex';
       final expense = group.expenses.isNotEmpty ? group.expenses.first : null;
       final comment = group.comments.isNotEmpty ? group.comments.last : null;
 
       await notifProvider.pushNotification(
         type: AppNotificationType.expense,
-        title: 'New Expense in ${group.name}',
+        title: 'New Expense',
         body: expense != null
-            ? '${expense.paidBy} added ${expense.description} (${CurrencyFormatter.format(expense.amount, symbol: symbol)})'
-            : '$peer added Lunch (${CurrencyFormatter.format(420, symbol: symbol)})',
+            ? '${_firstName(expense.paidBy)} added ${_truncateMsg(expense.description, maxLen: 26)} · ${CurrencyFormatter.format(expense.amount, symbol: symbol)}'
+            : '$peer added Lunch · ${CurrencyFormatter.format(420, symbol: symbol)}',
         groupId: group.id,
         groupName: group.name,
         expenseId: expense?.id,
@@ -318,33 +346,32 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       await notifProvider.pushNotification(
         type: AppNotificationType.settlement,
         title: 'Payment Settled',
-        body: '$peer paid you ${CurrencyFormatter.format(180, symbol: symbol)} in ${group.name}',
+        body: '$peer paid you ${CurrencyFormatter.format(180, symbol: symbol)}',
         groupId: group.id,
         groupName: group.name,
         isDeveloper: true,
       );
       await notifProvider.pushNotification(
         type: AppNotificationType.reminder,
-        title: 'Settlement Reminder',
-        body: 'Reminder: You owe ${CurrencyFormatter.format(250, symbol: symbol)} to $peer in ${group.name}',
+        title: 'Payment Reminder',
+        body: 'Pay ${CurrencyFormatter.format(250, symbol: symbol)} to $peer',
         groupId: group.id,
         groupName: group.name,
         isDeveloper: true,
       );
       await notifProvider.pushNotification(
         type: AppNotificationType.invite,
-        title: 'Group Invitation',
-        body: '$peer invited you to join ${group.name}',
+        title: 'Group Invite',
+        body: '$peer invited you to ${group.name}',
         groupId: group.id,
         groupName: group.name,
         isDeveloper: true,
       );
       await notifProvider.pushNotification(
         type: AppNotificationType.comment,
-        title: 'New Comment in ${group.name}',
-        body: comment != null
-            ? '${comment.authorName} commented: "${comment.text}"'
-            : '$peer commented: "Check the split!"',
+        title: 'New Comment',
+        body:
+            '${comment != null ? _firstName(comment.authorName) : peer}: ${_truncateMsg(comment?.text ?? "Check the split!")}',
         groupId: group.id,
         groupName: group.name,
         isDeveloper: true,
@@ -486,7 +513,7 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
     await Clipboard.setData(ClipboardData(text: '$key: $value'));
     FeedbackService.mediumImpact();
     if (!mounted) return;
-    await AndroidToastService.show(context, 'Copied to clipboard');
+    await AndroidToastService.showClipboardFeedback(context, 'Copied to clipboard');
   }
 
   @override
@@ -729,11 +756,35 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
             title: 'SYSTEM & DIAGNOSTICS',
             child: Column(
               children: [
+                _MetricRow(
+                  'Device',
+                  _deviceDiagnostics.isNotEmpty
+                      ? '${_deviceDiagnostics['deviceModel']} (${_deviceDiagnostics['deviceType']})'
+                      : (kIsWeb
+                          ? 'Web Browser'
+                          : '${defaultTargetPlatform.name} (${mq.size.shortestSide >= 600 ? 'Tablet' : 'Phone'})'),
+                ),
+                _MetricRow(
+                  'OS Version',
+                  _deviceDiagnostics['osVersion']?.toString() ?? defaultTargetPlatform.name,
+                ),
                 _MetricRow('Viewport (dp)', '${mq.size.width.toStringAsFixed(0)} × ${mq.size.height.toStringAsFixed(0)} dp'),
                 _MetricRow('Screen Resolution', '$physWidth × $physHeight px'),
                 _MetricRow('Pixel Ratio', mq.devicePixelRatio.toStringAsFixed(2)),
                 _MetricRow('Theme Brightness', theme.brightness.name),
                 _MetricRow('Active User', activeUserEmail),
+                _MetricRow(
+                  'Notification Perm',
+                  _deviceDiagnostics.containsKey('notificationsGranted')
+                      ? (_deviceDiagnostics['notificationsGranted'] == true ? 'Granted' : 'Denied')
+                      : 'N/A',
+                ),
+                _MetricRow(
+                  'Vibration Perm',
+                  _deviceDiagnostics.containsKey('vibrateGranted')
+                      ? (_deviceDiagnostics['vibrateGranted'] == true ? 'Granted' : 'Denied')
+                      : 'N/A',
+                ),
                 _MetricRow(
                   'Test Dev Group',
                   activeTestGroup != null

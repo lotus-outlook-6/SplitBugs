@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
 
 object NotificationHelper {
     const val CHANNEL_ID = "splitsbug_alerts"
@@ -189,13 +190,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val displayTitle = if (isDeveloper && groupName != null && groupName.isNotEmpty() && !title.contains("Developer")) {
-            "$title ($groupName · Developer)"
-        } else if (isDeveloper && !title.contains("Developer")) {
-            "$title · Developer"
-        } else {
-            title
-        }
+        val displayTitle = title
 
         val accent = accentColorForType(type)
         val largeIcon = createCategoryLargeIcon(context, type, isDeveloper)
@@ -206,7 +201,6 @@ object NotificationHelper {
             .setLargeIcon(largeIcon)
             .setContentTitle(displayTitle)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setSubText(
                 if (isDeveloper && !groupName.isNullOrEmpty()) "$groupName · Developer"
                 else groupName ?: "SplitBugs"
@@ -214,6 +208,80 @@ object NotificationHelper {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
+
+        // WhatsApp-style inline reply directly from Android notification panel on comments
+        if (type == "comment" && !groupId.isNullOrEmpty()) {
+            val remoteInput = RemoteInput.Builder(NotificationReplyReceiver.KEY_REPLY_TEXT)
+                .setLabel("Reply...")
+                .build()
+            val replyIntent = Intent(context, NotificationReplyReceiver::class.java).apply {
+                action = NotificationReplyReceiver.ACTION_REPLY
+                putExtra("notif_id", id)
+                putExtra("notif_group_id", groupId)
+                putExtra("notif_group_name", groupName ?: "")
+                putExtra("notif_is_dev", isDeveloper)
+            }
+            val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val replyPendingIntent = PendingIntent.getBroadcast(
+                context,
+                id xor 0x4f4f,
+                replyIntent,
+                replyFlags
+            )
+            val replyAction = NotificationCompat.Action.Builder(
+                R.drawable.ic_stat_splitsbug,
+                "Reply",
+                replyPendingIntent
+            )
+                .addRemoteInput(remoteInput)
+                .setAllowGeneratedReplies(true)
+                .build()
+            builder.addAction(replyAction)
+        }
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(id, builder.build())
+    }
+
+    fun showReplyConfirmation(
+        context: Context,
+        id: Int,
+        groupId: String,
+        groupName: String,
+        replyText: String,
+        isDeveloper: Boolean
+    ) {
+        ensureChannel(context)
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("notif_type", "comment")
+            putExtra("notif_title", "New Comment")
+            putExtra("notif_body", "You: $replyText")
+            putExtra("notif_group_id", groupId)
+            putExtra("notif_group_name", groupName)
+            putExtra("notif_is_dev", isDeveloper)
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            id,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_splitsbug)
+            .setColor(accentColorForType("comment"))
+            .setLargeIcon(createCategoryLargeIcon(context, "comment", isDeveloper))
+            .setContentTitle("Reply sent")
+            .setContentText("You: $replyText")
+            .setSubText(if (isDeveloper) "$groupName · Developer" else groupName)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(id, builder.build())

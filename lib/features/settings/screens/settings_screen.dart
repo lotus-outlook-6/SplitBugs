@@ -40,9 +40,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
+  Route<T> _buildSlideRoute<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      transitionDuration: const Duration(milliseconds: 620),
+      reverseTransitionDuration: const Duration(milliseconds: 540),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        // Matches buildAuthTransitionPage used by Contact Support & other settings routes
+        const softCurve = Cubic(0.25, 0.1, 0.25, 1.0);
+        final primaryCurve = CurvedAnimation(
+          parent: animation,
+          curve: softCurve,
+          reverseCurve: softCurve,
+        );
+        final secondaryCurve = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: softCurve,
+          reverseCurve: softCurve,
+        );
+
+        final inSlide = Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(primaryCurve);
+
+        final outSlide = Tween<Offset>(
+          begin: Offset.zero,
+          end: const Offset(-0.25, 0.0),
+        ).animate(secondaryCurve);
+
+        return SlideTransition(
+          position: outSlide,
+          child: AnimatedBuilder(
+            animation: secondaryCurve,
+            builder: (context, staticChild) {
+              final dimVal = secondaryCurve.value;
+              return Stack(
+                children: [
+                  staticChild!,
+                  if (dimVal > 0.001)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.10 * dimVal),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+            child: SlideTransition(
+              position: inSlide,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 32,
+                      spreadRadius: 0,
+                      offset: const Offset(-5, 0),
+                    ),
+                  ],
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _openDeveloperHub() async {
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => const DebugMenuScreen()),
+      _buildSlideRoute(const DebugMenuScreen()),
     );
     if (!mounted) return;
     setState(() {
@@ -89,13 +160,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _openSoundAndHapticsScreen() {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => const SoundHapticsScreen()),
+      _buildSlideRoute(const SoundHapticsScreen()),
     );
   }
 
   void _openLegalScreen(LegalDocumentType type) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => AboutLegalScreen(type: type)),
+      _buildSlideRoute(AboutLegalScreen(type: type)),
     );
   }
 

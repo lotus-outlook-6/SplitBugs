@@ -608,6 +608,8 @@ class NotificationsScreen extends StatelessWidget {
                                           Expanded(
                                             child: Text(
                                               item.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w600,
@@ -664,6 +666,8 @@ class NotificationsScreen extends StatelessWidget {
                                       const SizedBox(height: 4),
                                       Text(
                                         item.body,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 13,
                                           color: secondaryTextColor,

@@ -550,7 +550,12 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
               
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    24,
+                    24,
+                    24 + MediaQuery.paddingOf(context).bottom + 16,
+                  ),
                   children: [
                     if (group.type == 'Developer') ...[
                       Container(
