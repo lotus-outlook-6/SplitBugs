@@ -46,3 +46,14 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets, signing keys, and release packages (never upload to GitHub)
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+*.apk
+*.aab
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

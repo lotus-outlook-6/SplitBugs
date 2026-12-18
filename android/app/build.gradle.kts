@@ -47,3 +47,24 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+afterEvaluate {
+    val vName = android.defaultConfig.versionName ?: "1.0.0"
+    tasks.matching {
+        it.name == "assembleRelease" || it.name == "assembleDebug" || it.name == "assembleProfile"
+    }.configureEach {
+        doLast {
+            val flutterApkDir = layout.buildDirectory.dir("outputs/flutter-apk").get().asFile
+            if (flutterApkDir.exists()) {
+                flutterApkDir.listFiles { f ->
+                    f.isFile && f.name.startsWith("app-") && f.name.endsWith(".apk")
+                }?.forEach { apk ->
+                    val suffix = apk.name.removePrefix("app-")
+                    val taggedFile = file("${flutterApkDir.absolutePath}/splitsbug-v$vName-$suffix")
+                    apk.copyTo(taggedFile, overwrite = true)
+                    println("✓ Named APK generated: ${taggedFile.absolutePath}")
+                }
+            }
+        }
+    }
+}
