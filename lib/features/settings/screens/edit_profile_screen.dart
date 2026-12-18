@@ -81,6 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _selectDate(BuildContext context) async {
+    FeedbackService.lightImpact();
     final today = DateTime.now();
     
     DateTime initial = today;
@@ -112,6 +113,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       },
     );
     if (picked != null) {
+      FeedbackService.selectionClick();
       final formatted = "${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}";
       setState(() {
         _dobController.text = formatted;

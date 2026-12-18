@@ -539,9 +539,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
               child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.of(context).size.width < 600 ? 16 : 24,
-                  vertical: MediaQuery.of(context).size.width < 600 ? 20 : 32,
+                padding: EdgeInsets.fromLTRB(
+                  MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                  MediaQuery.of(context).size.width < 600 ? 20 : 32,
+                  MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                  (MediaQuery.of(context).size.width < 600 ? 20.0 : 32.0) +
+                      MediaQuery.of(context).padding.bottom +
+                      24.0,
                 ),
                 children: [
                   // Change Password Card

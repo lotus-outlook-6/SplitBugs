@@ -83,12 +83,20 @@ class FeedbackService {
 
   static void _triggerLightHaptic() {
     if (!isHapticsEnabled) return;
-    HapticFeedback.lightImpact();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      HapticFeedback.vibrate();
+    } else {
+      HapticFeedback.lightImpact();
+    }
   }
 
   static void _triggerMediumHaptic() {
     if (!isHapticsEnabled) return;
-    HapticFeedback.mediumImpact();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      HapticFeedback.vibrate();
+    } else {
+      HapticFeedback.mediumImpact();
+    }
   }
 
   static void lightImpact() {
@@ -99,7 +107,11 @@ class FeedbackService {
   static void selectionClick() {
     playTapSound();
     if (!isHapticsEnabled) return;
-    HapticFeedback.selectionClick();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      HapticFeedback.vibrate();
+    } else {
+      HapticFeedback.selectionClick();
+    }
   }
 
   static void mediumImpact() {

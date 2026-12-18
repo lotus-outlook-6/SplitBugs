@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -278,6 +279,14 @@ class _SignupScreenState extends State<SignupScreen>
     FocusScope.of(context).unfocus();
     TextInput.finishAutofillContext(shouldSave: true);
 
+    // Request Android 13+ notification permission right after signup
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await const MethodChannel('com.splitsbug/permissions')
+            .invokeMethod<bool>('requestNotificationPermission');
+      } catch (_) {}
+    }
+
     // Navigate back to login (clean fields, no auto-insert for 1st time)
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -465,6 +474,7 @@ class _SignupScreenState extends State<SignupScreen>
                                   ),
                                 ),
                                 onTap: () {
+                                  FeedbackService.selectionClick();
                                   setState(() => _selectedCountryCode = country['code']!);
                                   Navigator.pop(context);
                                 },
@@ -796,6 +806,7 @@ class _SignupScreenState extends State<SignupScreen>
                                         size: 20,
                                       ),
                                       onPressed: () async {
+                                        FeedbackService.lightImpact();
                                         final today = DateTime.now();
                                         
                                         DateTime initial = today;
@@ -814,6 +825,7 @@ class _SignupScreenState extends State<SignupScreen>
                                           lastDate: today,
                                         );
                                         if (date != null) {
+                                          FeedbackService.selectionClick();
                                           setState(() {
                                             _dobController.text =
                                                 "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
@@ -825,6 +837,7 @@ class _SignupScreenState extends State<SignupScreen>
                                   readOnly: true, // Prevent manual typing since we have a picker
                                   autofillHints: const [AutofillHints.birthday],
                                   onTap: () async {
+                                    FeedbackService.lightImpact();
                                     final today = DateTime.now();
                                     
                                     DateTime initial = today;
@@ -843,6 +856,7 @@ class _SignupScreenState extends State<SignupScreen>
                                       lastDate: today,
                                     );
                                     if (date != null) {
+                                      FeedbackService.selectionClick();
                                       setState(() {
                                         _dobController.text =
                                             "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
@@ -873,7 +887,10 @@ class _SignupScreenState extends State<SignupScreen>
                                     prefixIcon: MouseRegion(
                                       cursor: SystemMouseCursors.click,
                                       child: InkWell(
-                                        onTap: () => _showCountryPicker(context),
+                                        onTap: () {
+                                          FeedbackService.lightImpact();
+                                          _showCountryPicker(context);
+                                        },
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12.0,
