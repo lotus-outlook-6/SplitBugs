@@ -7,6 +7,7 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final VoidCallback? onClose;
@@ -434,6 +435,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       StorageService.setString('user_dob', _dobController.text);
                       StorageService.setString('user_pfp_base64', _pfpBase64);
                       StorageService.setString('user_pfp_color', _themeColor);
+                      UserAccountService.syncActiveUserProfile();
                     }
                     
                     final messenger = ScaffoldMessenger.of(context);

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
+import 'package:splitsbug_app/core/services/os_notification_service.dart';
+import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
@@ -103,6 +106,8 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   late final AnimationController _notifMorphController;
   late final AnimationController _createGroupController;
   late final Animation<double> _createGroupAnimation;
+  StreamSubscription<Map<String, dynamic>>? _osNotifTapSub;
+  GroupsProvider? _groupsProviderRef;
 
   @override
   void initState() {
@@ -147,12 +152,57 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       curve: Curves.fastOutSlowIn,
       reverseCurve: Curves.easeInCubic,
     );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _groupsProviderRef = context.read<GroupsProvider>();
+      _groupsProviderRef?.addListener(_onGroupsChangedForReminders);
+      _syncRemindersNow();
+    });
+
+    _osNotifTapSub = OsNotificationService.onNotificationTap.listen((payload) {
+      if (!mounted) return;
+      final typeName = payload['type']?.toString() ?? 'expense';
+      final type = AppNotificationType.values.firstWhere(
+        (t) => t.name == typeName,
+        orElse: () => AppNotificationType.expense,
+      );
+      final notif = AppNotification(
+        id: 'os_${DateTime.now().millisecondsSinceEpoch}',
+        type: type,
+        title: payload['title']?.toString() ?? 'SplitBugs',
+        body: payload['body']?.toString() ?? '',
+        timestamp: DateTime.now(),
+        groupId: payload['groupId']?.toString(),
+        groupName: payload['groupName']?.toString(),
+        expenseId: payload['expenseId']?.toString(),
+        isDeveloper: payload['isDeveloper'] == true,
+      );
+      NotificationsScreen.handleNotificationAction(context, notif);
+    });
+  }
+
+  void _onGroupsChangedForReminders() {
+    _syncRemindersNow(emitInApp: false);
+  }
+
+  void _syncRemindersNow({bool emitInApp = true}) {
+    if (!mounted) return;
+    final groups = context.read<GroupsProvider>().groups;
+    final notifProvider = context.read<NotificationsProvider>();
+    ReminderSchedulerService.syncReminders(
+      groups,
+      notifProvider,
+      emitImmediateInAppIfDueToday: emitInApp,
+    );
   }
 
   OverlayEntry? _toastEntry;
 
   @override
   void dispose() {
+    _osNotifTapSub?.cancel();
+    _groupsProviderRef?.removeListener(_onGroupsChangedForReminders);
     if (_toastEntry?.mounted ?? false) {
       _toastEntry?.remove();
     }

@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
 
 class ActivityProvider extends ChangeNotifier {
-  final String _storageKey = 'global_activity';
+  String get _storageKey => UserAccountService.scopedKey('global_activity');
   List<ActivityEntry> _activities = [];
   String _searchQuery = '';
 
@@ -65,6 +66,12 @@ class ActivityProvider extends ChangeNotifier {
   }
 
   ActivityProvider() {
+    _loadActivities();
+  }
+
+  Future<void> reloadForCurrentUser() async {
+    _searchQuery = '';
+    _activities = [];
     _loadActivities();
   }
 
@@ -143,6 +150,13 @@ class ActivityProvider extends ChangeNotifier {
   Future<void> refreshActivities() async {
     _loadActivities();
     _activities.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    notifyListeners();
+  }
+
+  void removeActivitiesByGroupIds(Set<String> groupIds) {
+    if (groupIds.isEmpty) return;
+    _activities.removeWhere((a) => groupIds.contains(a.groupId));
+    _saveActivities();
     notifyListeners();
   }
 

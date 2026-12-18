@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -102,6 +104,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     setState(() => _isUpdatingPassword = true);
 
     await StorageService.setString('user_password', newPassword);
+    await UserAccountService.syncActiveUserProfile();
 
     _currentPasswordController.clear();
     _newPasswordController.clear();
@@ -423,12 +426,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
                                       Navigator.pop(dialogContext);
 
-                                      // Wipe all stored user data locally
-                                      await StorageService.clear();
+                                      // Wipe ONLY this user's stored profile and scoped records
+                                      await UserAccountService.deleteActiveUserCompletely();
 
                                       if (context.mounted) {
                                         context.read<GroupsProvider>().clearAllData();
                                         context.read<ActivityProvider>().clearAllData();
+                                        await context.read<NotificationsProvider>().clearAll();
                                       }
 
                                       MainScreen.hasFinishedInitialSplash = false;
@@ -673,39 +677,6 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         ),
                       );
                     },
-                  ),
-
-                  // Export Account Data Card
-                  _buildCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Export Account Data', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Download a complete Excel archive of your personal profile, group memberships, and expense history.',
-                          style: TextStyle(fontSize: 13, color: secondaryText, height: 1.4),
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.file_download_outlined, size: 20),
-                            label: const Text('Go to Data Export', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.colorScheme.onSurface,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              side: BorderSide(color: theme.dividerColor),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            onPressed: () {
-                              FeedbackService.lightImpact();
-                              context.go('/settings/security/export-data');
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
 
                   // Danger Zone Card

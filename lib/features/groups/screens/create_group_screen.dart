@@ -9,6 +9,7 @@ import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 
@@ -85,6 +86,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
       }
     } else {
       _groupId = DateTime.now().millisecondsSinceEpoch.toString();
+      _selectedCurrency = CurrencyFormatter.defaultCurrencyLabelForUser();
       final myName = StorageService.getString('user_name');
       final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';
       _members.add('$displayName (You)');
@@ -497,6 +499,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                   height: 56,
                   child: TextField(
                     controller: _groupNameController,
+                    readOnly: widget.existingGroup?.type == 'Developer',
                     maxLength: 255,
                     maxLengthEnforcement: MaxLengthEnforcement.enforced,
                     inputFormatters: [
@@ -530,10 +533,32 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         ),
         const SizedBox(height: 28),
 
-        // Type Section
+        // Type Section (hidden options for Developer groups)
         _buildStaggeredItem(
           1,
-          Column(
+          widget.existingGroup?.type == 'Developer'
+              ? Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.brandColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.brandColor.withValues(alpha: 0.3)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.code_rounded, color: AppTheme.brandColor, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'This is a developer generated group. Type, members, name, and deadline date are locked.',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.brandColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Type', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
@@ -583,11 +608,14 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
             Text('Add trip dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface)),
             Switch(
               value: _isTripDatesEnabled,
-              onChanged: (value) {
-                setState(() {
-                  _isTripDatesEnabled = value;
-                });
-              },
+              onChanged: widget.existingGroup?.type == 'Developer'
+                  ? null
+                  : (value) {
+                      FeedbackService.selectionClick();
+                      setState(() {
+                        _isTripDatesEnabled = value;
+                      });
+                    },
               activeThumbColor: Colors.white,
               activeTrackColor: AppTheme.brandColor,
               inactiveThumbColor: Colors.white,
@@ -617,7 +645,12 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                         children: [
                           Expanded(
                             child: InkWell(
-                                onTap: () => _selectDate(context, true),
+                                onTap: widget.existingGroup?.type == 'Developer'
+                                    ? null
+                                    : () {
+                                        FeedbackService.lightImpact();
+                                        _selectDate(context, true);
+                                      },
                                 borderRadius: BorderRadius.circular(12),
                                 child: IgnorePointer(
                                   child: TextField(
@@ -652,7 +685,12 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                           const SizedBox(width: 16),
                           Expanded(
                             child: InkWell(
-                                onTap: () => _selectDate(context, false),
+                                onTap: widget.existingGroup?.type == 'Developer'
+                                    ? null
+                                    : () {
+                                        FeedbackService.lightImpact();
+                                        _selectDate(context, false);
+                                      },
                                 borderRadius: BorderRadius.circular(12),
                                 child: IgnorePointer(
                                   child: TextField(

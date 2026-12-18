@@ -72,6 +72,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
         return Icon(Icons.home_outlined, color: color, size: size);
       case 'Couple':
         return Icon(Icons.favorite_border, color: color, size: size);
+      case 'Developer':
+        return Icon(Icons.code_rounded, color: color, size: size);
       case 'Other':
         return Icon(Icons.list, color: color, size: size);
       case 'Trip':

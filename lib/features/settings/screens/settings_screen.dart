@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/android_toast_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/features/settings/screens/about_legal_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/debug_menu_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/sound_haptics_screen.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
@@ -21,35 +24,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _pfpBase64 = '';
   String _themeColor = '';
   int _versionTapCount = 0;
-  DateTime? _lastVersionTap;
+  Timer? _versionResetTimer;
+  bool _isDeveloperMode = false;
 
   @override
   void initState() {
     super.initState();
+    _isDeveloperMode = StorageService.getBool('is_developer_mode') ?? false;
     _loadUserProfile();
   }
 
-  void _handleVersionTap() {
-    final now = DateTime.now();
-    if (_lastVersionTap == null || now.difference(_lastVersionTap!).inSeconds > 2) {
-      _versionTapCount = 1;
-    } else {
-      _versionTapCount++;
-    }
-    _lastVersionTap = now;
+  @override
+  void dispose() {
+    _versionResetTimer?.cancel();
+    super.dispose();
+  }
 
-    if (_versionTapCount >= 5) {
-      _versionTapCount = 0;
-      FeedbackService.mediumImpact();
-      Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => const DebugMenuScreen()),
-      );
+  Future<void> _openDeveloperHub() async {
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => const DebugMenuScreen()),
+    );
+    if (!mounted) return;
+    setState(() {
+      _isDeveloperMode = StorageService.getBool('is_developer_mode') ?? false;
+    });
+  }
+
+  Future<void> _handleVersionTap() async {
+    if (_isDeveloperMode) {
+      FeedbackService.selectionClick();
+      await AndroidToastService.show(context, 'You are already a developer');
+      return;
     }
+
+    _versionTapCount++;
+    _versionResetTimer?.cancel();
+    _versionResetTimer = Timer(const Duration(milliseconds: 1600), () {
+      _versionTapCount = 0;
+    });
+    FeedbackService.selectionClick();
+
+    // Sequence: 5 -> 4 -> 3 -> 2 -> 1 -> "You are a developer now!"
+    final remaining = 6 - _versionTapCount;
+    if (remaining > 0) {
+      final word = remaining == 1 ? 'time' : 'times';
+      await AndroidToastService.show(
+        context,
+        'Press $remaining more $word to become a developer',
+      );
+      return;
+    }
+
+    _versionResetTimer?.cancel();
+    _versionTapCount = 0;
+    await StorageService.setBool('is_developer_mode', true);
+    if (!mounted) return;
+    setState(() {
+      _isDeveloperMode = true;
+    });
+    await AndroidToastService.show(context, 'You are a developer now!');
+    FeedbackService.mediumImpact();
+    await _openDeveloperHub();
   }
 
   void _openSoundAndHapticsScreen() {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(builder: (_) => const SoundHapticsScreen()),
+    );
+  }
+
+  void _openLegalScreen(LegalDocumentType type) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => AboutLegalScreen(type: type)),
     );
   }
 
@@ -179,6 +225,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         const SizedBox(height: 32),
 
+        // Legal & About Section
+        _buildSectionHeader(context, 'LEGAL & ABOUT'),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: divider),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Column(
+              children: [
+                _buildSettingsTile(
+                  context,
+                  Icons.privacy_tip_outlined,
+                  'Privacy Policy',
+                  onTap: () => _openLegalScreen(LegalDocumentType.privacyPolicy),
+                ),
+                Divider(height: 1, thickness: 1, color: divider),
+                _buildSettingsTile(
+                  context,
+                  Icons.description_outlined,
+                  'Terms of Service',
+                  onTap: () => _openLegalScreen(LegalDocumentType.termsOfService),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  child: _isDeveloperMode
+                      ? Column(
+                          children: [
+                            Divider(height: 1, thickness: 1, color: divider),
+                            _buildSettingsTile(
+                              context,
+                              Icons.developer_mode_outlined,
+                              'Developer Hub',
+                              onTap: _openDeveloperHub,
+                            ),
+                          ],
+                        )
+                      : const SizedBox(width: double.infinity, height: 0),
+                ),
+                Divider(height: 1, thickness: 1, color: divider),
+                _buildSettingsTile(
+                  context,
+                  Icons.info_outline,
+                  'App Info & Changelog',
+                  onTap: () => _openLegalScreen(LegalDocumentType.appInfoChangelog),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 32),
+
         // Log Out Button
         OutlinedButton(
           onPressed: () async {
@@ -229,11 +330,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Privacy Policy',
-              style: TextStyle(color: AppTheme.brandColor, fontSize: 14, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 12),
             GestureDetector(

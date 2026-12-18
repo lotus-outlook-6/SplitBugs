@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 
 enum AppNotificationType {
   expense,
@@ -18,7 +20,9 @@ class AppNotification {
   final DateTime timestamp;
   final bool isRead;
   final String? groupId;
+  final String? groupName;
   final String? expenseId;
+  final bool isDeveloper;
 
   const AppNotification({
     required this.id,
@@ -28,7 +32,9 @@ class AppNotification {
     required this.timestamp,
     this.isRead = false,
     this.groupId,
+    this.groupName,
     this.expenseId,
+    this.isDeveloper = false,
   });
 
   AppNotification copyWith({bool? isRead}) {
@@ -40,7 +46,9 @@ class AppNotification {
       timestamp: timestamp,
       isRead: isRead ?? this.isRead,
       groupId: groupId,
+      groupName: groupName,
       expenseId: expenseId,
+      isDeveloper: isDeveloper,
     );
   }
 
@@ -52,7 +60,9 @@ class AppNotification {
         'timestamp': timestamp.toIso8601String(),
         'isRead': isRead,
         if (groupId != null) 'groupId': groupId,
+        if (groupName != null) 'groupName': groupName,
         if (expenseId != null) 'expenseId': expenseId,
+        if (isDeveloper) 'isDeveloper': isDeveloper,
       };
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
@@ -69,13 +79,15 @@ class AppNotification {
       timestamp: DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now(),
       isRead: json['isRead'] == true,
       groupId: json['groupId']?.toString(),
+      groupName: json['groupName']?.toString(),
       expenseId: json['expenseId']?.toString(),
+      isDeveloper: json['isDeveloper'] == true,
     );
   }
 }
 
 class NotificationsProvider extends ChangeNotifier {
-  static const String _storageKey = 'in_app_notifications';
+  static String get _storageKey => UserAccountService.scopedKey('in_app_notifications');
   List<AppNotification> _notifications = [];
 
   List<AppNotification> get notifications => _notifications;
@@ -83,6 +95,12 @@ class NotificationsProvider extends ChangeNotifier {
 
   NotificationsProvider() {
     _loadNotifications();
+  }
+
+  Future<void> reloadForCurrentUser() async {
+    _notifications = [];
+    _loadNotifications();
+    notifyListeners();
   }
 
   void _loadNotifications() {
@@ -93,6 +111,8 @@ class NotificationsProvider extends ChangeNotifier {
         _notifications = decoded
             .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+      } else {
+        _notifications = [];
       }
     } catch (_) {
       _notifications = [];
@@ -113,7 +133,10 @@ class NotificationsProvider extends ChangeNotifier {
     required String title,
     required String body,
     String? groupId,
+    String? groupName,
     String? expenseId,
+    bool isDeveloper = false,
+    bool notifyOs = true,
   }) async {
     final item = AppNotification(
       id: '${DateTime.now().microsecondsSinceEpoch}_${type.name}',
@@ -122,11 +145,24 @@ class NotificationsProvider extends ChangeNotifier {
       body: body,
       timestamp: DateTime.now(),
       groupId: groupId,
+      groupName: groupName,
       expenseId: expenseId,
+      isDeveloper: isDeveloper,
     );
     _notifications.insert(0, item);
     notifyListeners();
     await _saveNotifications();
+    if (notifyOs) {
+      await OsNotificationService.showNotification(
+        type: type,
+        title: title,
+        body: body,
+        groupId: groupId,
+        groupName: groupName,
+        expenseId: expenseId,
+        isDeveloper: isDeveloper,
+      );
+    }
   }
 
   Future<void> markAsRead(String id) async {
@@ -146,6 +182,14 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<void> dismissNotification(String id) async {
     _notifications.removeWhere((n) => n.id == id);
+    notifyListeners();
+    await _saveNotifications();
+  }
+
+  Future<void> removeDeveloperNotifications(Set<String> groupIds) async {
+    _notifications.removeWhere(
+      (n) => n.isDeveloper || (n.groupId != null && groupIds.contains(n.groupId)),
+    );
     notifyListeners();
     await _saveNotifications();
   }

@@ -174,11 +174,18 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
       );
     }
 
+    if (group.type == 'Developer') {
+      return avatarBox;
+    }
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _showGroupPhotoSheet(group, groupsProvider),
+        onTap: () {
+          FeedbackService.lightImpact();
+          _showGroupPhotoSheet(group, groupsProvider);
+        },
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -222,6 +229,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         break;
       case 'Couple':
         iconData = Icons.favorite_border;
+        break;
+      case 'Developer':
+        iconData = Icons.code_rounded;
         break;
       case 'Other':
         iconData = Icons.list;
@@ -509,29 +519,31 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         ),
                       ),
                     ),
-                    InkWell(
-                      onTap: () {
-                        SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/edit'));
-                        Navigator.push(context, MaterialPageRoute(
-                          builder: (context) => CreateGroupScreen(
-                            existingGroup: group,
-                            onClose: () => Navigator.pop(context),
+                    if (group.type != 'Developer')
+                      InkWell(
+                        onTap: () {
+                          FeedbackService.lightImpact();
+                          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/edit'));
+                          Navigator.push(context, MaterialPageRoute(
+                            builder: (context) => CreateGroupScreen(
+                              existingGroup: group,
+                              onClose: () => Navigator.pop(context),
+                            ),
+                            settings: RouteSettings(name: '/groups/${group.id}/edit'),
+                          )).then((_) {
+                            SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
                           ),
-                          settings: RouteSettings(name: '/groups/${group.id}/edit'),
-                        )).then((_) {
-                          SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/settings'));
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
+                          child: const Icon(Icons.edit_outlined, color: Colors.white, size: 20),
                         ),
-                        child: const Icon(Icons.edit_outlined, color: Colors.white, size: 20),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -540,6 +552,50 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
+                    if (group.type == 'Developer') ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.brandColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppTheme.brandColor.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.code_rounded, color: AppTheme.brandColor, size: 20),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Developer Generated Group',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.brandColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'This is a developer generated group. Name, type, members, and deadline date are locked.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Theme.of(context).textTheme.bodySmall?.color,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const Text(
                       'GROUP MEMBERS',
                       style: TextStyle(
@@ -550,28 +606,32 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    InkWell(
-                      onTap: () => _showManageMembersDialog(context, group, groupsProvider),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                        child: Row(
-                          children: [
-                            Icon(Icons.person_add_outlined, color: Theme.of(context).colorScheme.onSurface),
-                            const SizedBox(width: 16),
-                            Text(
-                              'Add more members',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontWeight: FontWeight.w500,
+                    if (group.type != 'Developer')
+                      InkWell(
+                        onTap: () {
+                          FeedbackService.lightImpact();
+                          _showManageMembersDialog(context, group, groupsProvider);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                          child: Row(
+                            children: [
+                              Icon(Icons.person_add_outlined, color: Theme.of(context).colorScheme.onSurface),
+                              const SizedBox(width: 16),
+                              Text(
+                                'Add more members',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                    if (group.type != 'Developer') const SizedBox(height: 16),
                     
                     // List of members
                     ...group.sortedMembers.take(5).toList().asMap().entries.map((entry) {
@@ -648,7 +708,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                   ),
                                 ],
                               ),
-                              if (member != group.members[0]) ...[
+                              if (member != group.members[0] && group.type != 'Developer') ...[
                                 const SizedBox(width: 8),
                                 IconButton(
                                   icon: Icon(Icons.more_vert, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),

@@ -4,11 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/core/utils/email_utils.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 
 class SignupScreen extends StatefulWidget {
   final bool animateLogo;
@@ -263,12 +268,20 @@ class _SignupScreenState extends State<SignupScreen>
       return;
     }
 
-    // Save to local storage
-    await StorageService.setString('user_name', name);
-    await StorageService.setString('user_email', email);
-    await StorageService.setString('user_dob', dob);
-    await StorageService.setString('user_phone', '$_selectedCountryCode $phone');
-    await StorageService.setString('user_password', _passwordController.text);
+    // Save per-user account record & reset active user scope cleanly
+    await UserAccountService.registerUser(
+      name: name,
+      email: email,
+      dob: dob,
+      phone: '$_selectedCountryCode $phone',
+      password: _passwordController.text,
+    );
+
+    if (mounted) {
+      await context.read<GroupsProvider>().reloadForCurrentUser();
+      await context.read<ActivityProvider>().reloadForCurrentUser();
+      await context.read<NotificationsProvider>().reloadForCurrentUser();
+    }
 
     // Reset login states so 1st time login does NOT auto-insert email or password
     await StorageService.setBool('is_logged_in', false);

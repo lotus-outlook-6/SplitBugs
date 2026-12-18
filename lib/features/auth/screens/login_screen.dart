@@ -3,12 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
+import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
+import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool animateLogo;
@@ -147,10 +152,14 @@ class _LoginScreenState extends State<LoginScreen>
       return;
     }
 
-    final savedEmail = StorageService.getString('user_email');
-    final savedPassword = StorageService.getString('user_password');
+    final ok = await UserAccountService.authenticateAndActivate(email, password);
 
-    if (savedEmail == email && savedPassword == password) {
+    if (ok) {
+      if (mounted) {
+        await context.read<GroupsProvider>().reloadForCurrentUser();
+        await context.read<ActivityProvider>().reloadForCurrentUser();
+        await context.read<NotificationsProvider>().reloadForCurrentUser();
+      }
       // Persist auth session so quitting from recent apps never logs the user out
       await StorageService.setBool('is_logged_in', true);
       await StorageService.setBool('has_logged_in_once', true);

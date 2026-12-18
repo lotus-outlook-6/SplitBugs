@@ -57,13 +57,8 @@ class _SoundHapticsScreenState extends State<SoundHapticsScreen> {
         scrolledUnderElevation: 0,
         leadingWidth: 68,
         leading: Padding(
-          padding: const EdgeInsets.only(left: 20, top: 8, bottom: 8),
-          child: InkWell(
-            onTap: () {
-              FeedbackService.lightImpact();
-              Navigator.of(context).pop();
-            },
-            borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.only(left: 20),
+          child: Center(
             child: Container(
               width: 40,
               height: 40,
@@ -72,7 +67,18 @@ class _SoundHapticsScreenState extends State<SoundHapticsScreen> {
                 color: theme.cardColor,
                 border: Border.all(color: theme.dividerColor),
               ),
-              child: Icon(Icons.arrow_back, color: onSurface, size: 20),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    FeedbackService.lightImpact();
+                    Navigator.of(context).pop();
+                  },
+                  child: Icon(Icons.arrow_back, color: onSurface, size: 20),
+                ),
+              ),
             ),
           ),
         ),

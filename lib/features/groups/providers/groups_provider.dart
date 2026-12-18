@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -8,7 +9,8 @@ import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 
 class GroupsProvider with ChangeNotifier {
-  static const String _groupsKey = 'saved_groups';
+  static String get _groupsKey => UserAccountService.scopedKey('saved_groups');
+  static String get _activityKey => UserAccountService.scopedKey('global_activity');
   List<GroupModel> _groups = [];
   String _searchQuery = '';
 
@@ -89,6 +91,13 @@ class GroupsProvider with ChangeNotifier {
     _loadGroups();
   }
 
+  Future<void> reloadForCurrentUser() async {
+    _searchQuery = '';
+    _groups = [];
+    _loadGroups();
+    notifyListeners();
+  }
+
   void _loadGroups() {
     final List<dynamic>? storedGroups = StorageService.getList(_groupsKey);
     if (storedGroups != null) {
@@ -96,8 +105,8 @@ class GroupsProvider with ChangeNotifier {
           .map((e) => GroupModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
-      // Check global_activity to hydrate any recent activity timestamps for groups
-      final String? activitiesJson = StorageService.getString('global_activity');
+      // Check scoped activity to hydrate any recent activity timestamps for groups
+      final String? activitiesJson = StorageService.getString(_activityKey);
       if (activitiesJson != null) {
         try {
           final List<dynamic> decoded = jsonDecode(activitiesJson);
@@ -143,7 +152,7 @@ class GroupsProvider with ChangeNotifier {
             for (final entry in migratedIds.entries) {
               updatedJson = updatedJson.replaceAll('"${entry.key}"', '"${entry.value}"');
             }
-            StorageService.setString('global_activity', updatedJson);
+            StorageService.setString(_activityKey, updatedJson);
           } catch (_) {}
         }
       }
@@ -272,6 +281,19 @@ class GroupsProvider with ChangeNotifier {
       notifyListeners();
       await _saveGroups();
     }
+  }
+
+  Future<Set<String>> removeDeveloperGroups() async {
+    final removedIds = _groups
+        .where((g) => g.type == 'Developer')
+        .map((g) => g.id)
+        .toSet();
+    if (removedIds.isNotEmpty) {
+      _groups.removeWhere((g) => removedIds.contains(g.id));
+      notifyListeners();
+      await _saveGroups();
+    }
+    return removedIds;
   }
 
   void clearAllData() {

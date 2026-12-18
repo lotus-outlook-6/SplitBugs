@@ -1,17 +1,23 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/android_toast_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
+import 'package:splitsbug_app/core/services/os_notification_service.dart';
+import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
-import 'package:splitsbug_app/features/groups/models/expense_category.dart';
-import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
+import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
+import 'package:splitsbug_app/features/settings/data/dev_dummy_pool.dart';
 
-/// Hidden developer & diagnostics screen triggered via 5 taps on app version.
 class DebugMenuScreen extends StatefulWidget {
   const DebugMenuScreen({super.key});
 
@@ -20,418 +26,863 @@ class DebugMenuScreen extends StatefulWidget {
 }
 
 class _DebugMenuScreenState extends State<DebugMenuScreen> {
-  String _filter = '';
+  String _searchKey = '';
+  bool _busy = false;
+  late bool _developerModeEnabled;
+  final Set<String> _expandedStorageKeys = {};
 
-  Future<void> _sendTestNotification(
-    AppNotificationType type,
-    String title,
-    String body,
-  ) async {
-    final notifProvider = context.read<NotificationsProvider>();
-    final groups = context.read<GroupsProvider>().groups;
-    final sampleGroup = groups.isNotEmpty ? groups.first : null;
-    final sampleExpenseId = (sampleGroup != null && sampleGroup.expenses.isNotEmpty)
-        ? sampleGroup.expenses.first.id
-        : null;
-    await notifProvider.pushNotification(
-      type: type,
-      title: title,
-      body: body,
-      groupId: sampleGroup?.id,
-      expenseId: type == AppNotificationType.expense ? sampleExpenseId : null,
-    );
-    FeedbackService.playNotificationChime();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$title — $body'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _developerModeEnabled = StorageService.getBool('is_developer_mode') ?? true;
   }
 
-  Future<void> _sendAllTestNotifications() async {
-    final notifProvider = context.read<NotificationsProvider>();
-    final groups = context.read<GroupsProvider>().groups;
-    final sampleGroup = groups.isNotEmpty ? groups.first : null;
-    final sampleExpenseId = (sampleGroup != null && sampleGroup.expenses.isNotEmpty)
-        ? sampleGroup.expenses.first.id
-        : null;
-    await notifProvider.pushNotification(
-      type: AppNotificationType.expense,
-      title: 'New Expense in Goa Trip',
-      body: 'Anupam added Dinner (₹640.00)',
-      groupId: sampleGroup?.id,
-      expenseId: sampleExpenseId,
-    );
-    await notifProvider.pushNotification(
-      type: AppNotificationType.settlement,
-      title: 'Payment Received',
-      body: 'Pritam paid you ₹130.00 for Bus',
-      groupId: sampleGroup?.id,
-    );
-    await notifProvider.pushNotification(
-      type: AppNotificationType.reminder,
-      title: 'Settlement Reminder',
-      body: 'Reminder: You owe ₹250.00 to Anupam',
-      groupId: sampleGroup?.id,
-    );
-    await notifProvider.pushNotification(
-      type: AppNotificationType.invite,
-      title: 'Group Invitation',
-      body: 'You were invited to join Silchar',
-      groupId: sampleGroup?.id,
-    );
-    await notifProvider.pushNotification(
-      type: AppNotificationType.comment,
-      title: 'New Comment',
-      body: 'Anupam commented: "Check the split!"',
-      groupId: sampleGroup?.id,
-    );
-    FeedbackService.playNotificationChime();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sent all 5 test notification types to Bell panel'),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-      ),
-    );
+  String get _meDisplay {
+    final myName = StorageService.getString('user_name');
+    final display = (myName != null && myName.trim().isNotEmpty) ? myName.trim() : 'Test User';
+    return '$display (You)';
   }
 
-  Future<void> _seedDummyData() async {
+  Future<bool> _confirmAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    bool isDestructive = false,
+  }) async {
+    FeedbackService.lightImpact();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final onSurface = theme.colorScheme.onSurface;
+        final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
+
+        return Dialog(
+          backgroundColor: theme.cardColor,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: theme.dividerColor),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: (isDestructive ? AppTheme.dangerColor : AppTheme.brandColor)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        isDestructive ? Icons.warning_amber_rounded : Icons.code_rounded,
+                        color: isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  message,
+                  style: TextStyle(fontSize: 13.5, color: secondary, height: 1.45),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          FeedbackService.lightImpact();
+                          Navigator.pop(ctx, false);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          side: BorderSide(color: theme.dividerColor),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          foregroundColor: onSurface,
+                        ),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () {
+                          FeedbackService.mediumImpact();
+                          Navigator.pop(ctx, true);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(confirmLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _handleToggleDeveloperMode(bool enabled) async {
+    if (enabled) {
+      FeedbackService.selectionClick();
+      await StorageService.setBool('is_developer_mode', true);
+      if (mounted) setState(() => _developerModeEnabled = true);
+      return;
+    }
+
+    final confirmed = await _confirmAction(
+      title: 'Turn off Developer Mode?',
+      message:
+          'This hides Developer Hub from Account Settings. You will need to tap v1.0.0 again to re-enable it.',
+      confirmLabel: 'Turn Off',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    await StorageService.setBool('is_developer_mode', false);
+    if (!mounted) return;
+    setState(() => _developerModeEnabled = false);
+    Navigator.of(context).pop();
+  }
+
+  Future<GroupModel> _getOrCreatePersistentTestGroup() async {
     final groupsProvider = context.read<GroupsProvider>();
     final activityProvider = context.read<ActivityProvider>();
-    final myName = StorageService.getString('user_name');
-    final me = (myName != null && myName.trim().isNotEmpty) ? '$myName (You)' : 'Test Mac (You)';
-    final now = DateTime.now();
+    final activeId = DevDummyPool.getActiveTestGroupId();
 
-    final dummyGroups = [
-      GroupModel(
-        id: 'debug_trip_${now.millisecondsSinceEpoch}',
-        name: 'Goa Trip (Demo)',
-        type: 'Trip',
-        currency: 'INR (₹)',
-        members: [me, 'Anupam', 'Pritam'],
-        roles: {me: 'Admin', 'Anupam': 'Editor', 'Pritam': 'Viewer'},
-        createdAt: now,
-        expenses: [
-          ExpenseModel(
-            id: 'exp_${now.millisecondsSinceEpoch}_1',
-            description: 'Flight tickets',
-            amount: 9000,
-            currency: '₹',
-            paidBy: me,
-            splitWith: [me, 'Anupam', 'Pritam'],
-            splits: {me: 3000, 'Anupam': 3000, 'Pritam': 3000},
-            categoryItem: ExpenseCategory.findItemByName('Plane'),
-            date: now.subtract(const Duration(hours: 2)),
-          ),
-          ExpenseModel(
-            id: 'exp_${now.millisecondsSinceEpoch}_2',
-            description: 'Dinner & sweets',
-            amount: 1500,
-            currency: '₹',
-            paidBy: 'Anupam',
-            splitWith: [me, 'Anupam', 'Pritam'],
-            splits: {me: 500, 'Anupam': 500, 'Pritam': 500},
-            categoryItem: ExpenseCategory.findItemByName('Dining out'),
-            date: now.subtract(const Duration(minutes: 45)),
-          ),
-        ],
-      ),
-      GroupModel(
-        id: 'debug_home_${now.millisecondsSinceEpoch}',
-        name: 'Flatmates (Demo)',
-        type: 'Home',
-        currency: 'INR (₹)',
-        members: [me, 'Rohan'],
-        roles: {me: 'Admin', 'Rohan': 'Editor'},
-        createdAt: now.subtract(const Duration(days: 1)),
-        expenses: [
-          ExpenseModel(
-            id: 'exp_${now.millisecondsSinceEpoch}_3',
-            description: 'Wifi bill',
-            amount: 999,
-            currency: '₹',
-            paidBy: 'Rohan',
-            splitWith: [me, 'Rohan'],
-            splits: {me: 499.5, 'Rohan': 499.5},
-            categoryItem: ExpenseCategory.findItemByName('wifi'),
-            date: now.subtract(const Duration(minutes: 15)),
-          ),
-        ],
-      ),
-    ];
-
-    for (final g in dummyGroups) {
-      await groupsProvider.addGroup(g);
-      for (final e in g.expenses) {
-        activityProvider.logActivity(
-          g.id,
-          '${e.paidBy} added ${e.description} (${e.currency}${e.amount.toStringAsFixed(2)})',
-          expenseId: e.id,
-          type: 'expense_added',
-          groupName: g.name,
-          targetName: e.description,
-          amount: e.amount,
-          currency: e.currency,
-          actorName: e.paidBy,
-        );
+    if (activeId != null) {
+      for (final g in groupsProvider.groups) {
+        if (g.id == activeId) return g;
       }
     }
 
-    FeedbackService.playExpenseAdded();
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seeded 2 demo groups with sample expenses')),
+    var indices = await DevDummyPool.pickAndConsumeRandomIndices(1);
+    final int chosenIndex =
+        indices.isNotEmpty ? indices.first : Random().nextInt(DevDummyPool.poolSize);
+    final group = DevDummyPool.buildPoolGroup(chosenIndex, _meDisplay);
+
+    await groupsProvider.addGroup(group);
+    await DevDummyPool.setActiveTestGroupId(group.id);
+
+    for (final exp in group.expenses) {
+      final isPay = exp.description.toLowerCase() == 'payment';
+      activityProvider.logActivity(
+        group.id,
+        isPay
+            ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${exp.currency}${exp.amount.toStringAsFixed(2)}'
+            : '${exp.paidBy} added ${exp.description} (${exp.currency}${exp.amount.toStringAsFixed(2)})',
+        expenseId: exp.id,
+        type: isPay ? 'payment_settled' : 'expense_added',
+        groupName: group.name,
+        targetName: exp.description,
+        amount: exp.amount,
+        currency: exp.currency,
+        actorName: exp.paidBy,
       );
+    }
+
+    return group;
+  }
+
+  Future<void> _sendSingleTestNotification(AppNotificationType type) async {
+    final confirmed = await _confirmAction(
+      title: 'Send Test Notification?',
+      message:
+          'Sends a ${type.name} notification linked to your active Developer test group.',
+      confirmLabel: 'Send',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final notifProvider = context.read<NotificationsProvider>();
+      final group = await _getOrCreatePersistentTestGroup();
+      final symbol = CurrencyFormatter.extractSymbol(group.currency);
+      final peer = group.members.length > 1 ? group.members[1] : 'Alex Mercer';
+      final expense = group.expenses.isNotEmpty ? group.expenses.first : null;
+      final comment = group.comments.isNotEmpty ? group.comments.last : null;
+
+      late String title;
+      late String body;
+      String? expenseId;
+
+      switch (type) {
+        case AppNotificationType.expense:
+          title = 'New Expense in ${group.name}';
+          body = expense != null
+              ? '${expense.paidBy} added ${expense.description} (${CurrencyFormatter.format(expense.amount, symbol: symbol)})'
+              : '$peer added Dinner (${CurrencyFormatter.format(640, symbol: symbol)})';
+          expenseId = expense?.id;
+          break;
+        case AppNotificationType.settlement:
+          title = 'Payment Settled';
+          body = '$peer paid you ${CurrencyFormatter.format(130, symbol: symbol)} in ${group.name}';
+          break;
+        case AppNotificationType.reminder:
+          title = 'Settlement Reminder';
+          body = 'Reminder: You owe ${CurrencyFormatter.format(250, symbol: symbol)} to $peer in ${group.name}';
+          break;
+        case AppNotificationType.invite:
+          title = 'Group Invitation';
+          body = '$peer invited you to join ${group.name}';
+          break;
+        case AppNotificationType.comment:
+          title = 'New Comment in ${group.name}';
+          body = comment != null
+              ? '${comment.authorName} commented: "${comment.text}"'
+              : '$peer commented: "Check the split!"';
+          break;
+      }
+
+      await notifProvider.pushNotification(
+        type: type,
+        title: title,
+        body: body,
+        groupId: group.id,
+        groupName: group.name,
+        expenseId: expenseId,
+        isDeveloper: true,
+      );
+      FeedbackService.playNotificationChime();
+
+      if (!mounted) return;
+      await AndroidToastService.show(context, 'Sent to ${group.name} · Developer');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _factoryReset() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Factory Reset Local Storage?'),
-        content: const Text(
-          'This clears all locally stored groups, activities, and preferences.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Reset', style: TextStyle(color: Color(0xFFEF4444))),
-          ),
-        ],
-      ),
+  Future<void> _sendAllTestNotifications() async {
+    final confirmed = await _confirmAction(
+      title: 'Send All 5 Notification Types?',
+      message:
+          'Pushes Expense, Settlement, Reminder, Invite, and Comment notifications targeted to your Developer test group.',
+      confirmLabel: 'Send All',
     );
+    if (!confirmed || !mounted) return;
 
-    if (confirmed != true || !mounted) return;
-    FeedbackService.heavyImpact();
-    await StorageService.clear();
-    if (!mounted) return;
-    context.read<ActivityProvider>().clearAllData();
-    await context.read<GroupsProvider>().refreshAndSortGroups();
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Local storage cleared')),
+    setState(() => _busy = true);
+    try {
+      final notifProvider = context.read<NotificationsProvider>();
+      final group = await _getOrCreatePersistentTestGroup();
+      final symbol = CurrencyFormatter.extractSymbol(group.currency);
+      final peer = group.members.length > 1 ? group.members[1] : 'Alex Mercer';
+      final expense = group.expenses.isNotEmpty ? group.expenses.first : null;
+      final comment = group.comments.isNotEmpty ? group.comments.last : null;
+
+      await notifProvider.pushNotification(
+        type: AppNotificationType.expense,
+        title: 'New Expense in ${group.name}',
+        body: expense != null
+            ? '${expense.paidBy} added ${expense.description} (${CurrencyFormatter.format(expense.amount, symbol: symbol)})'
+            : '$peer added Lunch (${CurrencyFormatter.format(420, symbol: symbol)})',
+        groupId: group.id,
+        groupName: group.name,
+        expenseId: expense?.id,
+        isDeveloper: true,
       );
+      await notifProvider.pushNotification(
+        type: AppNotificationType.settlement,
+        title: 'Payment Settled',
+        body: '$peer paid you ${CurrencyFormatter.format(180, symbol: symbol)} in ${group.name}',
+        groupId: group.id,
+        groupName: group.name,
+        isDeveloper: true,
+      );
+      await notifProvider.pushNotification(
+        type: AppNotificationType.reminder,
+        title: 'Settlement Reminder',
+        body: 'Reminder: You owe ${CurrencyFormatter.format(250, symbol: symbol)} to $peer in ${group.name}',
+        groupId: group.id,
+        groupName: group.name,
+        isDeveloper: true,
+      );
+      await notifProvider.pushNotification(
+        type: AppNotificationType.invite,
+        title: 'Group Invitation',
+        body: '$peer invited you to join ${group.name}',
+        groupId: group.id,
+        groupName: group.name,
+        isDeveloper: true,
+      );
+      await notifProvider.pushNotification(
+        type: AppNotificationType.comment,
+        title: 'New Comment in ${group.name}',
+        body: comment != null
+            ? '${comment.authorName} commented: "${comment.text}"'
+            : '$peer commented: "Check the split!"',
+        groupId: group.id,
+        groupName: group.name,
+        isDeveloper: true,
+      );
+
+      FeedbackService.playNotificationChime();
+      if (!mounted) return;
+      await AndroidToastService.show(context, 'Sent all 5 notifications');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _seedDummyData() async {
+    final remaining = DevDummyPool.remainingCount();
+    final confirmed = await _confirmAction(
+      title: 'Seed Demo Groups?',
+      message: remaining == 0
+          ? 'All demo groups from the pool have already been seeded. Tap Reset Pooled Data & Groups first.'
+          : 'Dumps 3 unused demo groups and syncs their notifications.',
+      confirmLabel: remaining == 0 ? 'OK' : 'Seed',
+    );
+    if (!confirmed || !mounted || remaining == 0) return;
+
+    setState(() => _busy = true);
+    try {
+      final groupsProvider = context.read<GroupsProvider>();
+      final activityProvider = context.read<ActivityProvider>();
+      final notifProvider = context.read<NotificationsProvider>();
+
+      final indices = await DevDummyPool.pickAndConsumeRandomIndices(3);
+      for (final idx in indices) {
+        final g = DevDummyPool.buildPoolGroup(idx, _meDisplay);
+        await groupsProvider.addGroup(g);
+
+        for (final exp in g.expenses) {
+          final isPay = exp.description.toLowerCase() == 'payment';
+          activityProvider.logActivity(
+            g.id,
+            isPay
+                ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${exp.currency}${exp.amount.toStringAsFixed(2)}'
+                : '${exp.paidBy} added ${exp.description} (${exp.currency}${exp.amount.toStringAsFixed(2)})',
+            expenseId: exp.id,
+            type: isPay ? 'payment_settled' : 'expense_added',
+            groupName: g.name,
+            targetName: exp.description,
+            amount: exp.amount,
+            currency: exp.currency,
+            actorName: exp.paidBy,
+          );
+        }
+
+        await DevDummyPool.pushSyncedNotificationsForGroup(g, notifProvider);
+      }
+
+      await ReminderSchedulerService.syncReminders(
+        groupsProvider.groups,
+        notifProvider,
+      );
+
+      FeedbackService.playExpenseAdded();
+      if (!mounted) return;
+      await AndroidToastService.show(context, 'Seeded ${indices.length} demo groups');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Clears ONLY developer-generated groups, their activities & notifications, and resets pool history.
+  /// Preserves all user-created groups, activities, and logged-in state.
+  Future<void> _resetPooledDataOnly() async {
+    final confirmed = await _confirmAction(
+      title: 'Reset Pooled Data & Groups?',
+      message:
+          'Deletes only developer-generated demo groups, their activities, and notifications. User-created groups and your session remain untouched.',
+      confirmLabel: 'Reset Pooled Data',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final groupsProvider = context.read<GroupsProvider>();
+      final activityProvider = context.read<ActivityProvider>();
+      final notifProvider = context.read<NotificationsProvider>();
+
+      final removedIds = await groupsProvider.removeDeveloperGroups();
+      activityProvider.removeActivitiesByGroupIds(removedIds);
+      await notifProvider.removeDeveloperNotifications(removedIds);
+      await DevDummyPool.clearPoolStateOnly();
+
+      await ReminderSchedulerService.syncReminders(
+        groupsProvider.groups,
+        notifProvider,
+      );
+
+      FeedbackService.heavyImpact();
+      if (!mounted) return;
+      await AndroidToastService.show(context, 'Pooled developer data cleared');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Wipes ALL local storage across the entire app (including user-made & developer-made groups & accounts).
+  Future<void> _resetEntireAppLocalStorage() async {
+    final confirmed = await _confirmAction(
+      title: 'Reset App Local Storage?',
+      message:
+          'Factory resets the entire app local storage, deleting all user-created and developer-created groups, activities, notifications, and accounts.',
+      confirmLabel: 'Wipe Everything',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await OsNotificationService.cancelAllScheduled();
+      await StorageService.clear();
+
+      if (!mounted) return;
+      context.read<GroupsProvider>().clearAllData();
+      context.read<ActivityProvider>().clearAllData();
+      await context.read<NotificationsProvider>().clearAll();
+
+      MainScreen.hasFinishedInitialSplash = false;
+      MainScreen.showSplashFromLogin = false;
+      AppLockService.reset();
+
+      FeedbackService.heavyImpact();
+      if (!mounted) return;
+      context.go('/welcome');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _copyStorageEntry(String key, String value) async {
+    await Clipboard.setData(ClipboardData(text: '$key: $value'));
+    FeedbackService.mediumImpact();
+    if (!mounted) return;
+    await AndroidToastService.show(context, 'Copied to clipboard');
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final onSurface = cs.onSurface;
+    final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
     final mq = MediaQuery.of(context);
-    final storageEntries = StorageService.dumpAll().entries.where((e) {
-      if (_filter.trim().isEmpty) return true;
-      return e.key.toLowerCase().contains(_filter.trim().toLowerCase());
-    }).toList();
+    final physWidth = (mq.size.width * mq.devicePixelRatio).round();
+    final physHeight = (mq.size.height * mq.devicePixelRatio).round();
 
-    final groupsCount = context.watch<GroupsProvider>().groups.length;
+    final groups = context.watch<GroupsProvider>().groups;
     final activityCount = context.watch<ActivityProvider>().activities.length;
+    final activeUserEmail = StorageService.getString('user_email') ?? 'Not signed in';
+
+    final activeTestId = DevDummyPool.getActiveTestGroupId();
+    GroupModel? activeTestGroup;
+    if (activeTestId != null) {
+      for (final g in groups) {
+        if (g.id == activeTestId) {
+          activeTestGroup = g;
+          break;
+        }
+      }
+    }
+
+    final allStorage = StorageService.dumpAll();
+    final filteredKeys = allStorage.keys
+        .where((k) => _searchKey.isEmpty || k.toLowerCase().contains(_searchKey.toLowerCase()))
+        .toList();
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        titleSpacing: 24,
-        title: Row(
-          children: [
-            Container(
-              margin: const EdgeInsets.only(right: 4),
+        scrolledUnderElevation: 0,
+        leadingWidth: 74,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 20),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: theme.dividerColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
+                color: theme.cardColor,
+                border: Border.all(color: theme.dividerColor),
               ),
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                icon: Icon(Icons.arrow_back, color: theme.colorScheme.onSurface, size: 22),
-                onPressed: () {
-                  FeedbackService.lightImpact();
-                  Navigator.of(context).pop();
-                },
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    FeedbackService.lightImpact();
+                    Navigator.of(context).pop();
+                  },
+                  child: Icon(Icons.arrow_back, color: onSurface, size: 20),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
+          ),
+        ),
+        titleSpacing: 14,
+        title: Row(
+          children: [
             Text(
-              'Developer Debug Menu',
+              'Developer Hub',
               style: TextStyle(
-                color: theme.colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
+                color: onSurface,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppTheme.brandColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'DEV',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.brandColor,
+                  letterSpacing: 0.6,
+                ),
               ),
             ),
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(
-            color: theme.dividerColor,
-            height: 1.0,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Switch.adaptive(
+              value: _developerModeEnabled,
+              activeThumbColor: AppTheme.brandColor,
+              onChanged: _handleToggleDeveloperMode,
+            ),
           ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: theme.dividerColor),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          28 + mq.padding.bottom,
+        ),
         children: [
+          // Quick Actions Card
           _SectionCard(
-            title: 'TEST NOTIFICATIONS',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            title: 'POOL & DATA ACTIONS',
+            child: Column(
               children: [
-                _TestNotifButton(
-                  label: 'Expense Added',
-                  icon: Icons.receipt_long_rounded,
-                  onTap: () => _sendTestNotification(
-                    AppNotificationType.expense,
-                    'New Expense in Goa Trip',
-                    'Anupam added Dinner (₹640.00)',
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : _seedDummyData,
+                    icon: const Icon(Icons.archive_outlined, size: 18),
+                    label: const Text(
+                      'Seed Demo Groups',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.brandColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
                 ),
-                _TestNotifButton(
-                  label: 'Payment Settled',
-                  icon: Icons.check_circle_rounded,
-                  onTap: () => _sendTestNotification(
-                    AppNotificationType.settlement,
-                    'Payment Received',
-                    'Pritam paid you ₹130.00 for Bus',
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _resetPooledDataOnly,
+                    icon: const _SlashedArchiveIcon(color: AppTheme.dangerColor, size: 18),
+                    label: const Text(
+                      'Reset Pooled Data & Groups',
+                      style: TextStyle(color: AppTheme.dangerColor, fontWeight: FontWeight.w600),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(color: AppTheme.dangerColor.withValues(alpha: 0.45)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
-                ),
-                _TestNotifButton(
-                  label: 'Payment Reminder',
-                  icon: Icons.alarm_rounded,
-                  onTap: () => _sendTestNotification(
-                    AppNotificationType.reminder,
-                    'Settlement Reminder',
-                    'Reminder: You owe ₹250.00 to Anupam',
-                  ),
-                ),
-                _TestNotifButton(
-                  label: 'Group Invite',
-                  icon: Icons.group_add_rounded,
-                  onTap: () => _sendTestNotification(
-                    AppNotificationType.invite,
-                    'Group Invitation',
-                    'You were invited to join Silchar',
-                  ),
-                ),
-                _TestNotifButton(
-                  label: 'Comment / Mention',
-                  icon: Icons.chat_bubble_rounded,
-                  onTap: () => _sendTestNotification(
-                    AppNotificationType.comment,
-                    'New Comment',
-                    'Anupam commented: "Check the split!"',
-                  ),
-                ),
-                _TestNotifButton(
-                  label: 'Send All Types',
-                  icon: Icons.notifications_active_rounded,
-                  isPrimary: true,
-                  onTap: _sendAllTestNotifications,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+
+          // Test Notifications Card
           _SectionCard(
-            title: 'DEVICE & APP METRICS',
+            title: 'TEST NOTIFICATIONS',
+            subtitle: activeTestGroup != null
+                ? 'Targeted at: ${activeTestGroup.name} · Developer'
+                : 'Auto-links a random pool group on send (reused until deleted)',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _TestNotifButton(
+                      label: 'Expense Added',
+                      icon: Icons.receipt_long_rounded,
+                      accent: AppTheme.brandColor,
+                      onTap: () => _sendSingleTestNotification(AppNotificationType.expense),
+                    ),
+                    _TestNotifButton(
+                      label: 'Payment Settled',
+                      icon: Icons.check_circle_rounded,
+                      accent: const Color(0xFF10B981),
+                      onTap: () => _sendSingleTestNotification(AppNotificationType.settlement),
+                    ),
+                    _TestNotifButton(
+                      label: 'Payment Reminder',
+                      icon: Icons.alarm_rounded,
+                      accent: const Color(0xFFF59E0B),
+                      onTap: () => _sendSingleTestNotification(AppNotificationType.reminder),
+                    ),
+                    _TestNotifButton(
+                      label: 'Group Invite',
+                      icon: Icons.group_add_rounded,
+                      accent: const Color(0xFF3B82F6),
+                      onTap: () => _sendSingleTestNotification(AppNotificationType.invite),
+                    ),
+                    _TestNotifButton(
+                      label: 'Comment',
+                      icon: Icons.chat_bubble_rounded,
+                      accent: const Color(0xFFEC4899),
+                      onTap: () => _sendSingleTestNotification(AppNotificationType.comment),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _busy ? null : _sendAllTestNotifications,
+                    icon: const Icon(Icons.notifications_active_rounded, size: 18),
+                    label: const Text(
+                      'Send All Types',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.brandColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // System & Diagnostics Card
+          _SectionCard(
+            title: 'SYSTEM & DIAGNOSTICS',
             child: Column(
               children: [
-                _MetricRow('Viewport', '${mq.size.width.toStringAsFixed(0)} x ${mq.size.height.toStringAsFixed(0)} dp'),
+                _MetricRow('Viewport (dp)', '${mq.size.width.toStringAsFixed(0)} × ${mq.size.height.toStringAsFixed(0)} dp'),
+                _MetricRow('Screen Resolution', '$physWidth × $physHeight px'),
                 _MetricRow('Pixel Ratio', mq.devicePixelRatio.toStringAsFixed(2)),
                 _MetricRow('Theme Brightness', theme.brightness.name),
-                _MetricRow('Groups Cached', '$groupsCount'),
-                _MetricRow('Activities Cached', '$activityCount'),
+                _MetricRow('Active User', activeUserEmail),
+                _MetricRow(
+                  'Test Dev Group',
+                  activeTestGroup != null
+                      ? '${activeTestGroup.name} ($physWidth × $physHeight px)'
+                      : 'None assigned yet',
+                ),
+                _MetricRow('Groups / Activities', '${groups.length} / $activityCount'),
                 _MetricRow('App Lock Enabled', '${AppLockService.isAppLockEnabled()}'),
                 _MetricRow('Sound / Haptics', '${FeedbackService.isSoundEnabled} / ${FeedbackService.isHapticsEnabled}'),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+
+          // Storage Inspector (ALL keys, each own hitbox, >100 chars truncated to 97 + ..., expandable, long-press to copy)
           _SectionCard(
-            title: 'QUICK ACTIONS',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _seedDummyData,
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                  label: const Text('Seed Dummy Data'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.brandColor,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _factoryReset,
-                  icon: const Icon(Icons.delete_forever_outlined, size: 18, color: Color(0xFFEF4444)),
-                  label: const Text(
-                    'Reset Local Storage',
-                    style: TextStyle(color: Color(0xFFEF4444)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SectionCard(
-            title: 'STORAGE INSPECTOR (${storageEntries.length})',
+            title: 'STORAGE INSPECTOR (${filteredKeys.length})',
+            subtitle: 'Tap arrow to expand long values • Press & hold any entry to copy',
             child: Column(
               children: [
                 TextField(
-                  decoration: const InputDecoration(
+                  onChanged: (v) => setState(() => _searchKey = v),
+                  style: TextStyle(fontSize: 13.5, color: onSurface),
+                  decoration: InputDecoration(
                     hintText: 'Filter keys...',
-                    prefixIcon: Icon(Icons.search, size: 18),
+                    prefixIcon: Icon(Icons.search, size: 18, color: secondary),
                     isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: theme.dividerColor),
+                    ),
                   ),
-                  onChanged: (v) => setState(() => _filter = v),
                 ),
                 const SizedBox(height: 12),
-                for (final entry in storageEntries)
+                if (filteredKeys.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            entry.key,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            '${entry.value}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.textTheme.bodySmall?.color,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text('No matching keys', style: TextStyle(fontSize: 13, color: secondary)),
+                  )
+                else
+                  ...filteredKeys.map((key) {
+                    final raw = '${allStorage[key]}';
+                    final isLong = raw.length > 100;
+                    final isExpanded = _expandedStorageKeys.contains(key);
+                    final displayVal = (isLong && !isExpanded)
+                        ? '${raw.substring(0, 97)}...'
+                        : raw;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: theme.dividerColor),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: isLong
+                              ? () {
+                                  FeedbackService.selectionClick();
+                                  setState(() {
+                                    if (isExpanded) {
+                                      _expandedStorageKeys.remove(key);
+                                    } else {
+                                      _expandedStorageKeys.add(key);
+                                    }
+                                  });
+                                }
+                              : null,
+                          onLongPress: () => _copyStorageEntry(key, raw),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        key,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    if (isLong) ...[
+                                      const SizedBox(width: 8),
+                                      AnimatedRotation(
+                                        turns: isExpanded ? 0.5 : 0.0,
+                                        duration: const Duration(milliseconds: 220),
+                                        curve: Curves.easeOutCubic,
+                                        child: Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 20,
+                                          color: secondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.topLeft,
+                                  child: Text(
+                                    displayVal,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: secondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }),
               ],
+            ),
+          ),
+
+          // Full Wipe Button Below Storage Inspector
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _busy ? null : _resetEntireAppLocalStorage,
+              icon: const Icon(Icons.delete_forever_outlined, size: 20),
+              label: const Text(
+                'Reset App Local Storage',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.dangerColor,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
             ),
           ),
         ],
@@ -440,20 +891,76 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
   }
 }
 
+/// Renders the dump/archive icon with a clean diagonal `\` slash on top in matching red.
+class _SlashedArchiveIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _SlashedArchiveIcon({required this.color, this.size = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size + 2,
+      height: size + 2,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(Icons.archive_outlined, color: color, size: size),
+          CustomPaint(
+            size: Size(size + 2, size + 2),
+            painter: _DiagonalSlashPainter(color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagonalSlashPainter extends CustomPainter {
+  final Color color;
+
+  const _DiagonalSlashPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round;
+    // Top-left to bottom-right diagonal slash `\`
+    canvas.drawLine(
+      Offset(size.width * 0.14, size.height * 0.14),
+      Offset(size.width * 0.86, size.height * 0.86),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DiagonalSlashPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class _SectionCard extends StatelessWidget {
   final String title;
+  final String? subtitle;
   final Widget child;
 
-  const _SectionCard({required this.title, required this.child});
+  const _SectionCard({
+    required this.title,
+    this.subtitle,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
@@ -462,12 +969,22 @@ class _SectionCard extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
+              letterSpacing: 1.1,
               color: theme.textTheme.bodySmall?.color,
             ),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           child,
         ],
@@ -479,14 +996,14 @@ class _SectionCard extends StatelessWidget {
 class _TestNotifButton extends StatelessWidget {
   final String label;
   final IconData icon;
+  final Color accent;
   final VoidCallback onTap;
-  final bool isPrimary;
 
   const _TestNotifButton({
     required this.label,
     required this.icon,
+    required this.accent,
     required this.onTap,
-    this.isPrimary = false,
   });
 
   @override
@@ -497,23 +1014,23 @@ class _TestNotifButton extends StatelessWidget {
       icon: Icon(
         icon,
         size: 16,
-        color: isPrimary ? Colors.white : AppTheme.brandColor,
+        color: accent,
       ),
       label: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: isPrimary ? Colors.white : theme.colorScheme.onSurface,
+          color: theme.colorScheme.onSurface,
         ),
       ),
       style: OutlinedButton.styleFrom(
-        backgroundColor: isPrimary ? AppTheme.brandColor : theme.colorScheme.surface,
+        backgroundColor: accent.withValues(alpha: 0.08),
         side: BorderSide(
-          color: isPrimary ? AppTheme.brandColor : theme.dividerColor,
+          color: accent.withValues(alpha: 0.3),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
     );
   }
@@ -533,7 +1050,15 @@ class _MetricRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 13)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );

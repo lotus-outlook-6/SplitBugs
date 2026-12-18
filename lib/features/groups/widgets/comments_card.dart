@@ -14,12 +14,14 @@ class CommentsCard extends StatefulWidget {
   final GroupModel group;
   final Color groupColor;
   final ScrollController? parentScrollController;
+  final bool initiallyExpanded;
 
   const CommentsCard({
     super.key, 
     required this.group, 
     required this.groupColor,
     this.parentScrollController,
+    this.initiallyExpanded = false,
   });
 
   @override
@@ -43,9 +45,11 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
   @override
   void initState() {
     super.initState();
+    _isExpanded = widget.initiallyExpanded;
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
+      value: widget.initiallyExpanded ? 1.0 : 0.0,
     );
     _expandAnimation = CurvedAnimation(
       parent: _animationController,

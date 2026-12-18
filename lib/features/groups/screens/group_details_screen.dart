@@ -95,6 +95,9 @@ class GroupDetailsScreen extends StatelessWidget {
       case 'Couple':
         iconData = Icons.favorite_border;
         break;
+      case 'Developer':
+        iconData = Icons.code_rounded;
+        break;
       case 'Other':
         iconData = Icons.list;
         break;
@@ -355,13 +358,17 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
           }
         } else if (widget.openComments) {
           _commentsKey.currentState?.expandComments();
-          if (_scrollController.hasClients) {
-            _scrollController.animateTo(
-              _scrollController.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 400),
-              curve: Curves.easeOut,
-            );
-          }
+          Future.delayed(const Duration(milliseconds: 320), () {
+            if (!mounted) return;
+            _commentsKey.currentState?.expandComments();
+            if (_scrollController.hasClients) {
+              _scrollController.animateTo(
+                _scrollController.position.maxScrollExtent,
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeOut,
+              );
+            }
+          });
         }
       });
     }
@@ -435,6 +442,7 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
                       group: widget.group,
                       groupColor: widget.groupColor,
                       parentScrollController: _scrollController,
+                      initiallyExpanded: widget.openComments,
                     ),
                   ),
                   SizedBox(height: 56.0 + math.max(MediaQuery.paddingOf(context).bottom, 16.0)),

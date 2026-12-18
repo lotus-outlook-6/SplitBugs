@@ -80,6 +80,8 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
         return Icon(Icons.home_outlined, color: color, size: 24);
       case 'Couple':
         return Icon(Icons.favorite_border, color: color, size: 24);
+      case 'Developer':
+        return Icon(Icons.code_rounded, color: color, size: 24);
       default:
         return Icon(Icons.list, color: color, size: 24);
     }

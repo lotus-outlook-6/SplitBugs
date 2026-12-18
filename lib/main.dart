@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/router/app_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/core/theme/theme_provider.dart';
@@ -13,6 +15,8 @@ import 'package:splitsbug_app/features/notifications/providers/notifications_pro
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await StorageService.init();
+  await UserAccountService.ensureLegacyUserMigrated();
+  await OsNotificationService.init();
   // TODO: Initialize Firebase here once flutterfire is configured
   // await Firebase.initializeApp();
   
