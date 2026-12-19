@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/crypto_service.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +66,9 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
     required String confirmLabel,
     bool isDestructive = false,
   }) async {
-    FeedbackService.lightImpact();
+    isDestructive
+        ? FeedbackService.heavyImpact()
+        : FeedbackService.lightImpact();
     final confirmed = await showDialog<bool>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -145,7 +148,9 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () {
-                          FeedbackService.mediumImpact();
+                          isDestructive
+                              ? FeedbackService.heavyImpact()
+                              : FeedbackService.mediumImpact();
                           Navigator.pop(ctx, true);
                         },
                         style: ElevatedButton.styleFrom(
@@ -662,7 +667,12 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _resetPooledDataOnly,
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            FeedbackService.heavyImpact();
+                            _resetPooledDataOnly();
+                          },
                     icon: const _SlashedArchiveIcon(color: AppTheme.dangerColor, size: 18),
                     label: const Text(
                       'Reset Pooled Data & Groups',
@@ -827,11 +837,39 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                 else
                   ...filteredKeys.map((key) {
                     final raw = '${allStorage[key]}';
-                    final isLong = raw.length > 100;
+                    final isCredentialKey = key == 'user_password' ||
+                        key == 'app_lock_passcode' ||
+                        key.endsWith('__user_password') ||
+                        key.endsWith('__app_lock_passcode');
+                    final isPfpEmpty =
+                        key == 'user_pfp_base64' && raw.trim().isEmpty;
+                    final isPfpColor = key == 'user_pfp_color';
+                    final parsedPfpColor =
+                        isPfpColor ? int.tryParse(raw.trim()) : null;
+
+                    var isLong = !isCredentialKey && raw.length > 100;
                     final isExpanded = _expandedStorageKeys.contains(key);
-                    final displayVal = (isLong && !isExpanded)
-                        ? '${raw.substring(0, 97)}...'
-                        : raw;
+                    late final String displayVal;
+                    if (isCredentialKey) {
+                      final cleanCipher = raw.startsWith('enc_v1:')
+                          ? raw.substring(7)
+                          : raw;
+                      displayVal = cleanCipher.length > 100
+                          ? '${cleanCipher.substring(0, 97)}...'
+                          : cleanCipher;
+                    } else if (isPfpEmpty) {
+                      displayVal = '<null: image_buffer_empty (0 bytes)>';
+                    } else if (parsedPfpColor != null) {
+                      final hex = parsedPfpColor
+                          .toRadixString(16)
+                          .toUpperCase()
+                          .padLeft(8, '0');
+                      displayVal = '#$hex · $raw';
+                    } else {
+                      displayVal = (isLong && !isExpanded)
+                          ? '${raw.substring(0, 97)}...'
+                          : raw;
+                    }
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
@@ -844,19 +882,30 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: isLong
+                          onTap: isCredentialKey
                               ? () {
                                   FeedbackService.selectionClick();
-                                  setState(() {
-                                    if (isExpanded) {
-                                      _expandedStorageKeys.remove(key);
-                                    } else {
-                                      _expandedStorageKeys.add(key);
-                                    }
-                                  });
+                                  _showCredentialDecryptSheet(
+                                      context, key, raw);
                                 }
-                              : null,
-                          onLongPress: () => _copyStorageEntry(key, raw),
+                              : isLong
+                                  ? () {
+                                      FeedbackService.selectionClick();
+                                      setState(() {
+                                        if (isExpanded) {
+                                          _expandedStorageKeys.remove(key);
+                                        } else {
+                                          _expandedStorageKeys.add(key);
+                                        }
+                                      });
+                                    }
+                                  : null,
+                          onLongPress: () => _copyStorageEntry(
+                            key,
+                            isCredentialKey && raw.startsWith('enc_v1:')
+                                ? raw.substring(7)
+                                : raw,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             child: Column(
@@ -919,7 +968,12 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _busy ? null : _resetEntireAppLocalStorage,
+              onPressed: _busy
+                  ? null
+                  : () {
+                      FeedbackService.heavyImpact();
+                      _resetEntireAppLocalStorage();
+                    },
               icon: const Icon(Icons.delete_forever_outlined, size: 20),
               label: const Text(
                 'Reset App Local Storage',
@@ -1114,4 +1168,717 @@ class _MetricRow extends StatelessWidget {
       ),
     );
   }
+}
+
+void _showCredentialDecryptSheet(
+  BuildContext context,
+  String storageKey,
+  String rawValue,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    enableDrag: false,
+    builder: (_) => _CredentialDecryptSheet(
+      storageKey: storageKey,
+      rawValue: rawValue,
+    ),
+  );
+}
+
+class _CredentialDecryptSheet extends StatefulWidget {
+  final String storageKey;
+  final String rawValue;
+
+  const _CredentialDecryptSheet({
+    required this.storageKey,
+    required this.rawValue,
+  });
+
+  static const double compactExtent = 0.45;
+  static const double normalExtent = 0.75;
+  static const double peekExtent = 0.93;
+  static const double fullExtent = 1.0;
+
+  static double computeRubberExtent(double anchor, double raw) {
+    final d = raw - anchor;
+
+    if ((anchor - compactExtent).abs() < 0.01) {
+      if (d >= 0) {
+        if (d <= 0.10) {
+          return (compactExtent + d * 0.40).clamp(0.0, 1.0);
+        }
+        if (d <= 0.30) {
+          return (compactExtent + 0.10 * 0.40 + (d - 0.10) * 1.05).clamp(0.0, 1.0);
+        }
+        return (normalExtent + (d - 0.30) * 0.75).clamp(0.0, 1.0);
+      } else {
+        if (d >= -0.06) {
+          return (compactExtent + d * 0.50).clamp(0.10, 1.0);
+        }
+        return (compactExtent - 0.06 * 0.50 + (d + 0.06) * 1.05).clamp(0.10, 1.0);
+      }
+    }
+
+    if ((anchor - normalExtent).abs() < 0.01) {
+      if (d >= 0) {
+        if (d <= 0.11) {
+          return (normalExtent + d * 0.35).clamp(0.0, 1.0);
+        }
+        if (d <= 0.25) {
+          return (normalExtent + 0.11 * 0.35 + (d - 0.11) * 1.0).clamp(0.0, 1.0);
+        }
+        return (peekExtent + (d - 0.25) * 0.36).clamp(0.0, 1.0);
+      } else {
+        if (d >= -0.06) {
+          return (normalExtent + d * 0.50).clamp(0.10, 1.0);
+        }
+        return (normalExtent - 0.06 * 0.50 + (d + 0.06) * 1.05).clamp(0.10, 1.0);
+      }
+    }
+
+    if ((anchor - peekExtent).abs() < 0.01) {
+      if (d >= 0) {
+        return (peekExtent + d * 0.36).clamp(0.0, 1.0);
+      }
+      if (d >= -0.05) {
+        return (peekExtent + d * 0.55).clamp(0.10, 1.0);
+      }
+      return (peekExtent - 0.05 * 0.55 + (d + 0.05) * 1.0).clamp(0.10, 1.0);
+    }
+
+    if (d >= 0) return 1.0;
+    if (d >= -0.06) {
+      return (fullExtent + d * 0.45).clamp(0.10, 1.0);
+    }
+    return (fullExtent - 0.06 * 0.45 + (d + 0.06) * 1.05).clamp(0.10, 1.0);
+  }
+
+  static double resolveSnapTarget({
+    required double anchor,
+    required double extent,
+    required double velocity,
+  }) {
+    if ((anchor - compactExtent).abs() < 0.01) {
+      if (velocity > 420 || extent < 0.31) return 0.0;
+      if (velocity < -1400 && extent > 0.85) return fullExtent;
+      if (velocity < -950 && extent > 0.65) return peekExtent;
+      if (velocity < -500 || extent >= 0.58) return normalExtent;
+      return compactExtent;
+    }
+
+    if ((anchor - normalExtent).abs() < 0.01) {
+      if (velocity > 1100 && extent < 0.55) return 0.0;
+      if (velocity > 420 || extent < 0.58) return compactExtent;
+      if (velocity < -1400 && extent > 0.90) return fullExtent;
+      if (velocity < -900 || extent >= 0.80) return peekExtent;
+      return normalExtent;
+    }
+
+    if ((anchor - peekExtent).abs() < 0.01) {
+      if ((velocity > 1200 && extent < 0.52) || extent < 0.32) return 0.0;
+      if (velocity > 850 && extent < 0.68) return compactExtent;
+      if (velocity > 350 || extent < 0.85) return normalExtent;
+      if (velocity < -950 || extent >= 0.962) return fullExtent;
+      return peekExtent;
+    }
+
+    if ((velocity > 1300 && extent < 0.65) || extent < 0.32) return 0.0;
+    if (extent < 0.56) return compactExtent;
+    if (extent < 0.79) return normalExtent;
+    if (velocity > 420 || extent < 0.975) return peekExtent;
+    return fullExtent;
+  }
+
+  @override
+  State<_CredentialDecryptSheet> createState() =>
+      _CredentialDecryptSheetState();
+}
+
+class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
+    with TickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final AnimationController _snapAnimController;
+  late Animation<double> _snapAnimation;
+
+  double _currentExtent = _CredentialDecryptSheet.compactExtent;
+  double _settledExtent = _CredentialDecryptSheet.compactExtent;
+  double _dragAnchorExtent = _CredentialDecryptSheet.compactExtent;
+  double _rawExtent = _CredentialDecryptSheet.compactExtent;
+  bool _isPopping = false;
+
+  bool _decrypted = false;
+  late final String _plainValue;
+  late final String _hashValue;
+
+  static const _cipherChars = '0123456789ABCDEF#@*%&';
+
+  static const _stageColors = <Color>[
+    Color(0xFF6366F1), // Indigo
+    Color(0xFF0EA5E9), // Sky Blue
+    Color(0xFFD946EF), // Violet Magenta
+    Color(0xFFF59E0B), // Warm Amber
+    Color(0xFF10B981), // Emerald Green
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _plainValue = CryptoService.decrypt(widget.rawValue);
+    _hashValue = CryptoService.digestHex(_plainValue);
+    _snapAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          FeedbackService.lightImpact();
+          setState(() => _decrypted = true);
+        }
+      });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _snapAnimController.dispose();
+    super.dispose();
+  }
+
+  void _safePop() {
+    if (!_isPopping && mounted && Navigator.of(context).canPop()) {
+      _isPopping = true;
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _animateTo(double targetExtent, {VoidCallback? onComplete}) {
+    final start = _currentExtent;
+    if (targetExtent > 0) {
+      _settledExtent = targetExtent;
+    }
+    final Curve curve = targetExtent == 0.0
+        ? Curves.easeInCubic
+        : (targetExtent >= _CredentialDecryptSheet.fullExtent
+            ? Curves.easeOutCubic
+            : Curves.easeOutBack);
+    _snapAnimation = Tween<double>(begin: start, end: targetExtent).animate(
+      CurvedAnimation(parent: _snapAnimController, curve: curve),
+    )..addListener(() {
+        if (mounted) {
+          setState(() => _currentExtent = _snapAnimation.value);
+        }
+      });
+    _snapAnimController.forward(from: 0).then((_) {
+      if (mounted) onComplete?.call();
+    });
+  }
+
+  String _scrambleText(double t) {
+    final step = (t * 72).floor();
+    final buf = StringBuffer();
+    for (int i = 0; i < 42; i++) {
+      buf.write(_cipherChars[(step * 7 + i * 13) % _cipherChars.length]);
+    }
+    return buf.toString();
+  }
+
+  IconData _morphIconForProgress(double t) {
+    if (t < 0.22) return Icons.lock_outline_rounded;
+    if (t < 0.44) return Icons.shield_outlined;
+    if (t < 0.68) return Icons.enhanced_encryption_rounded;
+    if (t < 0.88) return Icons.vpn_key_rounded;
+    return Icons.lock_open_rounded;
+  }
+
+  Color _colorForProgress(double t) {
+    final scaled = t.clamp(0.0, 1.0) * (_stageColors.length - 1);
+    final idx = scaled.floor().clamp(0, _stageColors.length - 2);
+    final localT = scaled - idx;
+    return Color.lerp(_stageColors[idx], _stageColors[idx + 1], localT) ??
+        _stageColors[0];
+  }
+
+  Future<void> _copyCardEntry(String entryKey, String entryValue) async {
+    await Clipboard.setData(ClipboardData(text: '$entryKey: $entryValue'));
+    FeedbackService.mediumImpact();
+    if (!mounted) return;
+    await AndroidToastService.showClipboardFeedback(
+      context,
+      'Copied to clipboard',
+    );
+  }
+
+  Widget _buildInspectorResultCard({
+    required BuildContext context,
+    required String entryKey,
+    required String entryValue,
+  }) {
+    final theme = Theme.of(context);
+    final onSurface = theme.colorScheme.onSurface;
+    final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onLongPress: () => _copyCardEntry(entryKey, entryValue),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entryKey,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  entryValue,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: secondary,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isPasscode = widget.storageKey.contains('passcode');
+    final label = isPasscode ? 'passcode' : 'password';
+
+    final fullScreenProgress = ((_currentExtent - _CredentialDecryptSheet.peekExtent) /
+            (_CredentialDecryptSheet.fullExtent - _CredentialDecryptSheet.peekExtent))
+        .clamp(0.0, 1.0);
+    final topCornerRadius = 24.0 * (1.0 - fullScreenProgress);
+    final statusBarHeight = MediaQuery.of(context).viewPadding.top;
+    final effectiveTopInset = statusBarHeight > 0 ? statusBarHeight + 8.0 : 32.0;
+    final topSafePadding = effectiveTopInset * fullScreenProgress;
+    final clampedHeightFactor = _currentExtent.clamp(0.0, 1.0);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _safePop,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: FractionallySizedBox(
+            heightFactor: clampedHeightFactor,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(topCornerRadius),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Drag handle + title pinned to top (matching GroupMembersBottomSheet)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragStart: (_) {
+                        _snapAnimController.stop();
+                        _dragAnchorExtent = _settledExtent;
+                        _rawExtent = _currentExtent;
+                      },
+                      onVerticalDragUpdate: (details) {
+                        final screenHeight = MediaQuery.of(context).size.height;
+                        if (screenHeight <= 0) return;
+                        final delta = -(details.primaryDelta ?? 0.0) / screenHeight;
+                        setState(() {
+                          _rawExtent = (_rawExtent + delta).clamp(0.10, 1.30);
+                          _currentExtent = _CredentialDecryptSheet.computeRubberExtent(
+                            _dragAnchorExtent,
+                            _rawExtent,
+                          );
+                        });
+                      },
+                      onVerticalDragEnd: (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        final target = _CredentialDecryptSheet.resolveSnapTarget(
+                          anchor: _dragAnchorExtent,
+                          extent: _currentExtent,
+                          velocity: velocity,
+                        );
+                        if (target == 0.0) {
+                          _animateTo(0.0, onComplete: _safePop);
+                        } else {
+                          _animateTo(target);
+                        }
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(height: topSafePadding),
+                          MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.only(top: 12, bottom: 10),
+                              child: Center(
+                                child: Container(
+                                  width: 40,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade400,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _decrypted
+                                      ? Icons.lock_open_rounded
+                                      : Icons.enhanced_encryption_rounded,
+                                  size: 19,
+                                  color: _decrypted
+                                      ? const Color(0xFF10B981)
+                                      : AppTheme.brandColor,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    widget.storageKey,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, thickness: 1, color: theme.dividerColor),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          18,
+                          20,
+                          MediaQuery.paddingOf(context).bottom + 20,
+                        ),
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 420),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          layoutBuilder: (currentChild, previousChildren) {
+                            return Stack(
+                              alignment: Alignment.topCenter,
+                              clipBehavior: Clip.none,
+                              children: [
+                                ...previousChildren,
+                                ?currentChild,
+                              ],
+                            );
+                          },
+                          transitionBuilder: (child, anim) {
+                            return FadeTransition(
+                              opacity: anim,
+                              child: child,
+                            );
+                          },
+                          child: _decrypted
+                              ? Column(
+                                  key: const ValueKey('revealed'),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildInspectorResultCard(
+                                      context: context,
+                                      entryKey: 'hash_sha256',
+                                      entryValue: _hashValue,
+                                    ),
+                                    _buildInspectorResultCard(
+                                      context: context,
+                                      entryKey: widget.storageKey,
+                                      entryValue: _plainValue.isEmpty
+                                          ? '<empty>'
+                                          : _plainValue,
+                                    ),
+                                  ],
+                                )
+                              : AnimatedBuilder(
+                                  key: const ValueKey('decrypting'),
+                                  animation: _controller,
+                                  builder: (context, _) {
+                                    final t = _controller.value;
+                                    final easedFill = Curves.easeInOutCubic
+                                        .transform(t)
+                                        .clamp(0.05, 1.0);
+                                    final morphedIcon = _morphIconForProgress(t);
+                                    final activeColor = _colorForProgress(t);
+
+                                    // Smooth continuous breathing + floating motion inside the circle
+                                    final floatY = sin(t * 2 * pi * 4) * 3.5;
+                                    final pulseScale =
+                                        1.0 + 0.065 * sin(t * 2 * pi * 5);
+                                    final subtleTilt =
+                                        sin(t * 2 * pi * 3) * 0.08;
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          // Larger colorful orbiting & morphing emblem ABOVE the bar
+                                          SizedBox(
+                                            width: 92,
+                                            height: 92,
+                                            child: Stack(
+                                              alignment: Alignment.center,
+                                              children: [
+                                                CustomPaint(
+                                                  size: const Size(92, 92),
+                                                  painter: _OrbitRingPainter(
+                                                    progress: t,
+                                                    color: activeColor,
+                                                  ),
+                                                ),
+                                                Container(
+                                                  width: 74,
+                                                  height: 74,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: activeColor
+                                                        .withValues(
+                                                            alpha: 0.16),
+                                                  ),
+                                                  child: Transform.translate(
+                                                    offset: Offset(0, floatY),
+                                                    child: Transform.rotate(
+                                                      angle: subtleTilt,
+                                                      child: Transform.scale(
+                                                        scale: pulseScale,
+                                                        child: AnimatedSwitcher(
+                                                          duration:
+                                                              const Duration(
+                                                                  milliseconds:
+                                                                      420),
+                                                          switchInCurve: Curves
+                                                              .easeOutBack,
+                                                          switchOutCurve:
+                                                              Curves.easeIn,
+                                                          transitionBuilder:
+                                                              (child, anim) =>
+                                                                  RotationTransition(
+                                                            turns: Tween<double>(
+                                                              begin: -0.18,
+                                                              end: 0.0,
+                                                            ).animate(anim),
+                                                            child:
+                                                                ScaleTransition(
+                                                              scale: anim,
+                                                              child:
+                                                                  FadeTransition(
+                                                                opacity: anim,
+                                                                child: child,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          child: Icon(
+                                                            morphedIcon,
+                                                            key: ValueKey<
+                                                                    IconData>(
+                                                                morphedIcon),
+                                                            size: 40,
+                                                            color: activeColor,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            'Decrypting your $label...',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                              color:
+                                                  theme.colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+
+                                          // Ultra-thin neutral brand pill bar with cipher text cleanly inside
+                                          LayoutBuilder(
+                                            builder: (context, constraints) {
+                                              final barWidth =
+                                                  constraints.maxWidth;
+                                              final fillWidth =
+                                                  barWidth * easedFill;
+                                              return Container(
+                                                height: 15,
+                                                width: barWidth,
+                                                decoration: BoxDecoration(
+                                                  color: theme
+                                                      .scaffoldBackgroundColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color: theme.dividerColor,
+                                                  ),
+                                                ),
+                                                clipBehavior: Clip.antiAlias,
+                                                child: Align(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            7),
+                                                    child: SizedBox(
+                                                      width: fillWidth,
+                                                      height: 15,
+                                                      child: Stack(
+                                                        children: [
+                                                          Container(
+                                                            width: barWidth,
+                                                            height: 15,
+                                                            color: AppTheme
+                                                                .brandColor,
+                                                          ),
+                                                          Positioned(
+                                                            left: 0,
+                                                            top: 0,
+                                                            bottom: 0,
+                                                            width: barWidth,
+                                                            child: Padding(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                      horizontal:
+                                                                          8),
+                                                              child: Align(
+                                                                alignment: Alignment
+                                                                    .centerLeft,
+                                                                child: Text(
+                                                                  _scrambleText(
+                                                                      t),
+                                                                  maxLines: 1,
+                                                                  softWrap:
+                                                                      false,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .clip,
+                                                                  style:
+                                                                      const TextStyle(
+                                                                    fontSize:
+                                                                        9.0,
+                                                                    height: 1.0,
+                                                                    fontFamily:
+                                                                        'monospace',
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    letterSpacing:
+                                                                        1.1,
+                                                                    color: Colors
+                                                                        .white,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrbitRingPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+
+  const _OrbitRingPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final basePaint = Paint()
+      ..color = color.withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6;
+    canvas.drawArc(rect.deflate(2), 0, 2 * pi, false, basePaint);
+
+    final sweepPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.0
+      ..strokeCap = StrokeCap.round;
+
+    final startAngle = progress * 2 * pi * 3 - pi / 2;
+    canvas.drawArc(rect.deflate(2), startAngle, pi * 0.72, false, sweepPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _OrbitRingPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

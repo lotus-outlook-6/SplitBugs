@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:splitsbug_app/core/services/android_toast_service.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -235,9 +237,21 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
     return buffer.toString();
   }
 
-  Future<void> _copySummary(String text) async {
+  String _firstName(String member) {
+    final full = _shareLabel(member).trim();
+    if (full.isEmpty) return 'Member';
+    return full.split(RegExp(r'\s+')).first;
+  }
+
+  Future<void> _copySummary(String text, bool isPairwise) async {
+    FeedbackService.mediumImpact();
     await Clipboard.setData(ClipboardData(text: text));
-    HapticFeedback.lightImpact();
+    if (!mounted) return;
+    final firstA = _firstName(widget.personA);
+    final toastMsg = isPairwise && widget.personB != null
+        ? 'ES of $firstA and ${_firstName(widget.personB!)} is copied'
+        : 'ES of $firstA is copied';
+    await AndroidToastService.show(context, toastMsg);
     if (!mounted) return;
     setState(() => _copied = true);
     Future.delayed(const Duration(seconds: 2), () {
@@ -552,7 +566,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
                                           symbol: symbol,
                                           net: net,
                                         );
-                                        _copySummary(text);
+                                        _copySummary(text, isPairwise);
                                       },
                                       child: AnimatedContainer(
                                         duration: const Duration(milliseconds: 220),

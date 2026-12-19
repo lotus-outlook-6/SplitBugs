@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
-import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
@@ -74,14 +73,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     final currentPassword = _currentPasswordController.text;
     final newPassword = _newPasswordController.text;
 
-    final savedPassword = StorageService.getString('user_password') ?? '';
-
     if (currentPassword.isEmpty) {
       _showErrorSnackBar('Please enter your current password');
       return;
     }
 
-    if (currentPassword != savedPassword) {
+    if (!UserAccountService.verifyActivePassword(currentPassword)) {
       _showErrorSnackBar('Current password is incorrect');
       return;
     }
@@ -103,8 +100,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
     setState(() => _isUpdatingPassword = true);
 
-    await StorageService.setString('user_password', newPassword);
-    await UserAccountService.syncActiveUserProfile();
+    await UserAccountService.setActivePassword(newPassword);
 
     _currentPasswordController.clear();
     _newPasswordController.clear();
@@ -465,8 +461,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                             child: ElevatedButton(
                               onPressed: isButtonEnabled
                                   ? () async {
-                                      final savedPassword = StorageService.getString('user_password');
-                                      if (passwordText != savedPassword) {
+                                      if (!UserAccountService.verifyActivePassword(passwordText)) {
                                         setDialogState(() {
                                           dialogError = 'Incorrect password. Cannot delete account.';
                                         });
@@ -474,7 +469,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                                         return;
                                       }
 
-                                      FeedbackService.mediumImpact();
+                                      FeedbackService.heavyImpact();
                                       Navigator.pop(dialogContext);
 
                                       // Wipe ONLY this user's stored profile and scoped records
@@ -766,7 +761,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               elevation: 0,
                             ),
                             onPressed: () {
-                              FeedbackService.lightImpact();
+                              FeedbackService.heavyImpact();
                               _showDeleteAccountDialog(context);
                             },
                           ),

@@ -114,7 +114,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
         } else {
           if (code == _firstPasscode) {
             FeedbackService.mediumImpact();
-            await StorageService.setString('app_lock_passcode', code);
+            await AppLockService.setPasscode(code);
             await StorageService.setBool('app_lock_enabled', true);
             await StorageService.remove('app_lock_was_auto_disabled');
             if (StorageService.getString('app_lock_timer') == null) {
@@ -167,7 +167,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
       case _PasscodeViewMode.changeConfirmNew:
         if (code == _firstPasscode) {
           FeedbackService.mediumImpact();
-          await StorageService.setString('app_lock_passcode', code);
+          await AppLockService.setPasscode(code);
           if (!mounted) return;
           setState(() {
             _mode = _PasscodeViewMode.manage;
@@ -193,6 +193,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
           await StorageService.remove('app_lock_passcode');
           await StorageService.remove('app_lock_was_auto_disabled');
           AppLockService.setLocked(false);
+          FeedbackService.heavyImpact();
           if (!mounted) return;
           final messenger = ScaffoldMessenger.of(context);
           context.pop();
@@ -747,7 +748,10 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => _enterPinMode(_PasscodeViewMode.verifyTurnOff),
+                    onPressed: () {
+                      FeedbackService.heavyImpact();
+                      _enterPinMode(_PasscodeViewMode.verifyTurnOff);
+                    },
                     icon: const Icon(Icons.lock_open_rounded, size: 20),
                     label: const Text(
                       'Turn Passcode Off',

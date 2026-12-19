@@ -164,6 +164,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
   }
 
   Future<void> _pickCategory() async {
+    FeedbackService.lightImpact();
     final result = await showGeneralDialog<ExpenseItem>(
       context: context,
       barrierDismissible: true,
@@ -208,6 +209,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
     _evaluateAmountExpression(animate: false);
 
     if (_descriptionController.text.trim().isEmpty) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a description')),
       );
@@ -216,6 +218,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
 
     final amount = double.tryParse(_amountController.text);
     if (amount == null || amount <= 0) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a valid amount')),
       );
@@ -223,6 +226,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
     }
 
     if (!_isEqually && _selectedMembers.isEmpty) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select at least one member to split with')),
       );
@@ -302,7 +306,10 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                       splashRadius: 20,
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        FeedbackService.lightImpact();
+                        Navigator.pop(context);
+                      },
                     ),
                   ],
                 ),
@@ -574,6 +581,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                           borderRadius: BorderRadius.circular(6),
                           onTap: !_isEqually
                               ? () {
+                                  FeedbackService.selectionClick();
                                   setState(() {
                                     if (_selectedMembers.length == widget.group.members.length) {
                                       _selectedMembers.clear();
@@ -646,6 +654,7 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                             onTap: _isEqually
                                 ? null
                                 : () {
+                                    FeedbackService.selectionClick();
                                     setState(() {
                                       if (_selectedMembers.contains(m)) {
                                         _selectedMembers.remove(m);

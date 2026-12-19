@@ -18,6 +18,7 @@ class ContactSupportScreen extends StatelessWidget {
   }
 
   Future<void> _openDialer(BuildContext context, String phone) async {
+    FeedbackService.lightImpact();
     final cleanNumber = phone.replaceAll(RegExp(r'[^\d+]'), '');
     final uri = Uri(scheme: 'tel', path: cleanNumber);
     try {
@@ -36,6 +37,7 @@ class ContactSupportScreen extends StatelessWidget {
   }
 
   Future<void> _openEmail(BuildContext context, String email, String label) async {
+    FeedbackService.lightImpact();
     final uri = Uri(scheme: 'mailto', path: email);
     try {
       bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);

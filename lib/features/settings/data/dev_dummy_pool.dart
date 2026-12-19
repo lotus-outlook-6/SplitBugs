@@ -178,18 +178,18 @@ class DevDummyPool {
     final bool isHighActivity = index % 3 == 1; // ~1/3 high activity, 2/3 low/medium
     final int expenseCount = isHighActivity ? (6 + rng.nextInt(5)) : (1 + rng.nextInt(3));
 
-    // Deadline variety: ~60% have deadlines (some within 2-9 days, some overdue by 1-2 days)
+    // Deadline variety: start date is ALWAYS today when dumped; ~70% have future durations (3..25 days),
+    // ~30% have no dates (`null`), so newly dumped groups are never already expired.
     DateTime? startDate;
     DateTime? endDate;
-    if (index % 5 != 0) {
-      startDate = now.subtract(Duration(days: 15 + rng.nextInt(15)));
-      if (index % 4 == 0) {
-        // Already at/past deadline for testing overdue 2x/day reminders
-        endDate = now.subtract(Duration(days: rng.nextInt(3)));
-      } else {
-        // Inside the 10-day reminder window
-        endDate = now.add(Duration(days: 1 + rng.nextInt(9)));
-      }
+    if (index % 3 != 0) {
+      final today = DateTime(now.year, now.month, now.day);
+      startDate = today;
+      // Mix shorter (3..9 days, within the 10-day reminder window) and longer (12..25 days) durations
+      final durationDays = (index % 2 == 0)
+          ? (3 + rng.nextInt(7))
+          : (12 + rng.nextInt(14));
+      endDate = today.add(Duration(days: durationDays));
     }
 
     final expenses = <ExpenseModel>[];
@@ -204,15 +204,70 @@ class DevDummyPool {
 
       // Ensure realistic mix of you paying and teammates paying so reminders work naturally
       final payer = (e % 2 == 0) ? others[e % others.length] : meDisplay;
-      final share = double.parse((amount / members.length).toStringAsFixed(2));
+
+      // Mix exact unequal splits, subset member splits, and full-group equal splits
+      final splitMode = (members.length >= 2) ? (e % 3) : 2;
+      late final List<String> participants;
       final splits = <String, double>{};
-      double allocated = 0;
-      for (int m = 0; m < members.length; m++) {
-        if (m == members.length - 1) {
-          splits[members[m]] = double.parse((amount - allocated).toStringAsFixed(2));
+
+      if (splitMode == 0) {
+        // Exact unequal split across members (e.g. weights 3, 2, 1, ...)
+        participants = List<String>.from(members);
+        final weights = <int>[
+          for (int i = 0; i < participants.length; i++)
+            1 + ((index + e + i * 2) % 3),
+        ];
+        // Ensure weights are not all identical so exact split is genuinely non-equal
+        if (weights.length >= 2 && weights.toSet().length == 1) {
+          weights[0] += 2;
+        }
+        final totalWeight = weights.fold<int>(0, (s, w) => s + w);
+        double allocated = 0;
+        for (int m = 0; m < participants.length; m++) {
+          if (m == participants.length - 1) {
+            splits[participants[m]] =
+                double.parse((amount - allocated).toStringAsFixed(2));
+          } else {
+            final share = double.parse(
+              ((amount * weights[m]) / totalWeight).toStringAsFixed(2),
+            );
+            splits[participants[m]] = share;
+            allocated += share;
+          }
+        }
+      } else if (splitMode == 1 && members.length >= 3) {
+        // Partial / subset split (only payer + 1 other member, or you + 1 teammate)
+        final partner = payer == meDisplay
+            ? others[(e + index) % others.length]
+            : meDisplay;
+        participants = [payer, partner];
+        // Slightly unequal 60/40 exact split on half of subset expenses, equal on others
+        if ((e + index) % 2 == 0) {
+          final firstShare =
+              double.parse((amount * 0.6).toStringAsFixed(2));
+          splits[participants[0]] = firstShare;
+          splits[participants[1]] =
+              double.parse((amount - firstShare).toStringAsFixed(2));
         } else {
-          splits[members[m]] = share;
-          allocated += share;
+          final half = double.parse((amount / 2).toStringAsFixed(2));
+          splits[participants[0]] = half;
+          splits[participants[1]] =
+              double.parse((amount - half).toStringAsFixed(2));
+        }
+      } else {
+        // Equal split across all members
+        participants = List<String>.from(members);
+        final share =
+            double.parse((amount / participants.length).toStringAsFixed(2));
+        double allocated = 0;
+        for (int m = 0; m < participants.length; m++) {
+          if (m == participants.length - 1) {
+            splits[participants[m]] =
+                double.parse((amount - allocated).toStringAsFixed(2));
+          } else {
+            splits[participants[m]] = share;
+            allocated += share;
+          }
         }
       }
 
@@ -223,7 +278,7 @@ class DevDummyPool {
           amount: amount,
           currency: symbol,
           paidBy: payer,
-          splitWith: List<String>.from(members),
+          splitWith: participants,
           splits: splits,
           categoryItem: ExpenseCategory.findItemByName(tmpl['cat'] as String),
           date: now.subtract(Duration(hours: (expenseCount - e) * 3 + rng.nextInt(3))),

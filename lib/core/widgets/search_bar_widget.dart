@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class AnimatedSearchBar extends StatefulWidget {
@@ -93,6 +94,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                     widget.onChanged?.call(val);
                   },
                   onSubmitted: (val) {
+                    FeedbackService.mediumImpact();
                     widget.onSubmitted?.call(val);
                   },
                   decoration: InputDecoration(
@@ -143,6 +145,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                       hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
                       splashColor: theme.colorScheme.onSurface.withValues(alpha: 0.12),
                       onTap: () {
+                        FeedbackService.mediumImpact();
                         _controller.clear();
                         widget.onChanged?.call('');
                         widget.onCancel();
@@ -167,6 +170,7 @@ class _AnimatedSearchBarState extends State<AnimatedSearchBar> {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
+                    FeedbackService.mediumImpact();
                     widget.onSubmitted?.call(_controller.text);
                     _focusNode.unfocus();
                   },

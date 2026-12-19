@@ -293,8 +293,11 @@ class GroupDetailsScreen extends StatelessWidget {
             body: _GroupDetailsScrollBody(
               group: group,
               groupColor: groupColor,
-              onMembersTap: () => _showMembersList(context, group),
               actionButtons: _buildActionButtons(context, group, applyExpiryRules),
+              onMembersTap: () {
+                FeedbackService.lightImpact();
+                _showMembersList(context, group);
+              },
               initialExpenseId: initialExpenseId,
               openSettleUp: openSettleUp,
               openComments: openComments,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,8 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/widgets/shimmer_skeleton.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -29,27 +32,44 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   final ScrollController _scrollController = ScrollController();
   int _visibleCount = _pageSize;
+  bool _isSkeletonRefreshing = false;
+  bool _revealAfterRefresh = false;
+  int _refreshGeneration = 0;
+  Timer? _skeletonTimer;
 
   @override
   void dispose() {
+    _skeletonTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _onRefresh() async {
-    HapticFeedback.lightImpact();
+    FeedbackService.lightImpact();
+    _skeletonTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _isSkeletonRefreshing = true;
+        _revealAfterRefresh = false;
+        _refreshGeneration++;
+        _visibleCount = _pageSize;
+      });
+    }
     try {
       await Future.wait([
         context.read<ActivityProvider>().refreshActivities(),
         context.read<GroupsProvider>().refreshAndSortGroups(),
-        Future.delayed(const Duration(milliseconds: 350)),
+        Future.delayed(const Duration(milliseconds: 220)),
       ]);
     } catch (_) {}
-    if (mounted) {
-      setState(() {
-        _visibleCount = _pageSize;
-      });
-    }
+    _skeletonTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) {
+        setState(() {
+          _isSkeletonRefreshing = false;
+          _revealAfterRefresh = true;
+        });
+      }
+    });
   }
 
   String _cleanCurrencySymbol(String currency) {
@@ -256,7 +276,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => _onActivityTap(context, activity, group),
+            onTap: () {
+              FeedbackService.lightImpact();
+              _onActivityTap(context, activity, group);
+            },
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -361,6 +384,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         closedBuilder: (context, openContainer) {
           return GestureDetector(
             onTap: () {
+              FeedbackService.lightImpact();
               SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${activity.groupId}'));
               openContainer();
             },
@@ -740,7 +764,24 @@ class _ActivityScreenState extends State<ActivityScreen> {
           );
         }
 
-        if (activities.isEmpty) {
+        if (_isSkeletonRefreshing) {
+          listChildren.add(
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ShimmerStripeOverlay(
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                  child: ShimmerBone(width: 140, height: 18),
+                ),
+              ),
+            ),
+          );
+          final skelCount = activities.isEmpty ? 4 : math.min(activities.length, 6);
+          for (int i = 0; i < skelCount; i++) {
+            listChildren.add(const ActivityTabSkeletonCard());
+          }
+        } else if (activities.isEmpty) {
           listChildren.add(
             DashedBorderContainer(
               color: Colors.grey.withValues(alpha: 0.4),
@@ -767,6 +808,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           );
         } else {
           int sectionIndex = 0;
+          int revealIdx = 0;
           groupedActivities.forEach((date, dayActivities) {
             final headerText = _formatDateHeader(date);
             listChildren.add(
@@ -784,15 +826,26 @@ class _ActivityScreenState extends State<ActivityScreen> {
               } catch (_) {
                 group = null;
               }
-              listChildren.add(
-                _buildActivityCard(
-                  context,
-                  activity,
-                  group,
-                  onSurface,
-                  secondary,
-                ),
+              final card = _buildActivityCard(
+                context,
+                activity,
+                group,
+                onSurface,
+                secondary,
               );
+              if (_revealAfterRefresh) {
+                listChildren.add(
+                  StaggeredRevealCard(
+                    key: ValueKey('act_rev_${_refreshGeneration}_${activity.id}'),
+                    index: revealIdx,
+                    skeletonPlaceholder: const ActivityTabSkeletonCard(),
+                    child: card,
+                  ),
+                );
+              } else {
+                listChildren.add(card);
+              }
+              revealIdx++;
             }
             sectionIndex++;
           });
@@ -810,6 +863,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: () {
+                        FeedbackService.selectionClick();
                         setState(() {
                           _visibleCount += _pageSize;
                         });

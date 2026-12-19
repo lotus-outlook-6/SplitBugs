@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -148,6 +149,7 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
   }
 
   void _toggleExpanded() {
+    FeedbackService.selectionClick();
     setState(() {
       _isExpanded = !_isExpanded;
     });
@@ -166,7 +168,11 @@ class CommentsCardState extends State<CommentsCard> with SingleTickerProviderSta
 
   void _postComment() {
     final text = _commentController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      FeedbackService.selectionClick();
+      return;
+    }
+    FeedbackService.mediumImpact();
 
     final myName = StorageService.getString('user_name') ?? 'Me';
     final cleanMyName = myName.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();

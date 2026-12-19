@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
+import 'package:splitsbug_app/core/widgets/shimmer_skeleton.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -28,6 +30,10 @@ class GroupsScreen extends StatefulWidget {
 class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
   late final AnimationController _cardsAnimController;
+  bool _isSkeletonRefreshing = false;
+  bool _revealAfterRefresh = false;
+  int _refreshGeneration = 0;
+  Timer? _skeletonTimer;
 
   @override
   void initState() {
@@ -53,6 +59,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _skeletonTimer?.cancel();
     MainScreen.cardEntranceTrigger.removeListener(_onCardEntranceTriggered);
     _cardsAnimController.dispose();
     _scrollController.dispose();
@@ -60,13 +67,29 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
   }
 
   Future<void> _onRefresh() async {
-    HapticFeedback.lightImpact();
+    FeedbackService.lightImpact();
+    _skeletonTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _isSkeletonRefreshing = true;
+        _revealAfterRefresh = false;
+        _refreshGeneration++;
+      });
+    }
     try {
       await Future.wait([
         context.read<GroupsProvider>().refreshAndSortGroups(),
-        Future.delayed(const Duration(milliseconds: 350)),
+        Future.delayed(const Duration(milliseconds: 220)),
       ]);
     } catch (_) {}
+    _skeletonTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) {
+        setState(() {
+          _isSkeletonRefreshing = false;
+          _revealAfterRefresh = true;
+        });
+      }
+    });
   }
 
 
@@ -486,46 +509,74 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                       100,
                     ),
                     children: [
-                      _buildAnimatedHeader(context, _buildOverallHeader(context, allGroups)),
-                      const SizedBox(height: 24),
-                      if (groups.isEmpty)
-                        _buildAnimatedEmptyState(
-                          context,
-                          DashedBorderContainer(
-                            color: Colors.grey.withValues(alpha: 0.4),
-                            strokeWidth: 1.5,
-                            borderRadius: 16.0,
-                            dashPattern: const [6.0, 4.0],
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-                            child: Center(
-                              child: Text(
-                                isSearching
-                                    ? 'No groups found matching "${groupsProvider.searchQuery}"'
-                                    : 'No groups yet. Create one to get started!',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: secondary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
+                      if (_isSkeletonRefreshing) ...[
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 24),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ShimmerStripeOverlay(
+                              borderRadius: BorderRadius.all(Radius.circular(8)),
+                              child: ShimmerBone(width: 220, height: 22),
+                            ),
+                          ),
+                        ),
+                        ...List.generate(
+                          groups.isEmpty ? 3 : groups.length,
+                          (_) => const GroupSkeletonCard(),
+                        ),
+                      ] else ...[
+                        _buildAnimatedHeader(context, _buildOverallHeader(context, allGroups)),
+                        const SizedBox(height: 24),
+                        if (groups.isEmpty)
+                          _buildAnimatedEmptyState(
+                            context,
+                            DashedBorderContainer(
+                              color: Colors.grey.withValues(alpha: 0.4),
+                              strokeWidth: 1.5,
+                              borderRadius: 16.0,
+                              dashPattern: const [6.0, 4.0],
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+                              child: Center(
+                                child: Text(
+                                  isSearching
+                                      ? 'No groups found matching "${groupsProvider.searchQuery}"'
+                                      : 'No groups yet. Create one to get started!',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: secondary,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        )
-                      else
-                        ...groups.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final group = entry.value;
-                          return _buildAnimatedCard(
-                            context,
-                            Padding(
-                              padding: EdgeInsets.only(bottom: index == groups.length - 1 ? 0 : 16),
+                          )
+                        else
+                          ...groups.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final group = entry.value;
+                            final cardWidget = Padding(
+                              padding: EdgeInsets.only(
+                                bottom: index == groups.length - 1 ? 0 : 16,
+                              ),
                               child: _buildGroupCard(context, group, onSurface, secondary),
-                            ),
-                            index,
-                          );
-                        }),
+                            );
+                            if (_revealAfterRefresh) {
+                              return StaggeredRevealCard(
+                                key: ValueKey('grp_rev_${_refreshGeneration}_${group.id}'),
+                                index: index,
+                                skeletonPlaceholder: const GroupSkeletonCard(),
+                                child: cardWidget,
+                              );
+                            }
+                            return _buildAnimatedCard(
+                              context,
+                              cardWidget,
+                              index,
+                            );
+                          }),
+                      ],
                     ],
                   ),
                 ),

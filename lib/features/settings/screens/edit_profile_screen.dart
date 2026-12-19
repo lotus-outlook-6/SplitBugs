@@ -5,6 +5,7 @@ import 'package:splitsbug_app/core/widgets/photo_options_bottom_sheet.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/services/android_toast_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
@@ -53,7 +54,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     final pfpBase64 = StorageService.getString('user_pfp_base64') ?? '';
-    final themeColor = StorageService.getString('user_pfp_color') ?? '';
+    var themeColor = StorageService.getString('user_pfp_color') ?? '';
+    if (themeColor.isEmpty && name.isNotEmpty) {
+      themeColor = UserAccountService.defaultPfpColorForName(name);
+      await StorageService.setString('user_pfp_color', themeColor);
+      await UserAccountService.syncActiveUserProfile();
+    }
 
     if (mounted) {
       setState(() {
@@ -178,6 +184,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   void _showProfilePhotoOptions() {
+    FeedbackService.lightImpact();
     PhotoOptionsBottomSheet.show(
       context,
       title: 'Profile picture',
@@ -251,7 +258,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: IgnorePointer(
-          ignoring: readOnly && onTap == null,
+          ignoring: readOnly,
           child: TextField(
             controller: controller,
             readOnly: readOnly,
@@ -371,6 +378,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 controller: _emailController,
                 readOnly: true,
                 fillColor: lockedFieldBg,
+                onTap: () {
+                  FeedbackService.lightImpact();
+                  AndroidToastService.show(
+                    context,
+                    'Contact developer for email migration or update queries',
+                  );
+                },
               ),
               const SizedBox(height: 20),
 
@@ -378,7 +392,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _buildTextField(
                 controller: _dobController,
                 readOnly: true,
-                onTap: () => _selectDate(context),
+                onTap: () {
+                  FeedbackService.lightImpact();
+                  _selectDate(context);
+                },
                 hintText: 'dd/mm/yyyy',
                 suffix: Icon(Icons.calendar_today_outlined, color: secondaryText, size: 20),
               ),
@@ -390,6 +407,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 readOnly: true,
                 fillColor: lockedFieldBg,
                 hintText: 'XXXXXXXXXX',
+                onTap: () {
+                  FeedbackService.lightImpact();
+                  AndroidToastService.show(
+                    context,
+                    'Contact developer for phone number update queries',
+                  );
+                },
                 prefix: IntrinsicHeight(
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -431,10 +455,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                        _themeColor != _initialThemeColor;
                     
                     if (hasChanges) {
+                      final colorToSave = _themeColor.isNotEmpty
+                          ? _themeColor
+                          : UserAccountService.defaultPfpColorForName(_firstNameController.text);
                       StorageService.setString('user_name', _firstNameController.text);
                       StorageService.setString('user_dob', _dobController.text);
                       StorageService.setString('user_pfp_base64', _pfpBase64);
-                      StorageService.setString('user_pfp_color', _themeColor);
+                      StorageService.setString('user_pfp_color', colorToSave);
                       UserAccountService.syncActiveUserProfile();
                     }
                     

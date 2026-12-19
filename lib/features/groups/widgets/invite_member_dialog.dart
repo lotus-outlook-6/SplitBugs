@@ -66,7 +66,6 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
   late String _selectedRole;
   late String _initialRole;
   String? _emailError;
-  bool _justSentInvite = false;
 
   @override
   void initState() {
@@ -155,7 +154,6 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
     final currentRole = group.roles[widget.memberName] ?? 'No role';
     final hasJoined = _hasJoined(currentRole);
     final isEmailLocked = _isEmailWithinCooldown(group);
-    final hasInvited = (group.invitedEmails[widget.memberName] ?? '').isNotEmpty;
     final isEmailValid = EmailUtils.isValidEmail(_emailController.text);
 
     return Dialog(
@@ -228,27 +226,6 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                 ),
               ),
             ),
-            if ((_justSentInvite || hasInvited) && !hasJoined) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 16,
-                    color: AppTheme.successColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Invitation sent',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.successColor,
-                    ),
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: 20),
             const Text(
               'Role',
@@ -389,44 +366,7 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 TextButton.icon(
-                  onPressed: () {
-                    final updatedMembers = List<String>.from(group.members)
-                      ..remove(widget.memberName);
-                    final updatedRoles = Map<String, String>.from(group.roles)
-                      ..remove(widget.memberName);
-                    final updatedEmails = Map<String, String>.from(group.invitedEmails)
-                      ..remove(widget.memberName);
-                    final updatedInvitedAt =
-                        Map<String, DateTime>.from(group.invitedAt)
-                          ..remove(widget.memberName);
-
-                    widget.groupsProvider.updateGroup(
-                      group.copyWith(
-                        members: updatedMembers,
-                        roles: updatedRoles,
-                        invitedEmails: updatedEmails,
-                        invitedAt: updatedInvitedAt,
-                      ),
-                    );
-
-                    if (widget.logActivity) {
-                      try {
-                        final activityProvider =
-                            Provider.of<ActivityProvider>(context, listen: false);
-                        activityProvider.logActivity(
-                          group.id,
-                          'You removed ${widget.memberName} from the group',
-                        );
-                      } catch (_) {}
-                    }
-
-                    _showBottomMessage(
-                      '${widget.memberName} removed from group',
-                      backgroundColor: AppTheme.dangerColor,
-                      onParent: true,
-                    );
-                    Navigator.pop(context);
-                  },
+                  onPressed: () => _confirmRemoveMember(group),
                   icon: const Icon(
                     Icons.delete_outline,
                     color: AppTheme.dangerColor,
@@ -469,20 +409,14 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                         onPressed: isEmailLocked
                             ? () {
                                 FeedbackService.mediumImpact();
-                                final invitedEmail =
-                                    group.invitedEmails[widget.memberName] ??
-                                        _emailController.text.trim();
                                 final updatedInvitedAt =
                                     Map<String, DateTime>.from(group.invitedAt);
                                 updatedInvitedAt[widget.memberName] = DateTime.now();
                                 widget.groupsProvider.updateGroup(
                                   group.copyWith(invitedAt: updatedInvitedAt),
                                 );
-                                setState(() {
-                                  _justSentInvite = true;
-                                });
                                 _showBottomMessage(
-                                  'Invitation re-sent to $invitedEmail',
+                                  'Invitation sent! Please wait 24 hours to invite a different email.',
                                   backgroundColor: AppTheme.successColor,
                                 );
                               }
@@ -508,11 +442,10 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
                                       ),
                                     );
                                     setState(() {
-                                      _justSentInvite = true;
                                       _emailError = null;
                                     });
                                     _showBottomMessage(
-                                      'Invitation sent to $email',
+                                      'Invitation sent! Please wait 24 hours to invite a different email.',
                                       backgroundColor: AppTheme.successColor,
                                     );
                                   }
@@ -590,6 +523,145 @@ class _InviteMemberDialogState extends State<InviteMemberDialog> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmRemoveMember(GroupModel group) {
+    final theme = Theme.of(context);
+    FeedbackService.heavyImpact();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.dangerColor.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.person_remove_outlined,
+                  color: AppTheme.dangerColor,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Remove ${widget.memberName}?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Are you sure you want to remove ${widget.memberName} from "${group.name}"?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: theme.textTheme.bodySmall?.color,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        FeedbackService.selectionClick();
+                        Navigator.pop(dialogContext);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        side: BorderSide(color: theme.dividerColor),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(color: theme.colorScheme.onSurface),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        FeedbackService.heavyImpact();
+                        Navigator.pop(dialogContext);
+                        final updatedMembers = List<String>.from(group.members)
+                          ..remove(widget.memberName);
+                        final updatedRoles = Map<String, String>.from(group.roles)
+                          ..remove(widget.memberName);
+                        final updatedEmails =
+                            Map<String, String>.from(group.invitedEmails)
+                              ..remove(widget.memberName);
+                        final updatedInvitedAt =
+                            Map<String, DateTime>.from(group.invitedAt)
+                              ..remove(widget.memberName);
+
+                        widget.groupsProvider.updateGroup(
+                          group.copyWith(
+                            members: updatedMembers,
+                            roles: updatedRoles,
+                            invitedEmails: updatedEmails,
+                            invitedAt: updatedInvitedAt,
+                          ),
+                        );
+
+                        if (widget.logActivity) {
+                          try {
+                            final activityProvider = Provider.of<ActivityProvider>(
+                              context,
+                              listen: false,
+                            );
+                            activityProvider.logActivity(
+                              group.id,
+                              'You removed ${widget.memberName} from the group',
+                            );
+                          } catch (_) {}
+                        }
+
+                        _showBottomMessage(
+                          '${widget.memberName} removed from group',
+                          backgroundColor: AppTheme.dangerColor,
+                          onParent: true,
+                        );
+                        Navigator.pop(context);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.dangerColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      child: const Text('Remove'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class CustomDropdownField<T> extends StatefulWidget {
@@ -83,6 +84,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
   }
 
   void _toggleDropdown() {
+    FeedbackService.selectionClick();
     if (_isOpen) {
       _closeDropdown();
     } else {
@@ -203,6 +205,7 @@ class _CustomDropdownFieldState<T> extends State<CustomDropdownField<T>>
                                     color: Colors.transparent,
                                     child: InkWell(
                                       onTap: () {
+                                        FeedbackService.selectionClick();
                                         widget.onChanged(item);
                                         _closeDropdown();
                                       },

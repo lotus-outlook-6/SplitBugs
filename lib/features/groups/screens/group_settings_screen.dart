@@ -7,7 +7,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
-import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
@@ -99,14 +98,20 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () {
+              FeedbackService.lightImpact();
+              Navigator.of(dialogContext).pop(false);
+            },
             child: Text(
               'Cancel',
               style: TextStyle(color: theme.colorScheme.onSurface),
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            onPressed: () {
+              FeedbackService.heavyImpact();
+              Navigator.of(dialogContext).pop(true);
+            },
             child: const Text(
               'Remove',
               style: TextStyle(
@@ -326,6 +331,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                   backgroundColor: AppTheme.brandColor,
                                   deleteIcon: const Icon(Icons.close, color: Colors.white, size: 16),
                                   onDeleted: () {
+                                    FeedbackService.lightImpact();
                                     setState(() {
                                       newMembers.remove(member);
                                     });
@@ -360,6 +366,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                           return;
                         }
                         if (text.isNotEmpty && !group.members.contains(text) && !newMembers.contains(text)) {
+                          FeedbackService.mediumImpact();
                           setState(() {
                             newMembers.add(text);
                             memberController.clear();
@@ -397,6 +404,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       alignment: Alignment.centerRight,
                       child: ElevatedButton(
                         onPressed: () {
+                          FeedbackService.mediumImpact();
                           if (newMembers.isNotEmpty) {
                             if (group.members.length + newMembers.length > 100) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -519,8 +527,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         ),
                       ),
                     ),
-                    if (group.type != 'Developer')
-                      InkWell(
+                    InkWell(
                         onTap: () {
                           FeedbackService.lightImpact();
                           SystemNavigator.routeInformationUpdated(uri: Uri.parse('/groups/${group.id}/edit'));
@@ -611,8 +618,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    if (group.type != 'Developer')
-                      InkWell(
+                    InkWell(
                         onTap: () {
                           FeedbackService.lightImpact();
                           _showManageMembersDialog(context, group, groupsProvider);
@@ -717,7 +723,10 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                                 const SizedBox(width: 8),
                                 IconButton(
                                   icon: Icon(Icons.more_vert, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-                                  onPressed: () => _showInviteMemberDialog(context, group, groupsProvider, member),
+                                  onPressed: () {
+                                    FeedbackService.lightImpact();
+                                    _showInviteMemberDialog(context, group, groupsProvider, member);
+                                  },
                                 ),
                               ],
                             ],
@@ -734,7 +743,10 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                           borderRadius: BorderRadius.circular(12),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
-                            onTap: () => _showAllMembersPopup(context, group),
+                            onTap: () {
+                              FeedbackService.selectionClick();
+                              _showAllMembersPopup(context, group);
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Icon(Icons.keyboard_arrow_down, color: Theme.of(context).colorScheme.onSurface),
@@ -742,22 +754,6 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                           ),
                         ),
                       ),
-                    const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _confirmDeleteGroup(context, group, groupsProvider),
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        label: const Text('Delete group', style: TextStyle(fontSize: 16)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFEF4444),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -767,119 +763,4 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
       },
     );
   }
-
-  void _confirmDeleteGroup(BuildContext context, GroupModel group, GroupsProvider groupsProvider) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        final theme = Theme.of(dialogContext);
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.dividerColor),
-          ),
-          backgroundColor: theme.dialogTheme.backgroundColor ?? theme.cardColor,
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Delete Group?',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Are you sure you want to delete "${group.name}"? This will delete all expenses and records associated with this group.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: theme.textTheme.bodySmall?.color ?? const Color(0xFF6B7280),
-                    height: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          FeedbackService.lightImpact();
-                          Navigator.pop(dialogContext);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          side: BorderSide(color: theme.dividerColor),
-                        ),
-                        child: Text(
-                          'Cancel',
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurface,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        FeedbackService.mediumImpact();
-                        final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
-                        activityProvider.logActivity(
-                          group.id,
-                          'You deleted the group "${group.name}"',
-                          type: 'group_deleted',
-                          groupName: group.name,
-                          actorName: 'You',
-                        );
-                        Navigator.pop(dialogContext);
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                        context.go('/groups');
-                        groupsProvider.deleteGroup(group.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Group "${group.name}" deleted'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: Colors.black87,
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEF4444),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Delete',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
 }

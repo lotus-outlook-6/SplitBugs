@@ -338,6 +338,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _onItemTapped(int index) {
+    FeedbackService.strongImpact();
     // Auto-close notifications panel with animation if it's open
     if (_isNotificationsOpen) {
       _closeNotifications();
@@ -360,7 +361,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   }
 
   void _switchTab(int index) {
-    FeedbackService.lightImpact();
     final wasCreatingGroup = _isCreatingGroup;
     final wasSearching = _isSearching;
     if (wasSearching) {
@@ -432,6 +432,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             FeedbackService.lightImpact();
             _closeCreateGroup();
           } else if (_isSearching) {
+            FeedbackService.mediumImpact();
             context.read<GroupsProvider>().clearSearchQuery();
             context.read<ActivityProvider>().clearSearchQuery();
             setState(() => _isSearching = false);
@@ -722,11 +723,11 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                             return;
                           }
                           if (_isCreatingGroup) {
-                            FeedbackService.lightImpact();
                             FocusScope.of(context).unfocus();
                             if (_canSaveGroup) {
                               _createGroupKey.currentState?.saveGroup();
                             } else {
+                              FeedbackService.lightImpact();
                               _closeCreateGroup();
                             }
                             return;

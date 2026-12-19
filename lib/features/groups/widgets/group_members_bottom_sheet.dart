@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
@@ -249,6 +250,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                                     return GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onTap: () {
+                                        FeedbackService.lightImpact();
                                         SplitBreakdownBottomSheet.show(
                                           context,
                                           group: currentGroup,
@@ -314,6 +316,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
                                                 IconButton(
                                                   icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
                                                   onPressed: () {
+                                                    FeedbackService.lightImpact();
                                                     widget.onInviteMember(context, currentGroup, groupsProvider, member);
                                                   },
                                                 ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -47,6 +49,7 @@ class _ActivityCardState extends State<ActivityCard> {
   }
 
   void _confirmDelete(BuildContext context, ExpenseModel expense) {
+    FeedbackService.heavyImpact();
     final isPayment = expense.description == 'Payment';
     final title = isPayment ? 'Delete Payment?' : 'Delete Expense?';
     final msg = isPayment 
@@ -86,7 +89,10 @@ class _ActivityCardState extends State<ActivityCard> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        FeedbackService.lightImpact();
+                        Navigator.pop(context);
+                      },
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -166,6 +172,7 @@ class _ActivityCardState extends State<ActivityCard> {
   }
 
   void _confirmBatchDelete(BuildContext context, List<ExpenseModel> payments) {
+    FeedbackService.heavyImpact();
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -201,7 +208,10 @@ class _ActivityCardState extends State<ActivityCard> {
                 children: [
                   Expanded(
                     child: TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        FeedbackService.lightImpact();
+                        Navigator.pop(context);
+                      },
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -223,6 +233,7 @@ class _ActivityCardState extends State<ActivityCard> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
+                        FeedbackService.heavyImpact();
                         Navigator.pop(context);
                         final groupsProvider = Provider.of<GroupsProvider>(context, listen: false);
                         final activityProvider = Provider.of<ActivityProvider>(context, listen: false);
@@ -587,6 +598,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
   }
 
   void _toggleExpand() {
+    FeedbackService.selectionClick();
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {
@@ -598,21 +610,66 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
     });
   }
 
+  String _memberDisplayName(
+    String member,
+    String currentUserName, {
+    required bool firstNameOnly,
+  }) {
+    final isMe = member.contains('(You)') ||
+        member.toLowerCase() == currentUserName.toLowerCase() ||
+        member.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+    if (isMe) return 'You';
+    final clean = member.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    if (!firstNameOnly) return clean;
+    return clean.isNotEmpty ? clean.split(RegExp(r'\s+')).first : clean;
+  }
+
+  Widget _buildSplitMemberAvatar(String member, String currentUserName) {
+    final isMe = member.contains('(You)') ||
+        member.toLowerCase() == currentUserName.toLowerCase() ||
+        member.toLowerCase() == '$currentUserName (you)'.toLowerCase();
+    if (isMe) {
+      return UserAvatar(
+        radius: 13,
+        name: currentUserName,
+        base64Image: StorageService.getString('user_pfp_base64'),
+        themeColorHex: StorageService.getString('user_pfp_color'),
+      );
+    }
+    final clean = member.replaceAll(RegExp(r'\s*\([Yy]ou\)\s*'), '').trim();
+    final color = ColorUtils.getColorForString(clean);
+    return CircleAvatar(
+      radius: 13,
+      backgroundColor: color.withValues(alpha: 0.18),
+      child: Text(
+        clean.isNotEmpty ? clean[0].toUpperCase() : '?',
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final expense = widget.expense;
     final currencySymbol = widget.currencySymbol;
     final currentUserName = StorageService.getString('user_name') ?? 'Me';
-    final isPaidByMe = expense.paidBy.contains('(You)') ||
-        expense.paidBy.toLowerCase() == currentUserName.toLowerCase() ||
-        expense.paidBy.toLowerCase() == '$currentUserName (you)'.toLowerCase();
-    final payerName = isPaidByMe ? 'You' : expense.paidBy.replaceAll('(You)', '').trim();
+    final payerName = _memberDisplayName(
+      expense.paidBy,
+      currentUserName,
+      firstNameOnly: !_isExpanded,
+    );
 
     final splitMembersStr = expense.splitWith.length == widget.group.members.length
         ? 'Split for all'
         : expense.splitWith.length <= 2
-            ? expense.splitWith.map((s) => s.contains('(You)') ? 'You' : s.replaceAll('(You)', '').trim()).join(', ')
-            : '${expense.splitWith.take(2).map((s) => s.contains('(You)') ? 'You' : s.replaceAll('(You)', '').trim()).join(', ')} + ${expense.splitWith.length - 2}';
+            ? expense.splitWith
+                .map((s) => _memberDisplayName(s, currentUserName, firstNameOnly: true))
+                .join(', ')
+            : '${expense.splitWith.take(2).map((s) => _memberDisplayName(s, currentUserName, firstNameOnly: true)).join(', ')} + ${expense.splitWith.length - 2}';
 
     return AnimatedBuilder(
       animation: _highlightAnimation,
@@ -816,14 +873,30 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              split.key,
-                              style: TextStyle(
-                                color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
-                                fontWeight: FontWeight.w400,
-                                fontSize: 15,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  _buildSplitMemberAvatar(
+                                    split.key,
+                                    currentUserName,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      split.key,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                            const SizedBox(width: 12),
                             Text(
                               '$currencySymbol${split.value.toStringAsFixed(2)}',
                               style: TextStyle(
@@ -1099,6 +1172,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
   }
 
   void _toggleExpand() {
+    FeedbackService.selectionClick();
     setState(() {
       _isExpanded = !_isExpanded;
       if (_isExpanded) {

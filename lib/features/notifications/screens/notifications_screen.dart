@@ -12,9 +12,12 @@ import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
 import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   final VoidCallback onClose;
   const NotificationsScreen({super.key, required this.onClose});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
 
   static IconData _iconForType(AppNotificationType type) {
     switch (type) {
@@ -313,7 +316,7 @@ class NotificationsScreen extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () {
-                            FeedbackService.lightImpact();
+                            FeedbackService.heavyImpact();
                             notifProvider?.dismissNotification(item.id);
                             Navigator.of(sheetCtx).pop();
                             ScaffoldMessenger.of(context).clearSnackBars();
@@ -409,6 +412,11 @@ class NotificationsScreen extends StatelessWidget {
       },
     );
   }
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  static const int _pageSize = 10;
+  int _visibleCount = _pageSize;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +476,7 @@ class NotificationsScreen extends StatelessWidget {
                                   color: theme.colorScheme.onSurface, size: 24),
                               onPressed: () {
                                 FeedbackService.lightImpact();
-                                onClose();
+                                widget.onClose();
                               },
                               splashRadius: 22,
                             ),
@@ -535,13 +543,50 @@ class NotificationsScreen extends StatelessWidget {
                   );
                 }
 
+                final hasMore = items.length > _visibleCount;
+                final visibleItems =
+                    hasMore ? items.take(_visibleCount).toList() : items;
+
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
-                  itemCount: items.length,
+                  itemCount: visibleItems.length + (hasMore ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    final item = items[index];
-                    final accent = _colorForType(item.type);
+                    if (hasMore && index == visibleItems.length) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 12, bottom: 16),
+                          child: InkWell(
+                            onTap: () {
+                              FeedbackService.selectionClick();
+                              setState(() {
+                                _visibleCount += _pageSize;
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(24),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: theme.cardColor,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: theme.dividerColor,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: theme.colorScheme.onSurface,
+                                size: 26,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final item = visibleItems[index];
+                    final accent = NotificationsScreen._colorForType(item.type);
                     final showGroupSuffix = item.isDeveloper &&
                         item.groupName != null &&
                         item.groupName!.isNotEmpty;
@@ -569,10 +614,10 @@ class NotificationsScreen extends StatelessWidget {
                           onTap: () {
                             FeedbackService.lightImpact();
                             notifProvider.markAsRead(item.id);
-                            handleNotificationAction(
+                            NotificationsScreen.handleNotificationAction(
                               context,
                               item,
-                              onBeforeNavigate: onClose,
+                              onBeforeNavigate: widget.onClose,
                             );
                           },
                           borderRadius: BorderRadius.circular(16),
@@ -596,7 +641,7 @@ class NotificationsScreen extends StatelessWidget {
                                     color: accent.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Icon(_iconForType(item.type), color: accent, size: 20),
+                                  child: Icon(NotificationsScreen._iconForType(item.type), color: accent, size: 20),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(

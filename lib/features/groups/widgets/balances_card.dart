@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -154,13 +155,16 @@ class BalancesCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => SplitBreakdownBottomSheet.show(
-            context,
-            group: group,
-            personA: debt.from,
-            personB: debt.to,
-            currentUserName: currentUserName,
-          ),
+          onTap: () {
+            FeedbackService.lightImpact();
+            SplitBreakdownBottomSheet.show(
+              context,
+              group: group,
+              personA: debt.from,
+              personB: debt.to,
+              currentUserName: currentUserName,
+            );
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
@@ -360,7 +364,10 @@ class BalancesCard extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () => _showAllBalancesBottomSheet(context, allDebts, currentUserName),
+                      onTap: () {
+                        FeedbackService.lightImpact();
+                        _showAllBalancesBottomSheet(context, allDebts, currentUserName);
+                      },
                       borderRadius: BorderRadius.circular(6),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

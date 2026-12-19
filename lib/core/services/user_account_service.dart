@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:splitsbug_app/core/services/crypto_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/color_utils.dart';
 
 /// Multi-user credential & scoped storage registry.
 /// Ensures each user's groups, activities, notifications, and seeded pools
-/// remain isolated by email while preserving login across resets of app data.
+/// remain isolated by email while encrypting passwords & app passcodes locally.
 class UserAccountService {
   UserAccountService._();
 
@@ -43,26 +45,60 @@ class UserAccountService {
     await StorageService.setString(_usersMapKey, jsonEncode(map));
   }
 
-  /// Ensures legacy single-user installs are registered inside `registered_users_v1`
-  /// and migrates legacy unscoped groups/activities/notifications once.
+  static String defaultPfpColorForName(String name) {
+    return ColorUtils.getColorForString(name.isEmpty ? 'User' : name)
+        .toARGB32()
+        .toString();
+  }
+
+  /// Ensures legacy installs are migrated:
+  /// - registers user inside `registered_users_v1`
+  /// - migrates `%40` keys -> `@` keys
+  /// - encrypts plaintext `user_password` & `app_lock_passcode`
+  /// - backfills missing `user_pfp_color`
   static Future<void> ensureLegacyUserMigrated() async {
+    final rawPasscode = StorageService.getString('app_lock_passcode');
+    if (rawPasscode != null && rawPasscode.isNotEmpty && !CryptoService.isEncrypted(rawPasscode)) {
+      await StorageService.setString('app_lock_passcode', CryptoService.encrypt(rawPasscode));
+    }
+
     final email = StorageService.getString('user_email');
-    final password = StorageService.getString('user_password');
-    if (email == null || email.trim().isEmpty || password == null) return;
+    final rawPassword = StorageService.getString('user_password');
+    if (email == null || email.trim().isEmpty || rawPassword == null) return;
+
+    final encryptedPassword = CryptoService.encrypt(rawPassword);
+    if (rawPassword.isNotEmpty && !CryptoService.isEncrypted(rawPassword)) {
+      await StorageService.setString('user_password', encryptedPassword);
+    }
+
+    final name = StorageService.getString('user_name') ?? '';
+    var pfpColor = StorageService.getString('user_pfp_color') ?? '';
+    if (pfpColor.isEmpty && name.isNotEmpty) {
+      pfpColor = defaultPfpColorForName(name);
+      await StorageService.setString('user_pfp_color', pfpColor);
+    }
 
     final normalized = normalizeEmail(email);
     final users = _loadUsersMap();
     if (!users.containsKey(normalized)) {
       users[normalized] = {
-        'name': StorageService.getString('user_name') ?? '',
+        'name': name,
         'email': email.trim(),
         'dob': StorageService.getString('user_dob') ?? '',
         'phone': StorageService.getString('user_phone') ?? '',
-        'password': password,
+        'password': encryptedPassword,
         'pfpBase64': StorageService.getString('user_pfp_base64') ?? '',
-        'pfpColor': StorageService.getString('user_pfp_color') ?? '',
+        'pfpColor': pfpColor,
       };
       await _saveUsersMap(users);
+    } else {
+      // Ensure stored user password in map is also encrypted
+      final existing = users[normalized]!;
+      final existingPw = existing['password']?.toString() ?? '';
+      if (existingPw.isNotEmpty && !CryptoService.isEncrypted(existingPw)) {
+        existing['password'] = CryptoService.encrypt(existingPw);
+        await _saveUsersMap(users);
+      }
     }
 
     if ((StorageService.getString(_activeEmailKey) ?? '').isEmpty) {
@@ -124,15 +160,16 @@ class UserAccountService {
   }) async {
     await ensureLegacyUserMigrated();
     final normalized = normalizeEmail(email);
+    final effectiveColor = pfpColor.isNotEmpty ? pfpColor : defaultPfpColorForName(name);
     final users = _loadUsersMap();
     users[normalized] = {
       'name': name.trim(),
       'email': email.trim(),
       'dob': dob.trim(),
       'phone': phone.trim(),
-      'password': password,
+      'password': CryptoService.encrypt(password),
       'pfpBase64': pfpBase64,
-      'pfpColor': pfpColor,
+      'pfpColor': effectiveColor,
     };
     await _saveUsersMap(users);
     await activateUserSession(users[normalized]!);
@@ -145,7 +182,8 @@ class UserAccountService {
     final users = _loadUsersMap();
     final user = users[normalized];
     if (user == null) return false;
-    if ((user['password']?.toString() ?? '') != password) return false;
+    final storedPlain = CryptoService.decrypt(user['password']?.toString() ?? '');
+    if (storedPlain != password) return false;
 
     await activateUserSession(user);
     return true;
@@ -153,14 +191,22 @@ class UserAccountService {
 
   static Future<void> activateUserSession(Map<String, dynamic> user) async {
     final normalized = normalizeEmail(user['email']?.toString() ?? '');
+    final name = user['name']?.toString() ?? '';
+    var pfpColor = user['pfpColor']?.toString() ?? '';
+    if (pfpColor.isEmpty && name.isNotEmpty) {
+      pfpColor = defaultPfpColorForName(name);
+    }
+    final storedPw = user['password']?.toString() ?? '';
+    final encPw = storedPw.isNotEmpty ? CryptoService.encrypt(CryptoService.decrypt(storedPw)) : '';
+
     await StorageService.setString(_activeEmailKey, normalized);
-    await StorageService.setString('user_name', user['name']?.toString() ?? '');
+    await StorageService.setString('user_name', name);
     await StorageService.setString('user_email', user['email']?.toString() ?? '');
     await StorageService.setString('user_dob', user['dob']?.toString() ?? '');
     await StorageService.setString('user_phone', user['phone']?.toString() ?? '');
-    await StorageService.setString('user_password', user['password']?.toString() ?? '');
+    await StorageService.setString('user_password', encPw);
     await StorageService.setString('user_pfp_base64', user['pfpBase64']?.toString() ?? '');
-    await StorageService.setString('user_pfp_color', user['pfpColor']?.toString() ?? '');
+    await StorageService.setString('user_pfp_color', pfpColor);
   }
 
   /// Keeps `registered_users_v1` in sync whenever profile or password changes.
@@ -170,17 +216,39 @@ class UserAccountService {
     final normalized = normalizeEmail(email);
     final users = _loadUsersMap();
     final existing = users[normalized] ?? <String, dynamic>{};
+    final name = StorageService.getString('user_name') ?? existing['name']?.toString() ?? '';
+    var pfpColor = StorageService.getString('user_pfp_color') ?? existing['pfpColor']?.toString() ?? '';
+    if (pfpColor.isEmpty && name.isNotEmpty) {
+      pfpColor = defaultPfpColorForName(name);
+      await StorageService.setString('user_pfp_color', pfpColor);
+    }
+    final currentPw = StorageService.getString('user_password') ?? existing['password']?.toString() ?? '';
+    final encPw = currentPw.isNotEmpty ? CryptoService.encrypt(CryptoService.decrypt(currentPw)) : '';
+
     users[normalized] = {
       ...existing,
-      'name': StorageService.getString('user_name') ?? existing['name'] ?? '',
+      'name': name,
       'email': email.trim(),
       'dob': StorageService.getString('user_dob') ?? existing['dob'] ?? '',
       'phone': StorageService.getString('user_phone') ?? existing['phone'] ?? '',
-      'password': StorageService.getString('user_password') ?? existing['password'] ?? '',
+      'password': encPw,
       'pfpBase64': StorageService.getString('user_pfp_base64') ?? existing['pfpBase64'] ?? '',
-      'pfpColor': StorageService.getString('user_pfp_color') ?? existing['pfpColor'] ?? '',
+      'pfpColor': pfpColor,
     };
     await _saveUsersMap(users);
+  }
+
+  /// Verifies [candidate] against the active account's encrypted password.
+  static bool verifyActivePassword(String candidate) {
+    final stored = StorageService.getString('user_password');
+    if (stored == null || stored.isEmpty) return false;
+    return CryptoService.decrypt(stored) == candidate;
+  }
+
+  /// Stores a new password encrypted for the active user.
+  static Future<void> setActivePassword(String newPassword) async {
+    await StorageService.setString('user_password', CryptoService.encrypt(newPassword));
+    await syncActiveUserProfile();
   }
 
   /// Removes the currently active user's account + scoped data (used on Account Deletion).
@@ -215,6 +283,7 @@ class UserAccountService {
   static Future<void> resetActiveUserAppData() async {
     await StorageService.remove(scopedKey('saved_groups'));
     await StorageService.remove(scopedKey('global_activity'));
+    await StorageService.remove(scopedKey('in_app_notifications'));
     await StorageService.remove(scopedKey('in_app_notifications_v1'));
     await StorageService.remove(scopedKey('dev_seeded_pool_indices'));
     await StorageService.remove(scopedKey('dev_test_group_id'));

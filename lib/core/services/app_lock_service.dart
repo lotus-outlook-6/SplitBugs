@@ -1,3 +1,4 @@
+import 'package:splitsbug_app/core/services/crypto_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class AppLockService {
@@ -26,7 +27,14 @@ class AppLockService {
   }
 
   static String? getPasscode() {
-    return StorageService.getString('app_lock_passcode');
+    final raw = StorageService.getString('app_lock_passcode');
+    if (raw == null || raw.isEmpty) return null;
+    final decrypted = CryptoService.decrypt(raw);
+    return decrypted.isEmpty ? null : decrypted;
+  }
+
+  static Future<void> setPasscode(String code) async {
+    await StorageService.setString('app_lock_passcode', CryptoService.encrypt(code));
   }
 
   static String getTimerOption() {

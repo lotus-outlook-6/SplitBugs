@@ -270,7 +270,10 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () {
+              FeedbackService.lightImpact();
+              Navigator.pop(ctx);
+            },
             child: const Text('Cancel'),
           ),
           ElevatedButton(
@@ -282,6 +285,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
               elevation: 0,
             ),
             onPressed: () async {
+              FeedbackService.heavyImpact();
               Navigator.pop(ctx);
               await StorageService.setBool('is_logged_in', false);
               await StorageService.setBool('is_logged_out', true);
@@ -638,7 +642,10 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
 
                                   // Forgot Passcode Link
                                   TextButton(
-                                    onPressed: _handleForgotPasscode,
+                                    onPressed: () {
+                                      FeedbackService.lightImpact();
+                                      _handleForgotPasscode();
+                                    },
                                     child: Text(
                                       'Forgot Passcode?',
                                       style: TextStyle(

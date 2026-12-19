@@ -8,6 +8,7 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/crypto_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/router/route_observers.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
@@ -92,12 +93,14 @@ class _LoginScreenState extends State<LoginScreen>
     if (hasLoggedInOnce && isLoggedOut) {
       final savedEmail = StorageService.getString('user_email');
       final savedPassword = StorageService.getString('user_password');
+      final plainSavedPassword =
+          savedPassword != null && savedPassword.isNotEmpty ? CryptoService.decrypt(savedPassword) : '';
 
       if (savedEmail != null && savedEmail.isNotEmpty) {
         _emailController.text = savedEmail;
       }
-      if (savedPassword != null && savedPassword.isNotEmpty) {
-        _passwordController.text = savedPassword;
+      if (plainSavedPassword.isNotEmpty) {
+        _passwordController.text = plainSavedPassword;
         _isPasswordPrefilled = true;
       }
     } else {

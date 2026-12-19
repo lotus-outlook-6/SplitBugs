@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -193,6 +194,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
       },
     );
     if (picked != null) {
+      FeedbackService.selectionClick();
       final isPickedToday = picked.year == now.year && picked.month == now.month && picked.day == now.day;
       final formatted = isPickedToday ? 'Today' : '${picked.day}/${picked.month}/${picked.year}';
 
@@ -228,6 +230,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
     return Expanded(
       child: GestureDetector(
         onTap: () {
+          FeedbackService.selectionClick();
           setState(() {
             _selectedType = type;
           });
@@ -280,6 +283,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
 
   void _addMember() {
     if (_members.length >= 100) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('A group can have a maximum of 100 members.'),
@@ -290,6 +294,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
     }
     final text = _memberController.text.trim();
     if (text.isNotEmpty && !_members.contains(text)) {
+      FeedbackService.mediumImpact();
       setState(() {
         _members.add(text);
         _memberController.clear();
@@ -311,6 +316,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
 
   void _removeMember(String member) {
     if (member == 'John Doe (You)' || member.endsWith('(You)')) return;
+    FeedbackService.lightImpact();
     setState(() {
       _members.remove(member);
     });
@@ -319,12 +325,14 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
   void _saveGroup() {
     final trimmedName = _groupNameController.text.trim();
     if (trimmedName.isEmpty) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a group name')),
       );
       return;
     }
     if (_members.length > 100) {
+      FeedbackService.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A group can have a maximum of 100 members.')),
       );
@@ -351,6 +359,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         avatarColorValue: _avatarColor.toARGB32(),
       );
       groupsProvider.updateGroup(updatedGroup);
+      FeedbackService.mediumImpact();
     } else {
       final newGroup = GroupModel(
         id: IdUtils.generateGroupId(safeName),
@@ -365,6 +374,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         avatarColorValue: _avatarColor.toARGB32(),
       );
       groupsProvider.addGroup(newGroup);
+      FeedbackService.heavyImpact();
       try {
         final activityProvider = context.read<ActivityProvider>();
         activityProvider.logActivity(
@@ -429,10 +439,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {
-                        FeedbackService.mediumImpact();
-                        _saveGroup();
-                      },
+                      onPressed: _saveGroup,
                       child: Text(
                         'Done',
                         style: TextStyle(
@@ -467,6 +474,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
               // Avatar Box (tap to cycle random Google Contact colors)
               GestureDetector(
                 onTap: () {
+                  FeedbackService.selectionClick();
                   setState(() {
                     _avatarColor = ColorUtils.getRandomColor();
                   });
@@ -793,6 +801,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                   const SizedBox(width: 12),
                   GestureDetector(
                     onTap: _members.length >= 100 ? () {
+                      FeedbackService.mediumImpact();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('A group can have a maximum of 100 members.'),
@@ -896,6 +905,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                 link: _currencyLayerLink,
                 child: GestureDetector(
                   onTap: () {
+                    FeedbackService.selectionClick();
                     setState(() {
                       _isCurrencyDropdownOpen = !_isCurrencyDropdownOpen;
                     });
@@ -932,7 +942,30 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
             ],
           ),
         ),
-        const SizedBox(height: 40),
+        if (widget.existingGroup != null) ...[
+          const SizedBox(height: 32),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                FeedbackService.heavyImpact();
+                _confirmDeleteGroup(context, widget.existingGroup!);
+              },
+              icon: const Icon(Icons.delete_outline, size: 20),
+              label: const Text('Delete group', style: TextStyle(fontSize: 16)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+            ),
+          ),
+        ],
+        SizedBox(height: MediaQuery.paddingOf(context).bottom + 36),
             ],
           ),
         ),
@@ -988,6 +1021,7 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
                             color: Colors.transparent,
                             child: InkWell(
                               onTap: () {
+                                FeedbackService.selectionClick();
                                 setState(() {
                                   _selectedCurrency = currency;
                                   _isCurrencyDropdownOpen = false;
@@ -1025,5 +1059,140 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
 ),
         ),
       );
+  }
+
+  void _confirmDeleteGroup(BuildContext context, GroupModel group) {
+    final theme = Theme.of(context);
+    FeedbackService.mediumImpact();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.delete_forever_rounded,
+                  color: Color(0xFFEF4444),
+                  size: 30,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Delete group?',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Are you sure you want to delete "${group.name}"? All expenses and balances in this group will be permanently removed.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: theme.textTheme.bodySmall?.color,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        FeedbackService.selectionClick();
+                        Navigator.pop(dialogContext);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        side: BorderSide(color: theme.dividerColor),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        FeedbackService.heavyImpact();
+                        final activityProvider = Provider.of<ActivityProvider>(
+                          context,
+                          listen: false,
+                        );
+                        final groupsProvider = Provider.of<GroupsProvider>(
+                          context,
+                          listen: false,
+                        );
+                        activityProvider.logActivity(
+                          group.id,
+                          'You deleted the group "${group.name}"',
+                          type: 'group_deleted',
+                          groupName: group.name,
+                          actorName: 'You',
+                        );
+                        Navigator.pop(dialogContext);
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        context.go('/groups');
+                        groupsProvider.deleteGroup(group.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Group "${group.name}" deleted'),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: Colors.black87,
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEF4444),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: const Text(
+                        'Delete',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -115,6 +115,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   }
 
   void _toggleAll() {
+    FeedbackService.selectionClick();
     setState(() {
       if (_selectedDebts.length == widget.allDebts.length) {
         _selectedDebts.clear();
@@ -126,6 +127,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
   }
 
   void _toggleDebt(Debt debt) {
+    FeedbackService.selectionClick();
     setState(() {
       if (_selectedDebts.contains(debt)) {
         _selectedDebts.remove(debt);
@@ -348,7 +350,10 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                 splashRadius: 20,
                 padding: const EdgeInsets.all(6),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                onPressed: () => Navigator.pop(context),
+                onPressed: () {
+                  FeedbackService.lightImpact();
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
@@ -405,12 +410,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: onConfirm == null
-                      ? null
-                      : () {
-                          FeedbackService.lightImpact();
-                          onConfirm();
-                        },
+                  onPressed: onConfirm,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 44),
                     backgroundColor: AppTheme.brandColor,
@@ -800,6 +800,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
               ? null
               : () {
                   if (_selectedDebts.length == 1) {
+                    FeedbackService.lightImpact();
                     setState(() {
                       _currentStep = DialogStep.amount;
                     });

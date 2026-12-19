@@ -16,7 +16,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
   bool _email = true;
   bool _expenses = true;
   bool _settlements = true;
+  bool _reminders = true;
   bool _invites = true;
+  bool _comments = true;
 
   @override
   void initState() {
@@ -30,12 +32,20 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       _email = StorageService.getBool('notif_email') ?? true;
       _expenses = StorageService.getBool('notif_expenses') ?? true;
       _settlements = StorageService.getBool('notif_settlements') ?? true;
+      _reminders = StorageService.getBool('notif_reminders') ?? true;
       _invites = StorageService.getBool('notif_invites') ?? true;
+      _comments = StorageService.getBool('notif_comments') ?? true;
     });
   }
 
   bool get _allNotificationsEnabled =>
-      _browserPush && _email && _expenses && _settlements && _invites;
+      _browserPush &&
+      _email &&
+      _expenses &&
+      _settlements &&
+      _reminders &&
+      _invites &&
+      _comments;
 
   Future<void> _updatePref(String key, bool val, void Function(bool) updateState) async {
     FeedbackService.selectionClick();
@@ -52,7 +62,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
       StorageService.setBool('notif_email', val),
       StorageService.setBool('notif_expenses', val),
       StorageService.setBool('notif_settlements', val),
+      StorageService.setBool('notif_reminders', val),
       StorageService.setBool('notif_invites', val),
+      StorageService.setBool('notif_comments', val),
     ]);
     if (mounted) {
       setState(() {
@@ -60,7 +72,9 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         _email = val;
         _expenses = val;
         _settlements = val;
+        _reminders = val;
         _invites = val;
+        _comments = val;
       });
     }
   }
@@ -180,10 +194,24 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
               ),
               _buildToggleRow(
                 context,
+                'Payment Reminders',
+                'Deadline countdown and pending balance reminders',
+                _reminders,
+                (val) => _updatePref('notif_reminders', val, (v) => _reminders = v),
+              ),
+              _buildToggleRow(
+                context,
                 'Group Invites & Activity',
                 'When you are invited to a new group or member leaves',
                 _invites,
                 (val) => _updatePref('notif_invites', val, (v) => _invites = v),
+              ),
+              _buildToggleRow(
+                context,
+                'Comments & Replies',
+                'When someone comments on a group or replies to you',
+                _comments,
+                (val) => _updatePref('notif_comments', val, (v) => _comments = v),
                 isLast: true,
               ),
             ],

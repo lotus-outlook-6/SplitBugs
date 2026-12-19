@@ -69,40 +69,63 @@ class FeedbackService {
 
   static DateTime? _lastHapticAt;
 
-  static bool _canFireHapticNow() {
+  static bool _canFireHapticNow({bool overrideCooldown = false}) {
     final now = DateTime.now();
-    if (_lastHapticAt != null &&
-        now.difference(_lastHapticAt!).inMilliseconds < 65) {
+    if (!overrideCooldown &&
+        _lastHapticAt != null &&
+        now.difference(_lastHapticAt!).inMilliseconds < 45) {
       return false;
     }
     _lastHapticAt = now;
     return true;
   }
 
-  static void _triggerMediumVibration() {
-    if (!isHapticsEnabled || !_canFireHapticNow()) return;
+  static void _triggerVibration(String strength) {
+    if (!isHapticsEnabled ||
+        !_canFireHapticNow(overrideCooldown: strength == 'heavy')) {
+      return;
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _channel.invokeMethod<bool>('vibrateMedium').then((ok) {
-        if (ok != true) HapticFeedback.vibrate();
+      _channel.invokeMethod<bool>('vibrateWithStrength', {
+        'strength': strength,
+      }).then((ok) {
+        if (ok != true) {
+          strength == 'heavy'
+              ? HapticFeedback.heavyImpact()
+              : HapticFeedback.vibrate();
+        }
       }).catchError((_) {
-        HapticFeedback.vibrate();
+        strength == 'heavy'
+            ? HapticFeedback.heavyImpact()
+            : HapticFeedback.vibrate();
       });
     } else {
-      HapticFeedback.mediumImpact();
+      if (strength == 'heavy' || strength == 'strong') {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.mediumImpact();
+      }
     }
   }
 
-  /// Dispatches zero-latency tap audio (Android `SoundPool`) + medium vibration
+  /// Dispatches zero-latency tap audio (Android `SoundPool`) + tiered vibration
   /// together so rapid taps never clip or lag behind.
-  static void _triggerTap({required bool sound, required bool haptic}) {
+  static void _triggerTap({
+    required bool sound,
+    required bool haptic,
+    String strength = 'medium',
+  }) {
     final wantsSound = sound && isSoundEnabled;
-    final wantsHaptic = haptic && isHapticsEnabled && _canFireHapticNow();
+    final wantsHaptic = haptic &&
+        isHapticsEnabled &&
+        _canFireHapticNow(overrideCooldown: strength == 'heavy');
     if (!wantsSound && !wantsHaptic) return;
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       _channel.invokeMethod<dynamic>('triggerTap', {
         'sound': wantsSound,
         'haptic': wantsHaptic,
+        'strength': strength,
       }).then((res) {
         final map = res is Map ? res : null;
         final playedSound = map?['sound'] == true;
@@ -111,17 +134,29 @@ class FeedbackService {
           _playFallbackTapSound();
         }
         if (wantsHaptic && !playedHaptic) {
-          HapticFeedback.vibrate();
+          strength == 'heavy'
+              ? HapticFeedback.heavyImpact()
+              : HapticFeedback.vibrate();
         }
       }).catchError((_) {
         if (wantsSound) _playFallbackTapSound();
-        if (wantsHaptic) HapticFeedback.vibrate();
+        if (wantsHaptic) {
+          strength == 'heavy'
+              ? HapticFeedback.heavyImpact()
+              : HapticFeedback.vibrate();
+        }
       });
       return;
     }
 
     if (wantsSound) _playFallbackTapSound();
-    if (wantsHaptic) HapticFeedback.mediumImpact();
+    if (wantsHaptic) {
+      if (strength == 'heavy' || strength == 'strong') {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.mediumImpact();
+      }
+    }
   }
 
   static void _playFallbackTapSound() {
@@ -137,43 +172,52 @@ class FeedbackService {
     });
   }
 
-  /// Plays tap click sound (with medium vibration when Haptics is enabled).
+  /// Plays tap click sound without vibration.
   static void playTapSound() {
     _triggerTap(sound: true, haptic: false);
   }
 
+  /// Medium tactile click (standard buttons, tiles, chips, filters).
   static void lightImpact() {
-    _triggerTap(sound: true, haptic: true);
+    _triggerTap(sound: true, haptic: true, strength: 'medium');
   }
 
+  /// Medium tactile selection click (switches, chips, radio options).
   static void selectionClick() {
-    _triggerTap(sound: true, haptic: true);
+    _triggerTap(sound: true, haptic: true, strength: 'medium');
   }
 
+  /// Medium tactile impact (buttons, search controls, copy, menus).
   static void mediumImpact() {
-    _triggerTap(sound: true, haptic: true);
+    _triggerTap(sound: true, haptic: true, strength: 'medium');
   }
 
-  static void heavyImpact() {
-    _triggerMediumVibration();
+  /// Strong tactile impact (bottom navigation tabs: Groups, Activity, Settings).
+  static void strongImpact() {
+    _triggerTap(sound: true, haptic: true, strength: 'strong');
   }
 
-  /// Plays the cash/payment spend chime and medium haptic when an expense is added.
+  /// Heavy hard double-pulse tactile impact (destructive red buttons, red
+  /// confirmations, creating new group, expense/settlement milestones).
+  static void heavyImpact({bool playSound = true}) {
+    _triggerTap(sound: playSound, haptic: true, strength: 'heavy');
+  }
+
+  /// Plays the cash/payment spend chime paired with heavy milestone vibration.
   static void playExpenseAdded() {
-    _triggerMediumVibration();
+    _triggerVibration('heavy');
     _playAsset('sounds/expense_cash.wav');
   }
 
-  /// Plays the settlement tick sound and dual medium haptic pulse.
+  /// Plays the settlement tick sound paired with heavy milestone vibration.
   static void playSettledUp() {
-    _triggerMediumVibration();
+    _triggerVibration('heavy');
     _playAsset('sounds/tick.wav');
-    Future.delayed(const Duration(milliseconds: 300), _triggerMediumVibration);
   }
 
   /// Plays a gentle three-note notification chime paired with medium vibration.
   static void playNotificationChime() {
-    _triggerMediumVibration();
+    _triggerVibration('medium');
     _playAsset('sounds/notification_chime.wav');
   }
 }

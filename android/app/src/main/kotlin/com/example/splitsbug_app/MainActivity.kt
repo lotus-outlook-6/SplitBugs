@@ -73,7 +73,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun vibrateMedium(): Boolean {
+    private fun vibrateByStrength(strength: String): Boolean {
         return try {
             val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -84,22 +84,51 @@ class MainActivity : FlutterActivity() {
             }
             if (vibrator == null || !vibrator.hasVibrator()) return false
 
+            val hasAmp = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val amp = if (vibrator.hasAmplitudeControl()) {
-                    255
-                } else {
-                    VibrationEffect.DEFAULT_AMPLITUDE
+                when (strength) {
+                    "heavy" -> {
+                        if (hasAmp) {
+                            vibrator.vibrate(
+                                VibrationEffect.createWaveform(
+                                    longArrayOf(0L, 62L, 28L, 95L),
+                                    intArrayOf(0, 255, 0, 255),
+                                    -1
+                                )
+                            )
+                        } else {
+                            vibrator.vibrate(
+                                VibrationEffect.createWaveform(
+                                    longArrayOf(0L, 62L, 28L, 95L),
+                                    -1
+                                )
+                            )
+                        }
+                    }
+                    "strong" -> {
+                        val amp = if (hasAmp) 245 else VibrationEffect.DEFAULT_AMPLITUDE
+                        vibrator.vibrate(VibrationEffect.createOneShot(68L, amp))
+                    }
+                    else -> {
+                        val amp = if (hasAmp) 175 else VibrationEffect.DEFAULT_AMPLITUDE
+                        vibrator.vibrate(VibrationEffect.createOneShot(40L, amp))
+                    }
                 }
-                vibrator.vibrate(VibrationEffect.createOneShot(55L, amp))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(55L)
+                when (strength) {
+                    "heavy" -> vibrator.vibrate(longArrayOf(0L, 62L, 28L, 95L), -1)
+                    "strong" -> vibrator.vibrate(68L)
+                    else -> vibrator.vibrate(40L)
+                }
             }
             true
         } catch (_: Exception) {
             false
         }
     }
+
+    private fun vibrateMedium(): Boolean = vibrateByStrength("medium")
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -144,6 +173,7 @@ class MainActivity : FlutterActivity() {
                         val args = call.arguments as? Map<*, *>
                         val playSound = args?.get("sound") == true
                         val playHaptic = args?.get("haptic") == true
+                        val strength = args?.get("strength")?.toString() ?: "medium"
                         var playedSound = false
                         var playedHaptic = false
                         if (playSound && tapSoundLoaded && tapSoundId != 0) {
@@ -151,9 +181,14 @@ class MainActivity : FlutterActivity() {
                             playedSound = true
                         }
                         if (playHaptic) {
-                            playedHaptic = vibrateMedium()
+                            playedHaptic = vibrateByStrength(strength)
                         }
                         result.success(mapOf("sound" to playedSound, "haptic" to playedHaptic))
+                    }
+                    "vibrateWithStrength" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val strength = args?.get("strength")?.toString() ?: "medium"
+                        result.success(vibrateByStrength(strength))
                     }
                     "vibrateMedium" -> {
                         result.success(vibrateMedium())

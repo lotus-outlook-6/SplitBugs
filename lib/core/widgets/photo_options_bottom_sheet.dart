@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 /// Modal bottom sheet offering Camera, Gallery, Change color theme, and optional removal.
@@ -165,7 +166,10 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
                 children: [
                   IconButton(
                     icon: Icon(Icons.close, color: onSurface, size: 22),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () {
+                      FeedbackService.lightImpact();
+                      Navigator.of(context).pop();
+                    },
                   ),
                   Expanded(
                     child: Text(
@@ -182,6 +186,7 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
                     IconButton(
                       icon: Icon(Icons.delete_outline, color: onSurface, size: 22),
                       onPressed: () {
+                        FeedbackService.heavyImpact();
                         Navigator.of(context).pop();
                         onRemove!();
                       },
@@ -249,7 +254,10 @@ class _OptionTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          FeedbackService.lightImpact();
+          onTap();
+        },
         mouseCursor: SystemMouseCursors.click,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),

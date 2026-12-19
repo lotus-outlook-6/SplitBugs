@@ -69,11 +69,13 @@ class OsNotificationService {
       case AppNotificationType.expense:
         return StorageService.getBool('notif_expenses') ?? true;
       case AppNotificationType.settlement:
-      case AppNotificationType.reminder:
         return StorageService.getBool('notif_settlements') ?? true;
+      case AppNotificationType.reminder:
+        return StorageService.getBool('notif_reminders') ?? true;
       case AppNotificationType.invite:
-      case AppNotificationType.comment:
         return StorageService.getBool('notif_invites') ?? true;
+      case AppNotificationType.comment:
+        return StorageService.getBool('notif_comments') ?? true;
     }
   }
 

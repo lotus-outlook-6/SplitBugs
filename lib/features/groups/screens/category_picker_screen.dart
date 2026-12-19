@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/widgets/category_icon_widget.dart';
@@ -62,7 +63,10 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
                 children: [
                   IconButton(
                     icon: Icon(Icons.arrow_back, color: secondaryTextColor),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      FeedbackService.lightImpact();
+                      Navigator.pop(context);
+                    },
                   ),
                   Expanded(
                     child: TextField(
@@ -117,6 +121,7 @@ class _CategoryPickerScreenState extends State<CategoryPickerScreen> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
                               onTap: () {
+                                FeedbackService.selectionClick();
                                 Navigator.pop(context, item);
                               },
                               child: Padding(
