@@ -12,6 +12,7 @@ import 'package:splitsbug_app/features/groups/widgets/add_expense_dialog.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/utils/ui_scale.dart';
 import 'package:splitsbug_app/features/groups/widgets/activity_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/balances_card.dart';
 import 'package:splitsbug_app/features/groups/widgets/comments_card.dart';
@@ -169,7 +170,10 @@ class GroupDetailsScreen extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(24),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: EdgeInsets.symmetric(
+                  horizontal: UiScale.isCompactWidth(context) ? 16 : 24,
+                  vertical: 12,
+                ),
                 child: Text(
                   'Settle Up',
                   style: TextStyle(
@@ -211,8 +215,12 @@ class GroupDetailsScreen extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(24),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: EdgeInsets.symmetric(
+                  horizontal: UiScale.isCompactWidth(context) ? 16 : 24,
+                  vertical: 12,
+                ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.add_box_outlined,
@@ -220,12 +228,16 @@ class GroupDetailsScreen extends StatelessWidget {
                       size: 18,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Add Expense',
-                      style: TextStyle(
-                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
+                    Flexible(
+                      child: Text(
+                        'Add Expense',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark ? Colors.black : Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -417,7 +429,9 @@ class _GroupDetailsScrollBodyState extends State<_GroupDetailsScrollBody> {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              padding: EdgeInsets.symmetric(
+                horizontal: UiScale.hPadding(context, wide: 16, medium: 16, compact: 12),
+              ),
               child: Column(
                 children: [
                   _SlideInCard(
@@ -666,7 +680,10 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _MembersCountPill(
                           count: group.members.length,
@@ -682,9 +699,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                               final daysLeft = endDate.difference(today).inDays;
                               final isExpired = daysLeft < 0;
 
-                              return Padding(
-                                padding: const EdgeInsets.only(left: 8.0),
-                                child: Container(
+                              return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.15),
@@ -705,7 +720,6 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
                                       ),
                                     ],
                                   ),
-                                ),
                               );
                             }
                             return const SizedBox.shrink();

@@ -14,8 +14,11 @@ import 'package:splitsbug_app/core/widgets/shimmer_skeleton.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
+import 'package:splitsbug_app/core/utils/ui_scale.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
+import 'package:splitsbug_app/features/activity/widgets/activity_filter_bottom_sheet.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/screens/group_details_screen.dart';
@@ -548,7 +551,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
       final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
       final amount = activity.amount != null
-          ? '$cur${activity.amount!.toStringAsFixed(2)}'
+          ? CurrencyFormatter.format(activity.amount!, symbol: cur)
           : '';
 
       final targetReason = (activity.targetName != null &&
@@ -601,7 +604,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       final title = activity.targetName ?? 'an expense';
       final cur = _cleanCurrencySymbol(activity.currency ?? '₹');
       final amount = activity.amount != null
-          ? '$cur${activity.amount!.toStringAsFixed(2)}'
+          ? CurrencyFormatter.format(activity.amount!, symbol: cur)
           : '';
 
       return RichText(
@@ -728,6 +731,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         final allMatching = activityProvider.filteredActivities;
         final groups = groupsProvider.groups;
         final isSearching = activityProvider.searchQuery.trim().isNotEmpty;
+        final hasFilters = activityProvider.hasActiveFilters;
 
         final int totalCount = allMatching.length;
         final int visibleLimit = isSearching ? totalCount : math.min(_visibleCount, totalCount);
@@ -764,6 +768,111 @@ class _ActivityScreenState extends State<ActivityScreen> {
           );
         }
 
+        if (hasFilters) {
+          final parts = <String>[];
+          switch (activityProvider.typeFilter) {
+            case ActivityTypeFilter.expenses:
+              parts.add('Expenses');
+              break;
+            case ActivityTypeFilter.payments:
+              parts.add('Payments');
+              break;
+            case ActivityTypeFilter.comments:
+              parts.add('Comments');
+              break;
+            case ActivityTypeFilter.groups:
+              parts.add('Groups');
+              break;
+            case ActivityTypeFilter.all:
+              break;
+          }
+          switch (activityProvider.dateFilter) {
+            case ActivityDateFilter.today:
+              parts.add('Today');
+              break;
+            case ActivityDateFilter.last7Days:
+              parts.add('Last 7 Days');
+              break;
+            case ActivityDateFilter.last30Days:
+              parts.add('Last 30 Days');
+              break;
+            case ActivityDateFilter.allTime:
+              break;
+          }
+          if (activityProvider.groupFilterId != null &&
+              activityProvider.groupFilterId!.isNotEmpty) {
+            final matchGroup = groups
+                .where((g) => g.id == activityProvider.groupFilterId)
+                .firstOrNull;
+            if (matchGroup != null) {
+              parts.add(matchGroup.name);
+            }
+          }
+
+          listChildren.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.brandColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppTheme.brandColor.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.filter_list_rounded,
+                      size: 16,
+                      color: AppTheme.brandColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          FeedbackService.lightImpact();
+                          ActivityFilterBottomSheet.show(context);
+                        },
+                        child: Text(
+                          parts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.brandColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        FeedbackService.selectionClick();
+                        activityProvider.clearFilters();
+                      },
+                      borderRadius: BorderRadius.circular(100),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Text(
+                          'Clear',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.brandColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
         if (_isSkeletonRefreshing) {
           listChildren.add(
             const Padding(
@@ -791,17 +900,43 @@ class _ActivityScreenState extends State<ActivityScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
               child: Center(
-                child: Text(
-                  isSearching
-                      ? 'No activity found matching "${activityProvider.searchQuery}"'
-                      : 'No activity to display yet.\nActions taken in groups will appear here.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: secondary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    height: 1.5,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isSearching
+                          ? 'No activity found matching "${activityProvider.searchQuery}"'
+                          : hasFilters
+                              ? 'No activity found matching your filters.'
+                              : 'No activity to display yet.\nActions taken in groups will appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: secondary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        height: 1.5,
+                      ),
+                    ),
+                    if (hasFilters) ...[
+                      const SizedBox(height: 14),
+                      OutlinedButton(
+                        onPressed: () {
+                          FeedbackService.selectionClick();
+                          activityProvider.clearFilters();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.brandColor,
+                          side: BorderSide(
+                            color: AppTheme.brandColor.withValues(alpha: 0.4),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                        ),
+                        child: const Text('Reset Filters'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -871,8 +1006,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       mouseCursor: SystemMouseCursors.click,
                       customBorder: const CircleBorder(),
                       child: SizedBox(
-                        width: 44,
-                        height: 44,
+                        width: 48,
+                        height: 48,
                         child: Icon(
                           Icons.keyboard_arrow_down_rounded,
                           color: onSurface,
@@ -901,7 +1036,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
               child: ListView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                padding: EdgeInsets.fromLTRB(
+                  UiScale.hPadding(context, wide: 24, medium: 18, compact: 14),
+                  UiScale.space(context, 24),
+                  UiScale.hPadding(context, wide: 24, medium: 18, compact: 14),
+                  100,
+                ),
                 children: listChildren,
               ),
             ),

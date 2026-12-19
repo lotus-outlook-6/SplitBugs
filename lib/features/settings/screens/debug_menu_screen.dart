@@ -224,8 +224,8 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       activityProvider.logActivity(
         group.id,
         isPay
-            ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${exp.currency}${exp.amount.toStringAsFixed(2)}'
-            : '${exp.paidBy} added ${exp.description} (${exp.currency}${exp.amount.toStringAsFixed(2)})',
+            ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${CurrencyFormatter.format(exp.amount, symbol: CurrencyFormatter.extractSymbol(exp.currency))}'
+            : '${exp.paidBy} added ${exp.description} (${CurrencyFormatter.format(exp.amount, symbol: CurrencyFormatter.extractSymbol(exp.currency))})',
         expenseId: exp.id,
         type: isPay ? 'payment_settled' : 'expense_added',
         groupName: group.name,
@@ -417,8 +417,8 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
           activityProvider.logActivity(
             g.id,
             isPay
-                ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${exp.currency}${exp.amount.toStringAsFixed(2)}'
-                : '${exp.paidBy} added ${exp.description} (${exp.currency}${exp.amount.toStringAsFixed(2)})',
+                ? '${exp.paidBy} paid ${exp.splitWith.isNotEmpty ? exp.splitWith.first : ''} ${CurrencyFormatter.format(exp.amount, symbol: CurrencyFormatter.extractSymbol(exp.currency))}'
+                : '${exp.paidBy} added ${exp.description} (${CurrencyFormatter.format(exp.amount, symbol: CurrencyFormatter.extractSymbol(exp.currency))})',
             expenseId: exp.id,
             type: isPay ? 'payment_settled' : 'expense_added',
             groupName: g.name,

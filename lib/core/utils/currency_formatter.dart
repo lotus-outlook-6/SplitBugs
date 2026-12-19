@@ -77,7 +77,7 @@ class CurrencyFormatter {
     bool includeSymbol = true,
   }) {
     final effectiveSymbol = symbol ?? defaultSymbolForUser();
-    final useIndian = isIndianStandard || effectiveSymbol == '₹';
+    final useIndian = isIndianStandard;
     final formatter = NumberFormat(
       useIndian ? '#,##,##0.00' : '#,##0.00',
       useIndian ? 'en_IN' : 'en_US',

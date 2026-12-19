@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -800,7 +801,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                                   ),
                                   const TextSpan(text: ' paid '),
                                   TextSpan(
-                                    text: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
+                                    text: CurrencyFormatter.format(expense.amount, symbol: currencySymbol),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w500,
                                       color: Theme.of(context).textTheme.bodySmall?.color ?? const Color(0xFF374151),
@@ -898,7 +899,7 @@ class _ExpenseTileItemState extends State<_ExpenseTileItem>
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              '$currencySymbol${split.value.toStringAsFixed(2)}',
+                              CurrencyFormatter.format(split.value, symbol: currencySymbol),
                               style: TextStyle(
                                 fontWeight: FontWeight.w500,
                                 color: Theme.of(context).colorScheme.onSurface,
@@ -1318,7 +1319,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                                     ),
                                   ),
                                   TextSpan(
-                                    text: '${widget.currencySymbol}${totalAmount.toStringAsFixed(2)}',
+                                    text: CurrencyFormatter.format(totalAmount, symbol: widget.currencySymbol),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: Color(0xFF10B981),
@@ -1393,7 +1394,7 @@ class _GroupedPaymentsTileItemState extends State<_GroupedPaymentsTileItem>
                             Row(
                               children: [
                                 Text(
-                                  '${widget.currencySymbol}${payment.amount.toStringAsFixed(2)}',
+                                  CurrencyFormatter.format(payment.amount, symbol: widget.currencySymbol),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w500,
                                     color: Theme.of(context).colorScheme.onSurface,

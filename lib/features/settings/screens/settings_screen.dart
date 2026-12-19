@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:splitsbug_app/core/services/android_toast_service.dart';
+import 'package:splitsbug_app/core/utils/ui_scale.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/settings/screens/about_legal_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/debug_menu_screen.dart';
@@ -170,6 +172,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _openRateSplitBugs() async {
+    final uri = Uri.parse('https://forms.gle/L5eN2T8jMvHC4jdw8');
+    try {
+      bool launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+      if (!launched && mounted) {
+        await AndroidToastService.show(context, 'Could not open feedback form');
+      }
+    } catch (_) {
+      if (mounted) {
+        await AndroidToastService.show(context, 'Could not open feedback form');
+      }
+    }
+  }
+
   Future<void> _loadUserProfile() async {
     final name = StorageService.getString('user_name');
     final email = StorageService.getString('user_email');
@@ -192,9 +211,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final divider = Theme.of(context).dividerColor;
     final onSurface = cs.onSurface;
     final secondary = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+    final hPad = UiScale.hPadding(context, wide: 24, medium: 20, compact: 14);
+    final vPad = UiScale.space(context, 32);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
       children: [
         // Profile Header
         Column(
@@ -270,11 +291,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 32),
-            Divider(height: 1, thickness: 1, color: divider),
           ],
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 28),
 
         // Preferences Section
         _buildSectionHeader(context, 'PREFERENCES'),
@@ -291,7 +310,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _buildSectionHeader(context, 'FEEDBACK & SUPPORT'),
         const SizedBox(height: 12),
         _buildSettingsGroup(context, [
-          _buildSettingsTile(context, Icons.star_outline, 'Rate SplitBugs', isNavigable: false),
+          _buildSettingsTile(context, Icons.star_outline, 'Rate SplitBugs', onTap: _openRateSplitBugs),
           _buildSettingsTile(context, Icons.help_outline, 'Contact Support', route: '/settings/contact-support'),
         ]),
         const SizedBox(height: 32),

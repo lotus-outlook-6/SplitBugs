@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/core/utils/id_utils.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -216,9 +217,13 @@ class GroupsProvider with ChangeNotifier {
           (expense.description.trim().isNotEmpty && expense.description.trim().toLowerCase() != 'payment'
               ? expense.description.trim()
               : 'Payment');
+      final formattedAmt = CurrencyFormatter.format(
+        expense.amount,
+        symbol: CurrencyFormatter.extractSymbol(expense.currency),
+      );
       final text = actuallyIsPayment
-          ? '$payer paid $payee ${expense.currency}${expense.amount.toStringAsFixed(2)} for $categoryOrReason'
-          : '$payer added ${expense.description} (${expense.currency}${expense.amount.toStringAsFixed(2)})';
+          ? '$payer paid $payee $formattedAmt for $categoryOrReason'
+          : '$payer added ${expense.description} ($formattedAmt)';
 
       activityProvider.logActivity(
         groupId,

@@ -4,13 +4,36 @@ import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/features/activity/models/activity_entry.dart';
 
+enum ActivityTypeFilter { all, expenses, payments, comments, groups }
+
+enum ActivityDateFilter { allTime, today, last7Days, last30Days }
+
 class ActivityProvider extends ChangeNotifier {
   String get _storageKey => UserAccountService.scopedKey('global_activity');
   List<ActivityEntry> _activities = [];
   String _searchQuery = '';
+  ActivityTypeFilter _typeFilter = ActivityTypeFilter.all;
+  ActivityDateFilter _dateFilter = ActivityDateFilter.allTime;
+  String? _groupFilterId;
 
   List<ActivityEntry> get activities => _activities;
   String get searchQuery => _searchQuery;
+  ActivityTypeFilter get typeFilter => _typeFilter;
+  ActivityDateFilter get dateFilter => _dateFilter;
+  String? get groupFilterId => _groupFilterId;
+
+  bool get hasActiveFilters =>
+      _typeFilter != ActivityTypeFilter.all ||
+      _dateFilter != ActivityDateFilter.allTime ||
+      (_groupFilterId != null && _groupFilterId!.isNotEmpty);
+
+  int get activeFilterCount {
+    int count = 0;
+    if (_typeFilter != ActivityTypeFilter.all) count++;
+    if (_dateFilter != ActivityDateFilter.allTime) count++;
+    if (_groupFilterId != null && _groupFilterId!.isNotEmpty) count++;
+    return count;
+  }
 
   void setSearchQuery(String query) {
     if (_searchQuery != query) {
@@ -26,12 +49,86 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
-  List<ActivityEntry> get filteredActivities {
-    if (_searchQuery.trim().isEmpty) {
-      return _activities;
+  void setFilters({
+    ActivityTypeFilter? typeFilter,
+    ActivityDateFilter? dateFilter,
+    String? groupFilterId,
+    bool updateGroup = false,
+  }) {
+    bool changed = false;
+    if (typeFilter != null && typeFilter != _typeFilter) {
+      _typeFilter = typeFilter;
+      changed = true;
     }
+    if (dateFilter != null && dateFilter != _dateFilter) {
+      _dateFilter = dateFilter;
+      changed = true;
+    }
+    if (updateGroup && groupFilterId != _groupFilterId) {
+      _groupFilterId = groupFilterId;
+      changed = true;
+    }
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  void clearFilters() {
+    if (!hasActiveFilters) return;
+    _typeFilter = ActivityTypeFilter.all;
+    _dateFilter = ActivityDateFilter.allTime;
+    _groupFilterId = null;
+    notifyListeners();
+  }
+
+  List<ActivityEntry> get filteredActivities {
+    Iterable<ActivityEntry> list = _activities;
+
+    if (_typeFilter != ActivityTypeFilter.all) {
+      list = list.where((a) {
+        switch (_typeFilter) {
+          case ActivityTypeFilter.expenses:
+            return a.type == 'expense_added';
+          case ActivityTypeFilter.payments:
+            return a.type == 'payment_settled';
+          case ActivityTypeFilter.comments:
+            return a.type == 'comment_added';
+          case ActivityTypeFilter.groups:
+            return a.type == 'group_created' || a.type == 'group_deleted';
+          case ActivityTypeFilter.all:
+            return true;
+        }
+      });
+    }
+
+    if (_dateFilter != ActivityDateFilter.allTime) {
+      final now = DateTime.now();
+      final todayStart = DateTime(now.year, now.month, now.day);
+      list = list.where((a) {
+        final itemDay = DateTime(a.timestamp.year, a.timestamp.month, a.timestamp.day);
+        switch (_dateFilter) {
+          case ActivityDateFilter.today:
+            return itemDay == todayStart;
+          case ActivityDateFilter.last7Days:
+            return !itemDay.isBefore(todayStart.subtract(const Duration(days: 6)));
+          case ActivityDateFilter.last30Days:
+            return !itemDay.isBefore(todayStart.subtract(const Duration(days: 29)));
+          case ActivityDateFilter.allTime:
+            return true;
+        }
+      });
+    }
+
+    if (_groupFilterId != null && _groupFilterId!.isNotEmpty) {
+      list = list.where((a) => a.groupId == _groupFilterId);
+    }
+
+    if (_searchQuery.trim().isEmpty) {
+      return list.toList();
+    }
+
     final query = _searchQuery.trim().toLowerCase();
-    final matching = _activities.where((a) {
+    final matching = list.where((a) {
       final textMatch = a.text.toLowerCase().contains(query);
       final groupMatch = (a.groupName ?? '').toLowerCase().contains(query);
       final targetMatch = (a.targetName ?? '').toLowerCase().contains(query);
@@ -71,6 +168,9 @@ class ActivityProvider extends ChangeNotifier {
 
   Future<void> reloadForCurrentUser() async {
     _searchQuery = '';
+    _typeFilter = ActivityTypeFilter.all;
+    _dateFilter = ActivityDateFilter.allTime;
+    _groupFilterId = null;
     _activities = [];
     _loadActivities();
   }

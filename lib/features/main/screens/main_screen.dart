@@ -9,6 +9,8 @@ import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/utils/ui_scale.dart';
+import 'package:splitsbug_app/features/activity/widgets/activity_filter_bottom_sheet.dart';
 import 'package:splitsbug_app/features/groups/models/comment_entry.dart';
 import 'package:splitsbug_app/features/groups/screens/create_group_screen.dart';
 import 'package:splitsbug_app/core/widgets/custom_checklist_icon.dart';
@@ -54,8 +56,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   bool _canSaveGroup = false;
   final GlobalKey<CreateGroupScreenState> _createGroupKey = GlobalKey<CreateGroupScreenState>();
   bool _hideFab = false;
-  // Set to true in future when ready to bring back the filter button on Activity tab
-  static const bool _showActivityFilterFab = false;
+  static const bool _showActivityFilterFab = true;
   bool _isNotificationsOpen = false;
   bool _showNotificationsPanel = false;
   late final AnimationController _fabRotateController;
@@ -235,48 +236,16 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
     );
   }
 
-  OverlayEntry? _toastEntry;
-
   @override
   void dispose() {
     _osNotifTapSub?.cancel();
     _inlineReplySub?.cancel();
     _groupsProviderRef?.removeListener(_onGroupsChangedForReminders);
-    if (_toastEntry?.mounted ?? false) {
-      _toastEntry?.remove();
-    }
-    _toastEntry = null;
     _notifController.dispose();
     _notifMorphController.dispose();
     _fabRotateController.dispose();
     _createGroupController.dispose();
     super.dispose();
-  }
-
-  void _showFadeToast(String message) {
-    if (_toastEntry?.mounted ?? false) {
-      _toastEntry?.remove();
-    }
-    _toastEntry = null;
-
-    final overlay = Overlay.of(context);
-    late OverlayEntry entry;
-    entry = OverlayEntry(
-      builder: (context) => _AndroidToast(
-        message: message,
-        onDismissed: () {
-          if (_toastEntry == entry) {
-            _toastEntry = null;
-          }
-          if (entry.mounted) {
-            entry.remove();
-          }
-        },
-      ),
-    );
-
-    _toastEntry = entry;
-    overlay.insert(entry);
   }
 
   String _currentTabRoute() {
@@ -737,11 +706,37 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                           } else if (widget.navigationShell.currentIndex == 1) {
                             if (!_showActivityFilterFab) return;
                             FeedbackService.lightImpact();
-                            _showFadeToast('Feature in development');
+                            ActivityFilterBottomSheet.show(context);
                           }
                         },
-                        child: Center(
-                          child: _buildFabIcon(),
+                        child: Stack(
+                          children: [
+                            Center(
+                              child: _buildFabIcon(),
+                            ),
+                            if (widget.navigationShell.currentIndex == 1 &&
+                                !_isNotificationsOpen &&
+                                !_isCreatingGroup &&
+                                context.watch<ActivityProvider>().hasActiveFilters)
+                              Positioned(
+                                right: 10,
+                                top: 10,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF10B981),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppTheme.brandColor,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -755,7 +750,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
-          height: 64, // Exact height for tight framing
+          height: UiScale.isCompactWidth(context) ? 58 : 64,
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             border: Border(
@@ -1209,102 +1204,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           onPressed?.call();
         },
         splashRadius: 22,
-      ),
-    );
-  }
-}
-
-class _AndroidToast extends StatefulWidget {
-  final String message;
-  final VoidCallback onDismissed;
-
-  const _AndroidToast({
-    required this.message,
-    required this.onDismissed,
-  });
-
-  @override
-  State<_AndroidToast> createState() => _AndroidToastState();
-}
-
-class _AndroidToastState extends State<_AndroidToast>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-      reverseCurve: Curves.easeIn,
-    );
-
-    _controller.forward();
-
-    // Hold for 2 seconds, then smoothly fade out
-    Future.delayed(const Duration(milliseconds: 2000), () {
-      if (mounted) {
-        _controller.reverse().then((_) {
-          if (mounted) {
-            widget.onDismissed();
-          }
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    return Positioned(
-      bottom: bottomInset + 84,
-      left: 24,
-      right: 24,
-      child: IgnorePointer(
-        ignoring: true,
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: Center(
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2E2E6),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  widget.message,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: const Color(0xFF1C1B1F),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

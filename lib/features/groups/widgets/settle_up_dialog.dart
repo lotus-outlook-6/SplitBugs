@@ -6,6 +6,7 @@ import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
@@ -454,7 +455,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
           ),
           const SizedBox(height: 24),
           Text(
-            'Payment of $_currencySymbol${_totalRecordedAmount.toStringAsFixed(2)} recorded!',
+            'Payment of ${CurrencyFormatter.format(_totalRecordedAmount, symbol: _currencySymbol)} recorded!',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
@@ -514,7 +515,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                             ),
                           ),
                           Text(
-                            '$_currencySymbol${debt.amount.toStringAsFixed(2)}',
+                            CurrencyFormatter.format(debt.amount, symbol: _currencySymbol),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -765,7 +766,7 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '$_currencySymbol${debt.amount.toStringAsFixed(2)}',
+                                        CurrencyFormatter.format(debt.amount, symbol: _currencySymbol),
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,

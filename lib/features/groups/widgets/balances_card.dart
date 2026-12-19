@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -101,7 +102,7 @@ class BalancesCard extends StatelessWidget {
     final doIOwe = debt.from == currentUserName;
 
     final symbol = _cleanCurrencySymbol(currency);
-    final amountStr = '$symbol${debt.amount.toStringAsFixed(2)}';
+    final amountStr = CurrencyFormatter.format(debt.amount, symbol: symbol);
 
     final Color avatarBg;
     final Color avatarText;

@@ -7,6 +7,7 @@ import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/expense_model.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -127,7 +128,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
     buffer.writeln('Group: ${widget.group.name}');
     buffer.writeln();
 
-    String fmt(double v) => '$symbol${v.toStringAsFixed(2)}';
+    String fmt(double v) => CurrencyFormatter.format(v, symbol: symbol);
     double round2(double v) => double.parse(v.toStringAsFixed(2));
 
     final aLabel = _shareLabel(widget.personA);
@@ -297,9 +298,10 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         final splitSuffix = splitCount == 1
             ? (aName == 'You' ? 'for you' : 'for 1 member')
             : 'for $splitCount members';
+        final amtFmt = CurrencyFormatter.format(expense.amount, symbol: symbol);
         final detail = expense.isPayment
-            ? '$bName paid $aName $symbol${expense.amount.toStringAsFixed(2)}'
-            : '$bName paid $symbol${expense.amount.toStringAsFixed(2)} $splitSuffix';
+            ? '$bName paid $aName $amtFmt'
+            : '$bName paid $amtFmt $splitSuffix';
         items.add(_BreakdownLineItem(
           expense: expense,
           calculationDetail: detail,
@@ -313,9 +315,10 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         final splitSuffix = splitCount == 1
             ? (bName == 'You' ? 'for you' : 'for 1 member')
             : 'for $splitCount members';
+        final amtFmt = CurrencyFormatter.format(expense.amount, symbol: symbol);
         final detail = expense.isPayment
-            ? '$aName paid $bName $symbol${expense.amount.toStringAsFixed(2)}'
-            : '$aName paid $symbol${expense.amount.toStringAsFixed(2)} $splitSuffix';
+            ? '$aName paid $bName $amtFmt'
+            : '$aName paid $amtFmt $splitSuffix';
         items.add(_BreakdownLineItem(
           expense: expense,
           calculationDetail: detail,
@@ -344,9 +347,10 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         final splitSuffix = splitCount == 1
             ? 'for 1 member'
             : 'for $splitCount members';
+        final amtFmt = CurrencyFormatter.format(expense.amount, symbol: symbol);
         final detail = expense.isPayment
-            ? '$personName paid $symbol${expense.amount.toStringAsFixed(2)}'
-            : '$personName paid $symbol${expense.amount.toStringAsFixed(2)} $splitSuffix';
+            ? '$personName paid $amtFmt'
+            : '$personName paid $amtFmt $splitSuffix';
         items.add(_BreakdownLineItem(
           expense: expense,
           calculationDetail: detail,
@@ -359,9 +363,10 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
         final splitSuffix = splitCount == 1
             ? (personName == 'You' ? 'for you' : 'for 1 member')
             : 'for $splitCount members';
+        final amtFmt = CurrencyFormatter.format(expense.amount, symbol: symbol);
         final detail = expense.isPayment
-            ? '$payerName paid $personName $symbol${expense.amount.toStringAsFixed(2)}'
-            : '$payerName paid $symbol${expense.amount.toStringAsFixed(2)} $splitSuffix';
+            ? '$payerName paid $personName $amtFmt'
+            : '$payerName paid $amtFmt $splitSuffix';
         items.add(_BreakdownLineItem(
           expense: expense,
           calculationDetail: detail,
@@ -450,7 +455,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
       }
     }
 
-    final totalAmountStr = '$symbol${net.abs().toStringAsFixed(2)}';
+    final totalAmountStr = CurrencyFormatter.format(net.abs(), symbol: symbol);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -763,7 +768,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
                                                     ),
                                                     const SizedBox(width: 10),
                                                     Text(
-                                                      '$prefix$symbol${delta.abs().toStringAsFixed(2)}',
+                                                      '$prefix${CurrencyFormatter.format(delta.abs(), symbol: symbol)}',
                                                       style: GoogleFonts.plusJakartaSans(
                                                         fontSize: 15,
                                                         fontWeight: FontWeight.w700,

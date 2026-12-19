@@ -6,6 +6,8 @@ import 'package:splitsbug_app/core/widgets/dashed_border.dart';
 import 'package:splitsbug_app/core/widgets/hollow_airplane_icon.dart';
 import 'package:splitsbug_app/core/widgets/shimmer_skeleton.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
+import 'package:splitsbug_app/core/utils/currency_formatter.dart';
+import 'package:splitsbug_app/core/utils/ui_scale.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
@@ -203,8 +205,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
       }
       
       if (group.currency.isNotEmpty) {
-        final cleaned = group.currency.replaceAll(RegExp(r'[\(\)]'), '').trim();
-        if (cleaned.isNotEmpty) currencySymbol = cleaned;
+        currencySymbol = CurrencyFormatter.extractSymbol(group.currency);
       }
     }
 
@@ -222,7 +223,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
           ),
           children: [
             TextSpan(
-              text: '$currencySymbol${totalOwedByMe.toStringAsFixed(2)}',
+              text: CurrencyFormatter.format(totalOwedByMe, symbol: currencySymbol),
               style: const TextStyle(color: Color(0xFFEF4444)),
             ),
           ],
@@ -240,7 +241,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
           ),
           children: [
             TextSpan(
-              text: '$currencySymbol${totalOwedToMe.toStringAsFixed(2)}',
+              text: CurrencyFormatter.format(totalOwedToMe, symbol: currencySymbol),
               style: const TextStyle(color: Color(0xFF10B981)),
             ),
           ],
@@ -358,7 +359,7 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                 ),
               ],
             ),
-            padding: EdgeInsets.all(MediaQuery.of(context).size.width < 600 ? 16 : 20),
+            padding: EdgeInsets.all(UiScale.isCompactWidth(context) ? 14 : (MediaQuery.of(context).size.width < 600 ? 16 : 20)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -503,9 +504,9 @@ class _GroupsScreenState extends State<GroupsScreen> with TickerProviderStateMix
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
-                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
-                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
-                      MediaQuery.of(context).size.width < 600 ? 16 : 24,
+                      UiScale.hPadding(context, wide: 24, medium: 16, compact: 14),
+                      UiScale.space(context, 24),
+                      UiScale.hPadding(context, wide: 24, medium: 16, compact: 14),
                       100,
                     ),
                     children: [

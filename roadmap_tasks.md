@@ -7,15 +7,15 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 ## 📱 1. Mobile UI Scaling & Small Screen Optimization
 *Ensure compact, fluid, and thumb-friendly UI layouts across varying mobile screen sizes (small/budget devices, large flagships, and foldables).*
 
-- [ ] **Adaptive Dimension & Font Scaling Utility**
+- [x] **Adaptive Dimension & Font Scaling Utility**
   - Implement a scalable sizing system (e.g. `MediaQuery`-based scaling or layout constraints).
   - Prevent text overflow/truncation on screens under `360dp` width.
-- [ ] **Compact Spacing & Padding Adjustments**
+- [x] **Compact Spacing & Padding Adjustments**
   - Reduce oversized card vertical margins and padding on small devices (`< 700dp` height).
   - Optimize bottom sheets and dialog heights to prevent viewport cramping when virtual keyboards appear.
-- [ ] **Thumb-Friendly Touch Targets**
+- [x] **Thumb-Friendly Touch Targets**
   - Ensure all clickable icons and buttons adhere to the minimum `48x48dp` touch target guideline without visually cluttering small screens.
-- [ ] **Bottom Navigation & FAB Proportions**
+- [x] **Bottom Navigation & FAB Proportions**
   - Fine-tune bottom bar icon sizing, labels, and floating action button padding on compact devices.
 
 ---
@@ -44,11 +44,11 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 ## 🔔 3. Notification System & Panel
 *Robust local and push notifications to keep users synchronized with group activities.*
 
-- [ ] **Notification Center Screen / Sheet**
+- [x] **Notification Center Screen / Sheet**
   - Activity feed of mentions, new expenses, settlements, and group invites.
   - "Mark all as read" and swipe-to-dismiss actions.
   - Unread notification badges on app bar and bottom nav icon.
-- [ ] **Local Notification Scheduling (`flutter_local_notifications`)**
+- [x] **Local Notification Scheduling (`flutter_local_notifications` / native scheduler)**
   - Payment reminder notifications ("Reminder: You owe ₹X to Y").
   - Monthly/weekly expense summary digests.
 - [ ] **Push Notification Pipeline (Firebase Cloud Messaging - FCM)**
@@ -78,20 +78,18 @@ This document outlines the planned future tasks for SplitsBug. These items are q
 ## ⚙️ 5. Dedicated Settings Page
 *Comprehensive preferences and account management.*
 
-- [ ] **Appearance & Themes**
+- [x] **Appearance & Themes**
   - Theme mode selector: System Default, Pure Dark (AMOLED), Vibrant Purple Light.
   - Accent color customizer (optional brand palette presets).
-- [ ] **Currency & Localization**
-  - Default currency selector (₹ INR, $ USD, € EUR, £ GBP, etc.).
-  - Number formatting styles (Indian numbering system `1,00,000` vs International `100,000`).
+- [x] **Currency & Localization**
+  - Automatic default currency & Indian (`1,00,000`) vs International (`100,000`) number formatting from phone country code.
 - [x] **Sound & Haptics Toggles**
   - Sliders/switches for interaction feedback.
-- [ ] **Account & Data Management**
-  - Edit Profile (Name, Phone, UPI ID / payment handle, Avatar customization).
-  - Export group data (CSV / PDF report generation).
+- [x] **Account & Data Management**
+  - Edit Profile (Name, Phone, Avatar customization).
   - Clear cache and account deletion options.
-- [ ] **About & Legal**
-  - App version, changelog, privacy policy, terms of service, and licenses.
+- [x] **About & Legal**
+  - App version, changelog, terms of service, and licenses.
 
 ---
 

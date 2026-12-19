@@ -79,6 +79,22 @@ class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver
     }
   }
 
+  Widget _responsiveAppBuilder(BuildContext context, Widget? child) {
+    if (child == null) return const SizedBox.shrink();
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    final compactScale = width < 360.0 ? (width / 375.0).clamp(0.86, 0.96) : 1.0;
+    final clampedScaler = mq.textScaler.clamp(
+      minScaleFactor: 0.85,
+      maxScaleFactor: width < 360.0 ? 1.12 : 1.25,
+    );
+    final adjustedScale = clampedScaler.scale(1.0) * compactScale;
+    return MediaQuery(
+      data: mq.copyWith(textScaler: TextScaler.linear(adjustedScale)),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
@@ -95,6 +111,7 @@ class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver
             themeAnimationDuration: const Duration(milliseconds: 500),
             themeAnimationCurve: Curves.easeInOutCubic,
             routerConfig: appRouter,
+            builder: _responsiveAppBuilder,
             scrollBehavior: const AppScrollBehavior(),
             debugShowCheckedModeBanner: false,
           );
@@ -112,6 +129,7 @@ class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver
           themeAnimationDuration: const Duration(milliseconds: 500),
           themeAnimationCurve: Curves.easeInOutCubic,
           routerConfig: appRouter,
+          builder: _responsiveAppBuilder,
           scrollBehavior: const AppScrollBehavior(),
           debugShowCheckedModeBanner: false,
         );
