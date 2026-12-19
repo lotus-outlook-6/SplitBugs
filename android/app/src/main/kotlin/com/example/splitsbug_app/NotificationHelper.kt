@@ -122,20 +122,31 @@ object NotificationHelper {
             }
         }
 
-        // Small SB / Dev badge dot in bottom-right corner if developer group
+        // Small </> code badge dot in bottom-right corner if developer group
         if (isDeveloper) {
+            val bx = size * 0.80f
+            val by = size * 0.80f
+            val br = size * 0.19f
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#18181B")
                 style = Paint.Style.FILL
             }
-            canvas.drawCircle(size * 0.80f, size * 0.80f, size * 0.18f, badgePaint)
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            canvas.drawCircle(bx, by, br, badgePaint)
+            val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = size * 0.18f
-                textAlign = Paint.Align.CENTER
-                isFakeBoldText = true
+                style = Paint.Style.STROKE
+                strokeWidth = size * 0.032f
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
             }
-            canvas.drawText("DEV", size * 0.80f, size * 0.86f, textPaint)
+            // Left '<'
+            canvas.drawLine(bx - size * 0.058f, by - size * 0.050f, bx - size * 0.105f, by, codePaint)
+            canvas.drawLine(bx - size * 0.105f, by, bx - size * 0.058f, by + size * 0.050f, codePaint)
+            // Center '/'
+            canvas.drawLine(bx + size * 0.020f, by - size * 0.068f, bx - size * 0.020f, by + size * 0.068f, codePaint)
+            // Right '>'
+            canvas.drawLine(bx + size * 0.058f, by - size * 0.050f, bx + size * 0.105f, by, codePaint)
+            canvas.drawLine(bx + size * 0.105f, by, bx + size * 0.058f, by + size * 0.050f, codePaint)
         } else {
             val dotBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE

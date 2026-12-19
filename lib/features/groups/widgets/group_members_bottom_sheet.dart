@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
@@ -186,8 +188,20 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
         final effectiveTopInset = statusBarHeight > 0 ? statusBarHeight + 8.0 : 32.0;
         final topSafePadding = effectiveTopInset * fullScreenProgress;
         final clampedHeightFactor = _currentExtent.clamp(0.0, 1.0);
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        final sheetTopY = screenHeight * (1.0 - clampedHeightFactor);
+        final coversStatusBar =
+            sheetTopY <= (statusBarHeight > 0 ? statusBarHeight : 24.0);
+        final topOverlaySurface = coversStatusBar
+            ? theme.scaffoldBackgroundColor
+            : Color.alphaBlend(Colors.black54, theme.scaffoldBackgroundColor);
 
-        return GestureDetector(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.overlayStyleForSurface(
+            topOverlaySurface,
+            bottomSurfaceColor: theme.scaffoldBackgroundColor,
+          ),
+          child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _safePop,
           child: Padding(
@@ -435,6 +449,7 @@ class _GroupMembersBottomSheetState extends State<GroupMembersBottomSheet> with 
               ),
             ),
           ),
+        ),
         );
       },
     );

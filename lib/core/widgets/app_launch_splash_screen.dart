@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 class AppLaunchSplashScreen extends StatefulWidget {
@@ -65,6 +66,28 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   int _currentWordIndex = 0;
   Timer? _wordCycleTimer;
   bool _isZooming = false;
+  int _lastEntranceHapticStage = -1;
+
+  void _onEntranceHapticTick() {
+    if (_isZooming || !_entranceController.isAnimating) return;
+    final v = _entranceController.value;
+    int stage = -1;
+    if (v >= 0.88) {
+      stage = 3;
+    } else if (v >= 0.64) {
+      stage = 2;
+    } else if (v >= 0.42) {
+      stage = 1;
+    } else if (!widget.startFromMorphedLogo && v >= 0.24) {
+      stage = 0;
+    }
+    if (stage > _lastEntranceHapticStage) {
+      _lastEntranceHapticStage = stage;
+      FeedbackService.playDecryptTick(
+        (stage == 0 || stage == 3) ? 'medium' : 'short',
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -205,7 +228,9 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     // Start entrance, then cycle through ALL 8 words
     if (widget.startFromMorphedLogo) {
       _entranceController.value = 0.248;
+      _lastEntranceHapticStage = 0;
     }
+    _entranceController.addListener(_onEntranceHapticTick);
     _entranceController.forward().then((_) {
       if (mounted) {
         _startWordCyclingSequence();
@@ -239,11 +264,16 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     });
   }
 
-  void _triggerZoom() {
+  void _triggerZoom({bool fromUserTap = false}) {
     if (_isZooming) return;
     _wordCycleTimer?.cancel();
     if (_entranceController.isAnimating) {
       _entranceController.stop();
+    }
+    if (fromUserTap) {
+      FeedbackService.lightImpact();
+    } else {
+      FeedbackService.playDecryptTick('medium');
     }
     setState(() {
       _isZooming = true;
@@ -255,6 +285,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   @override
   void dispose() {
     _wordCycleTimer?.cancel();
+    _entranceController.removeListener(_onEntranceHapticTick);
     _entranceController.dispose();
     _zoomController.dispose();
     super.dispose();
@@ -282,7 +313,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
               backgroundColor: theme.scaffoldBackgroundColor,
               body: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: widget.restrictSkipToLogo ? null : _triggerZoom, // Tap anywhere allowed only on fresh launch / refresh
+                onTap: widget.restrictSkipToLogo ? null : () => _triggerZoom(fromUserTap: true), // Tap anywhere allowed only on fresh launch / refresh
                 child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
@@ -295,7 +326,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
                         Center(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: _triggerZoom,
+                            onTap: () => _triggerZoom(fromUserTap: true),
                             child: Transform.scale(
                               scale: scale,
                               child: FadeTransition(

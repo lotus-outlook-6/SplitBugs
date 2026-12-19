@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/screens/group_settings_screen.dart';
@@ -294,14 +295,14 @@ class GroupDetailsScreen extends StatelessWidget {
         final applyExpiryRules = isExpired && hasPending;
         final groupColor = applyExpiryRules ? Colors.grey.shade600 : group.avatarColor;
 
+        final theme = Theme.of(context);
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle(
-            statusBarColor: groupColor,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
+          value: AppTheme.overlayStyleForSurface(
+            groupColor,
+            bottomSurfaceColor: theme.scaffoldBackgroundColor,
           ),
           child: Scaffold(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            backgroundColor: theme.scaffoldBackgroundColor,
             body: _GroupDetailsScrollBody(
               group: group,
               groupColor: groupColor,

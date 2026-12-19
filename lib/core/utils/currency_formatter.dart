@@ -61,6 +61,12 @@ class CurrencyFormatter {
   }
 
   static String extractSymbol(String currencyLabelOrSymbol) {
+    if (currencyLabelOrSymbol.contains('AUD') || currencyLabelOrSymbol.contains('A\$')) {
+      return 'A\$';
+    }
+    if (currencyLabelOrSymbol.contains('CAD') || currencyLabelOrSymbol.contains('C\$')) {
+      return 'C\$';
+    }
     if (currencyLabelOrSymbol.contains('₹')) return '₹';
     if (currencyLabelOrSymbol.contains('£')) return '£';
     if (currencyLabelOrSymbol.contains('€')) return '€';
@@ -70,14 +76,14 @@ class CurrencyFormatter {
   }
 
   /// Formats [amount] using Indian numbering (`1,00,000.00`) when user's phone
-  /// is `+91` (or symbol is `₹`), and International numbering (`100,000.00`) otherwise.
+  /// is `+91` (and currency is INR / unspecified), and International numbering (`100,000.00`) otherwise.
   static String format(
     double amount, {
     String? symbol,
     bool includeSymbol = true,
   }) {
     final effectiveSymbol = symbol ?? defaultSymbolForUser();
-    final useIndian = isIndianStandard;
+    final useIndian = isIndianStandard && (symbol == null || effectiveSymbol == '₹');
     final formatter = NumberFormat(
       useIndian ? '#,##,##0.00' : '#,##0.00',
       useIndian ? 'en_IN' : 'en_US',

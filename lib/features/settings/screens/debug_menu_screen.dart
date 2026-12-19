@@ -79,96 +79,117 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
 
         return Dialog(
           backgroundColor: theme.cardColor,
+          surfaceTintColor: Colors.transparent,
           elevation: 8,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: theme.dividerColor),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: (isDestructive ? AppTheme.dangerColor : AppTheme.brandColor)
-                            .withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        isDestructive ? Icons.warning_amber_rounded : Icons.code_rounded,
-                        color: isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: onSurface,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: (isDestructive ? AppTheme.dangerColor : AppTheme.brandColor)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          isDestructive ? Icons.warning_amber_rounded : Icons.code_rounded,
+                          color: isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
+                          size: 20,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  message,
-                  style: TextStyle(fontSize: 13.5, color: secondary, height: 1.45),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          FeedbackService.lightImpact();
-                          Navigator.pop(ctx, false);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          side: BorderSide(color: theme.dividerColor),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          foregroundColor: onSurface,
-                        ),
-                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () {
-                          isDestructive
-                              ? FeedbackService.heavyImpact()
-                              : FeedbackService.mediumImpact();
-                          Navigator.pop(ctx, true);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: onSurface,
                           ),
                         ),
-                        child: Text(confirmLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    style: TextStyle(fontSize: 13.5, color: secondary, height: 1.45),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            FeedbackService.lightImpact();
+                            Navigator.pop(ctx, false);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            side: BorderSide(color: theme.dividerColor),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            foregroundColor: onSurface,
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Cancel',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            isDestructive
+                                ? FeedbackService.heavyImpact()
+                                : FeedbackService.mediumImpact();
+                            Navigator.pop(ctx, true);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                isDestructive ? AppTheme.dangerColor : AppTheme.brandColor,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              confirmLabel,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -1309,10 +1330,22 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   bool _isPopping = false;
 
   bool _decrypted = false;
+  int _lastTickStep = -1;
+  int _lastStageIndex = 0;
   late final String _plainValue;
   late final String _hashValue;
 
   static const _cipherChars = '0123456789ABCDEF#@*%&';
+  static const _tickPattern = <String>[
+    'short',
+    'short',
+    'heavy',
+    'medium',
+    'short',
+    'medium',
+    'short',
+    'heavy',
+  ];
 
   static const _stageColors = <Color>[
     Color(0xFF6366F1), // Indigo
@@ -1334,17 +1367,41 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
-    )..addStatusListener((status) {
+    )
+      ..addListener(_handleDecryptHapticTick)
+      ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          FeedbackService.lightImpact();
+          FeedbackService.mediumImpact();
           setState(() => _decrypted = true);
         }
       });
     _controller.forward();
   }
 
+  void _handleDecryptHapticTick() {
+    if (_decrypted || !_controller.isAnimating || !mounted) return;
+    final t = _controller.value;
+    // 48 steps over 6 seconds (~8 ticks/sec) synced 1-to-1 to cipher scramble steps
+    final step = (t * 48).floor();
+    if (step == _lastTickStep) return;
+    _lastTickStep = step;
+
+    final stage = t < 0.22
+        ? 0
+        : (t < 0.44 ? 1 : (t < 0.68 ? 2 : (t < 0.88 ? 3 : 4)));
+    if (stage != _lastStageIndex) {
+      _lastStageIndex = stage;
+      FeedbackService.playDecryptTick('heavy');
+      return;
+    }
+
+    final tier = _tickPattern[step % _tickPattern.length];
+    FeedbackService.playDecryptTick(tier);
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_handleDecryptHapticTick);
     _controller.dispose();
     _snapAnimController.dispose();
     super.dispose();
@@ -1380,7 +1437,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   }
 
   String _scrambleText(double t) {
-    final step = (t * 72).floor();
+    final step = (t * 48).floor();
     final buf = StringBuffer();
     for (int i = 0; i < 42; i++) {
       buf.write(_cipherChars[(step * 7 + i * 13) % _cipherChars.length]);
@@ -1480,8 +1537,20 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     final effectiveTopInset = statusBarHeight > 0 ? statusBarHeight + 8.0 : 32.0;
     final topSafePadding = effectiveTopInset * fullScreenProgress;
     final clampedHeightFactor = _currentExtent.clamp(0.0, 1.0);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final sheetTopY = screenHeight * (1.0 - clampedHeightFactor);
+    final coversStatusBar =
+        sheetTopY <= (statusBarHeight > 0 ? statusBarHeight : 24.0);
+    final topOverlaySurface = coversStatusBar
+        ? theme.cardColor
+        : Color.alphaBlend(Colors.black54, theme.scaffoldBackgroundColor);
 
-    return GestureDetector(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyleForSurface(
+        topOverlaySurface,
+        bottomSurfaceColor: theme.cardColor,
+      ),
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _safePop,
       child: Padding(
@@ -1846,6 +1915,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
           ),
         ),
       ),
+    ),
     );
   }
 }

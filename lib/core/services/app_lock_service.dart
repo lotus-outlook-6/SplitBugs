@@ -3,13 +3,25 @@ import 'package:splitsbug_app/core/services/storage_service.dart';
 
 class AppLockService {
   static const int maxFailedAttempts = 5;
+  static const String biometricEnabledKey = 'app_lock_biometric_enabled';
   static int failedAttempts = 0;
   static int? _pausedTimestamp;
   static bool isUnlockingToSplash = false;
+  static bool _isBiometricInProgress = false;
 
   /// Whether the app is currently in a locked state requiring passcode entry.
   /// Initialized to true on cold starts if app lock is enabled.
   static bool _isLocked = true;
+
+  static bool get isBiometricInProgress => _isBiometricInProgress;
+
+  static void beginBiometricAuth() {
+    _isBiometricInProgress = true;
+  }
+
+  static void endBiometricAuth() {
+    _isBiometricInProgress = false;
+  }
 
   static bool get isLocked {
     if (!isAppLockEnabled()) {
@@ -24,6 +36,15 @@ class AppLockService {
 
   static bool isAppLockEnabled() {
     return StorageService.getBool('app_lock_enabled') ?? false;
+  }
+
+  static bool isBiometricEnabled() {
+    if (!isAppLockEnabled()) return false;
+    return StorageService.getBool(biometricEnabledKey) ?? false;
+  }
+
+  static Future<void> setBiometricEnabled(bool enabled) async {
+    await StorageService.setBool(biometricEnabledKey, enabled);
   }
 
   static String? getPasscode() {
@@ -42,16 +63,32 @@ class AppLockService {
   }
 
   static void onAppPaused() {
-    _pausedTimestamp = DateTime.now().millisecondsSinceEpoch;
+    if (_isBiometricInProgress) return;
+    _pausedTimestamp ??= DateTime.now().millisecondsSinceEpoch;
     StorageService.setInt('app_lock_paused_timestamp', _pausedTimestamp!);
+  }
+
+  static void clearPauseTimestamp() {
+    _pausedTimestamp = null;
+    StorageService.remove('app_lock_paused_timestamp');
   }
 
   static bool shouldLockOnResume() {
     if (!isAppLockEnabled()) {
       return false;
     }
+    if (_isBiometricInProgress) {
+      return false;
+    }
     if (_isLocked) {
       return true;
+    }
+
+    final paused = _pausedTimestamp ?? StorageService.getInt('app_lock_paused_timestamp');
+    if (paused == null) {
+      // Never lock if the app never actually left to the background (e.g. pulling down
+      // the Android notification shade or transient system overlay).
+      return false;
     }
 
     final timer = getTimerOption();
@@ -59,16 +96,9 @@ class AppLockService {
       return true;
     }
 
-    final paused = _pausedTimestamp ?? StorageService.getInt('app_lock_paused_timestamp');
-    if (paused == null) {
-      return true;
-    }
-
     final elapsedMs = DateTime.now().millisecondsSinceEpoch - paused;
-    int thresholdMs = 0;
-    if (timer.contains('5 min')) {
-      thresholdMs = 5 * 60 * 1000;
-    } else if (timer.contains('10 min')) {
+    int thresholdMs = 5 * 60 * 1000;
+    if (timer.contains('10 min')) {
       thresholdMs = 10 * 60 * 1000;
     } else if (timer.contains('30 min')) {
       thresholdMs = 30 * 60 * 1000;
@@ -114,5 +144,6 @@ class AppLockService {
     failedAttempts = 0;
     _pausedTimestamp = null;
     isUnlockingToSplash = false;
+    _isBiometricInProgress = false;
   }
 }

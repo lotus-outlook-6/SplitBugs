@@ -19,6 +19,16 @@ class DevDummyPool {
       UserAccountService.scopedKey('dev_seeded_pool_indices');
   static String get _testGroupIdKey =>
       UserAccountService.scopedKey('dev_test_group_id');
+  static String get _foreignCurrencyMapKey =>
+      UserAccountService.scopedKey('dev_pool_foreign_currencies');
+
+  static const List<String> _nonInrCurrencies = [
+    'USD (\$)',
+    'EUR (€)',
+    'GBP (£)',
+    'AUD (\$)',
+    'CAD (\$)',
+  ];
 
   static const List<String> _googleSampleNames = [
     'Alex Mercer',
@@ -130,7 +140,51 @@ class DevDummyPool {
     return (poolSize - getUsedIndices().length).clamp(0, poolSize);
   }
 
+  static Future<Map<String, String>> _ensureForeignCurrencyMap() async {
+    final existing = StorageService.getObject(_foreignCurrencyMapKey);
+    if (existing != null && existing.length == _nonInrCurrencies.length) {
+      final parsed = <String, String>{};
+      bool valid = true;
+      for (final entry in existing.entries) {
+        final idx = int.tryParse(entry.key);
+        final val = entry.value?.toString() ?? '';
+        if (idx == null ||
+            idx < 0 ||
+            idx >= poolSize ||
+            !_nonInrCurrencies.contains(val)) {
+          valid = false;
+          break;
+        }
+        parsed[entry.key] = val;
+      }
+      if (valid && parsed.values.toSet().length == _nonInrCurrencies.length) {
+        return parsed;
+      }
+    }
+
+    final rng = Random();
+    final indices = List<int>.generate(poolSize, (i) => i)..shuffle(rng);
+    final chosenIndices = indices.take(_nonInrCurrencies.length).toList();
+    final currencies = List<String>.from(_nonInrCurrencies)..shuffle(rng);
+    final map = <String, String>{
+      for (int i = 0; i < _nonInrCurrencies.length; i++)
+        chosenIndices[i].toString(): currencies[i],
+    };
+    await StorageService.setObject(_foreignCurrencyMapKey, map);
+    return map;
+  }
+
+  static String _getCurrencyForIndex(int index) {
+    final map = StorageService.getObject(_foreignCurrencyMapKey);
+    final raw = map?[index.toString()];
+    if (raw is String && _nonInrCurrencies.contains(raw)) {
+      return raw;
+    }
+    return 'INR (₹)';
+  }
+
   static Future<List<int>> pickAndConsumeRandomIndices(int count) async {
+    await _ensureForeignCurrencyMap();
     final used = getUsedIndices().toSet();
     final available = [
       for (int i = 0; i < poolSize; i++)
@@ -153,6 +207,7 @@ class DevDummyPool {
   static Future<void> clearPoolStateOnly() async {
     await StorageService.remove(_usedIndicesKey);
     await StorageService.remove(_testGroupIdKey);
+    await StorageService.remove(_foreignCurrencyMapKey);
   }
 
   /// Deterministically builds group copy #[index] (`0..49`) with `type: 'Developer'`,
@@ -161,7 +216,7 @@ class DevDummyPool {
     final rng = Random(10007 + index * 7919);
     final now = DateTime.now();
     final title = _groupTitles[index % _groupTitles.length];
-    final currencyLabel = CurrencyFormatter.defaultCurrencyLabelForUser();
+    final currencyLabel = _getCurrencyForIndex(index);
     final symbol = CurrencyFormatter.extractSymbol(currencyLabel);
 
     // Pick 2 to 4 unique Google sample members alongside current user

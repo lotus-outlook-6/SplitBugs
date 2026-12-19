@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
@@ -10,6 +11,36 @@ class AppTheme {
   static const Color successColor = Color(0xFF10B981);
   static const Color warningColor = Color(0xFFF59E0B);
   static const Color dangerColor = Color(0xFFEF4444);
+
+  /// Computes crisp status/navigation bar icon brightness from surface luminance.
+  static SystemUiOverlayStyle overlayStyleForSurface(
+    Color topSurfaceColor, {
+    Color? bottomSurfaceColor,
+  }) {
+    final topIsLight =
+        ThemeData.estimateBrightnessForColor(topSurfaceColor) == Brightness.light;
+    final bottomIsLight = ThemeData.estimateBrightnessForColor(
+          bottomSurfaceColor ?? topSurfaceColor,
+        ) ==
+        Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: topIsLight ? Brightness.dark : Brightness.light,
+      statusBarBrightness: topIsLight ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          bottomIsLight ? Brightness.dark : Brightness.light,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
+  static SystemUiOverlayStyle overlayStyleForTheme(ThemeData theme) {
+    return overlayStyleForSurface(
+      theme.scaffoldBackgroundColor,
+      bottomSurfaceColor: theme.scaffoldBackgroundColor,
+    );
+  }
 
   static TextTheme _textTheme(Color primaryText, Color secondaryText) {
     return GoogleFonts.plusJakartaSansTextTheme().copyWith(
@@ -98,6 +129,7 @@ class AppTheme {
         backgroundColor: scaffoldBg,
         foregroundColor: primaryText,
         elevation: 0,
+        systemOverlayStyle: overlayStyleForSurface(scaffoldBg),
         iconTheme: IconThemeData(color: primaryText),
         titleTextStyle: GoogleFonts.plusJakartaSans(color: primaryText, fontSize: 20, fontWeight: FontWeight.w700),
       ),

@@ -4,9 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -25,6 +28,7 @@ class MainActivity : FlutterActivity() {
         private const val NOTIF_CHANNEL = "com.splitsbug/notifications"
         private const val TOAST_CHANNEL = "com.splitsbug/toast"
         private const val FEEDBACK_CHANNEL = "com.splitsbug/feedback"
+        private const val BIOMETRIC_CHANNEL = "com.splitsbug/biometrics"
         private const val REQUEST_NOTIF_CODE = 1001
 
         private var activeNotificationChannel: MethodChannel? = null
@@ -48,6 +52,177 @@ class MainActivity : FlutterActivity() {
     private var soundPool: SoundPool? = null
     private var tapSoundId: Int = 0
     private var tapSoundLoaded: Boolean = false
+    private var activeBiometricSignal: CancellationSignal? = null
+
+    private fun checkBiometricSupport(): Map<String, Any> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bm = getSystemService(BiometricManager::class.java)
+            val res = bm?.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK
+            ) ?: BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+            return when (res) {
+                BiometricManager.BIOMETRIC_SUCCESS -> mapOf(
+                    "available" to true,
+                    "enrolled" to true,
+                    "reason" to "ready"
+                )
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> mapOf(
+                    "available" to true,
+                    "enrolled" to false,
+                    "reason" to "none_enrolled"
+                )
+                else -> mapOf(
+                    "available" to false,
+                    "enrolled" to false,
+                    "reason" to "unavailable"
+                )
+            }
+        }
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+            val bm = getSystemService(BiometricManager::class.java)
+            @Suppress("DEPRECATION")
+            val res = bm?.canAuthenticate() ?: BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+            return when (res) {
+                BiometricManager.BIOMETRIC_SUCCESS -> mapOf(
+                    "available" to true,
+                    "enrolled" to true,
+                    "reason" to "ready"
+                )
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> mapOf(
+                    "available" to true,
+                    "enrolled" to false,
+                    "reason" to "none_enrolled"
+                )
+                else -> mapOf(
+                    "available" to false,
+                    "enrolled" to false,
+                    "reason" to "unavailable"
+                )
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val hasFp = packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+            return mapOf(
+                "available" to hasFp,
+                "enrolled" to hasFp,
+                "reason" to if (hasFp) "ready" else "unavailable"
+            )
+        }
+        return mapOf(
+            "available" to false,
+            "enrolled" to false,
+            "reason" to "unsupported_os"
+        )
+    }
+
+    private fun authenticateWithBiometrics(
+        title: String,
+        subtitle: String,
+        negativeText: String,
+        result: MethodChannel.Result
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            result.success(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "error" to "Biometric authentication requires Android 9 or higher."
+                )
+            )
+            return
+        }
+
+        val support = checkBiometricSupport()
+        if (support["available"] != true) {
+            result.success(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "error" to "Fingerprint hardware is unavailable on this device."
+                )
+            )
+            return
+        }
+        if (support["enrolled"] != true) {
+            result.success(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "error" to "No fingerprint is enrolled in Android Settings."
+                )
+            )
+            return
+        }
+
+        activeBiometricSignal?.cancel()
+        val signal = CancellationSignal()
+        activeBiometricSignal = signal
+
+        var replied = false
+        fun finish(payload: Map<String, Any?>) {
+            runOnUiThread {
+                if (!replied) {
+                    replied = true
+                    if (activeBiometricSignal === signal) {
+                        activeBiometricSignal = null
+                    }
+                    result.success(payload)
+                }
+            }
+        }
+
+        try {
+            val builder = BiometricPrompt.Builder(this)
+                .setTitle(title)
+                .setNegativeButton(negativeText, mainExecutor) { _, _ ->
+                    finish(mapOf("success" to false, "cancelled" to true, "error" to null))
+                }
+            if (subtitle.isNotEmpty()) {
+                builder.setSubtitle(subtitle)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                builder.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK
+                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                builder.setConfirmationRequired(false)
+            }
+
+            builder.build().authenticate(
+                signal,
+                mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(authResult: BiometricPrompt.AuthenticationResult?) {
+                        finish(mapOf("success" to true, "cancelled" to false, "error" to null))
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        val isCancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                            errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
+                            errorCode == 13
+                        finish(
+                            mapOf(
+                                "success" to false,
+                                "cancelled" to isCancelled,
+                                "error" to if (isCancelled) null else (errString?.toString() ?: "Authentication error")
+                            )
+                        )
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            finish(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "error" to (e.message ?: "Unable to start fingerprint prompt.")
+                )
+            )
+        }
+    }
 
     private fun initSoundPool() {
         try {
@@ -130,6 +305,47 @@ class MainActivity : FlutterActivity() {
 
     private fun vibrateMedium(): Boolean = vibrateByStrength("medium")
 
+    private fun vibrateDecryptTick(tier: String): Boolean {
+        return try {
+            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return false
+
+            val hasAmp = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()
+            val durationMs: Long
+            val amplitude: Int
+            when (tier) {
+                "heavy" -> {
+                    durationMs = 24L
+                    amplitude = 255
+                }
+                "medium" -> {
+                    durationMs = 16L
+                    amplitude = 175
+                }
+                else -> {
+                    durationMs = 10L
+                    amplitude = 100
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val amp = if (hasAmp) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amp))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(durationMs)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         initialNotificationPayload = extractPayload(intent)
@@ -166,6 +382,26 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BIOMETRIC_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canAuthenticate" -> result.success(checkBiometricSupport())
+                    "authenticate" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val title = args?.get("title")?.toString() ?: "Unlock SplitBugs"
+                        val subtitle = args?.get("subtitle")?.toString() ?: "Touch the fingerprint sensor"
+                        val negativeText = args?.get("negativeText")?.toString() ?: "Cancel"
+                        authenticateWithBiometrics(title, subtitle, negativeText, result)
+                    }
+                    "cancelAuthentication" -> {
+                        activeBiometricSignal?.cancel()
+                        activeBiometricSignal = null
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FEEDBACK_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -192,6 +428,11 @@ class MainActivity : FlutterActivity() {
                     }
                     "vibrateMedium" -> {
                         result.success(vibrateMedium())
+                    }
+                    "decryptTick" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val tier = args?.get("tier")?.toString() ?: "short"
+                        result.success(vibrateDecryptTick(tier))
                     }
                     else -> result.notImplemented()
                 }
@@ -359,6 +600,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        activeBiometricSignal?.cancel()
+        activeBiometricSignal = null
         activeNotificationChannel = null
         soundPool?.release()
         soundPool = null

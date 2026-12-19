@@ -107,7 +107,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
     _confirmPasswordController.clear();
 
     setState(() => _isUpdatingPassword = false);
-    HapticFeedback.mediumImpact();
+    FeedbackService.mediumImpact();
 
     if (mounted) {
       final messenger = ScaffoldMessenger.of(context);
@@ -133,7 +133,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   }
 
   void _showErrorSnackBar(String message) {
-    HapticFeedback.heavyImpact();
+    FeedbackService.heavyImpact();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -213,7 +213,10 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 color: Colors.grey.shade500,
                 size: 20,
               ),
-              onPressed: onToggleObscure,
+              onPressed: () {
+                FeedbackService.selectionClick();
+                onToggleObscure();
+              },
               tooltip: obscureText ? 'Show password' : 'Hide password',
             ),
           ),
@@ -682,6 +685,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () async {
+                              FeedbackService.lightImpact();
                               await context.push('/settings/security/passcode-lock');
                               if (mounted) {
                                 setState(() {

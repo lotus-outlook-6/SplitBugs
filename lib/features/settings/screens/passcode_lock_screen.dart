@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/biometric_auth_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -27,6 +28,9 @@ class PasscodeLockScreen extends StatefulWidget {
 class _PasscodeLockScreenState extends State<PasscodeLockScreen>
     with SingleTickerProviderStateMixin {
   late bool _isEnabled;
+  late bool _biometricEnabled;
+  BiometricSupportInfo? _biometricSupport;
+  bool _isBiometricBusy = false;
   late String _autoLockTimer;
   bool _isTimerExpanded = false;
 
@@ -40,7 +44,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   final FocusNode _keyboardFocusNode = FocusNode();
 
   static const List<String> _timerOptions = [
-    'Immediately (On refresh / load)',
+    'Immediately',
     'After 5 minutes',
     'After 10 minutes',
     'After 30 minutes',
@@ -50,12 +54,111 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
   void initState() {
     super.initState();
     _isEnabled = AppLockService.isAppLockEnabled();
+    _biometricEnabled = AppLockService.isBiometricEnabled();
     _autoLockTimer = AppLockService.getTimerOption();
     _mode = _isEnabled ? _PasscodeViewMode.manage : _PasscodeViewMode.setupNew;
     _shakeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
+    _loadBiometricSupport();
+  }
+
+  Future<void> _loadBiometricSupport() async {
+    final support = await BiometricAuthService.checkSupport();
+    if (!mounted) return;
+    setState(() {
+      _biometricSupport = support;
+      if (!support.canUse && _biometricEnabled) {
+        _biometricEnabled = false;
+        AppLockService.setBiometricEnabled(false);
+      }
+    });
+  }
+
+  String _displayTimerLabel(String raw) {
+    if (raw.startsWith('Immediately')) return 'Immediately';
+    return raw;
+  }
+
+  bool _isOptionSelected(String option) {
+    if (option == 'Immediately') {
+      return _autoLockTimer.startsWith('Immediately');
+    }
+    return _autoLockTimer == option;
+  }
+
+  Future<void> _toggleBiometric(bool targetValue) async {
+    if (_isBiometricBusy) return;
+    FeedbackService.selectionClick();
+
+    if (!targetValue) {
+      await AppLockService.setBiometricEnabled(false);
+      if (!mounted) return;
+      setState(() => _biometricEnabled = false);
+      _showToast(
+        'Fingerprint unlock turned off',
+        Colors.grey.shade800,
+        Icons.fingerprint_rounded,
+      );
+      return;
+    }
+
+    setState(() => _isBiometricBusy = true);
+    try {
+      final support = await BiometricAuthService.checkSupport();
+      if (!mounted) return;
+      setState(() => _biometricSupport = support);
+
+      if (!support.available) {
+        FeedbackService.heavyImpact();
+        _showToast(
+          'Fingerprint hardware is unavailable on this device',
+          AppTheme.dangerColor,
+          Icons.error_outline_rounded,
+        );
+        return;
+      }
+      if (!support.enrolled) {
+        FeedbackService.heavyImpact();
+        _showToast(
+          'No fingerprint enrolled. Add one in Android Settings first.',
+          AppTheme.warningColor,
+          Icons.fingerprint_rounded,
+        );
+        return;
+      }
+
+      final auth = await BiometricAuthService.authenticate(
+        title: 'Verify Fingerprint',
+        subtitle: 'Touch your fingerprint sensor to enable fingerprint unlock',
+        negativeText: 'Cancel',
+      );
+      if (!mounted) return;
+
+      if (auth.success) {
+        FeedbackService.mediumImpact();
+        await AppLockService.setBiometricEnabled(true);
+        if (!mounted) return;
+        setState(() => _biometricEnabled = true);
+        _showToast(
+          'Fingerprint unlock enabled',
+          AppTheme.successColor,
+          Icons.fingerprint_rounded,
+        );
+      } else if (!auth.cancelled && auth.error != null) {
+        FeedbackService.heavyImpact();
+        _showToast(
+          auth.error!,
+          AppTheme.dangerColor,
+          Icons.error_outline_rounded,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isBiometricBusy = false);
+      }
+    }
   }
 
   @override
@@ -124,6 +227,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
             if (!mounted) return;
             setState(() {
               _isEnabled = true;
+              _biometricEnabled = AppLockService.isBiometricEnabled();
               _autoLockTimer = AppLockService.getTimerOption();
               _mode = _PasscodeViewMode.manage;
               _currentInput = '';
@@ -190,6 +294,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
         if (currentPasscode == null || code == currentPasscode) {
           FeedbackService.mediumImpact();
           await StorageService.setBool('app_lock_enabled', false);
+          await AppLockService.setBiometricEnabled(false);
           await StorageService.remove('app_lock_passcode');
           await StorageService.remove('app_lock_was_auto_disabled');
           AppLockService.setLocked(false);
@@ -523,7 +628,12 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
 
     return ListView(
       key: const ValueKey('manage'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        20,
+        16,
+        28 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         Center(
           child: ConstrainedBox(
@@ -549,11 +659,80 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                     borderRadius: BorderRadius.circular(16),
                     child: Column(
                       children: [
+                        // Unlock using Fingerprint (top toggle above Change Passcode)
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: _isBiometricBusy
+                                ? null
+                                : () => _toggleBiometric(!_biometricEnabled),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.brandColor.withValues(alpha: 0.12),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.fingerprint_rounded,
+                                      color: AppTheme.brandColor,
+                                      size: 21,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Unlock using Fingerprint',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.colorScheme.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _biometricSupport != null && !_biometricSupport!.available
+                                              ? 'Fingerprint sensor unavailable on this device'
+                                              : (_biometricSupport != null && !_biometricSupport!.enrolled
+                                                  ? 'No fingerprint enrolled in Android Settings'
+                                                  : 'Use your device fingerprint to unlock SplitBugs'),
+                                          style: TextStyle(fontSize: 13, color: secondaryText),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Switch(
+                                    value: _biometricEnabled,
+                                    onChanged: _isBiometricBusy ? null : _toggleBiometric,
+                                    activeThumbColor: Colors.white,
+                                    activeTrackColor: AppTheme.brandColor,
+                                    inactiveThumbColor: Colors.white,
+                                    inactiveTrackColor: theme.dividerColor,
+                                    trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, thickness: 1, color: theme.dividerColor),
+
                         // Change Passcode
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () => _enterPinMode(_PasscodeViewMode.changeVerifyOld),
+                            onTap: () {
+                              FeedbackService.lightImpact();
+                              _enterPinMode(_PasscodeViewMode.changeVerifyOld);
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                               child: Row(
@@ -609,6 +788,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                           color: Colors.transparent,
                           child: InkWell(
                             onTap: () {
+                              FeedbackService.lightImpact();
                               setState(() {
                                 _isTimerExpanded = !_isTimerExpanded;
                               });
@@ -645,8 +825,8 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          _autoLockTimer,
-                                          style: TextStyle(
+                                          _displayTimerLabel(_autoLockTimer),
+                                          style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                             color: AppTheme.brandColor,
@@ -657,10 +837,10 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                                   ),
                                   AnimatedRotation(
                                     turns: _isTimerExpanded ? 0.5 : 0.0,
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeInOutCubic,
+                                    duration: const Duration(milliseconds: 260),
+                                    curve: Curves.easeOutCubic,
                                     child: Icon(
-                                      Icons.keyboard_arrow_down,
+                                      Icons.keyboard_arrow_down_rounded,
                                       color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                       size: 22,
                                     ),
@@ -670,72 +850,127 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                             ),
                           ),
                         ),
-                        AnimatedCrossFade(
-                          firstChild: const SizedBox.shrink(),
-                          secondChild: Column(
-                            children: _timerOptions.map((option) {
-                              final isSelected = _autoLockTimer == option;
-                              return Column(
-                                children: [
-                                  Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: theme.dividerColor.withValues(alpha: 0.6),
-                                  ),
-                                  Material(
-                                    color: isSelected
-                                        ? AppTheme.brandColor.withValues(alpha: 0.08)
-                                        : Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () async {
-                                        FeedbackService.selectionClick();
-                                        await StorageService.setString('app_lock_timer', option);
-                                        if (!mounted) return;
-                                        setState(() {
-                                          _autoLockTimer = option;
-                                          _isTimerExpanded = false;
-                                        });
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 14,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                option,
-                                                style: TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w400,
-                                                  color: isSelected
-                                                      ? AppTheme.brandColor
-                                                      : theme.colorScheme.onSurface,
-                                                ),
-                                              ),
-                                            ),
-                                            if (isSelected)
-                                              const Icon(
-                                                Icons.check_rounded,
-                                                color: AppTheme.brandColor,
-                                                size: 18,
-                                              ),
-                                          ],
+                        ClipRect(
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: _isTimerExpanded
+                                ? Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: theme.scaffoldBackgroundColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: theme.dividerColor.withValues(alpha: 0.75),
                                         ),
                                       ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Column(
+                                        children: [
+                                          for (int i = 0; i < _timerOptions.length; i++) ...[
+                                            Builder(
+                                              builder: (context) {
+                                                final option = _timerOptions[i];
+                                                final isSelected = _isOptionSelected(option);
+                                                final subtitle = option == 'Immediately'
+                                                    ? 'Locks whenever you leave the app'
+                                                    : null;
+                                                return Material(
+                                                  color: isSelected
+                                                      ? AppTheme.brandColor.withValues(alpha: 0.10)
+                                                      : Colors.transparent,
+                                                  child: InkWell(
+                                                    onTap: () async {
+                                                      FeedbackService.selectionClick();
+                                                      await StorageService.setString('app_lock_timer', option);
+                                                      if (!mounted) return;
+                                                      setState(() {
+                                                        _autoLockTimer = option;
+                                                        _isTimerExpanded = false;
+                                                      });
+                                                    },
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 14,
+                                                        vertical: 12,
+                                                      ),
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Column(
+                                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                                              children: [
+                                                                Text(
+                                                                  option,
+                                                                  style: TextStyle(
+                                                                    fontSize: 14,
+                                                                    fontWeight: isSelected
+                                                                        ? FontWeight.w600
+                                                                        : FontWeight.w500,
+                                                                    color: isSelected
+                                                                        ? AppTheme.brandColor
+                                                                        : theme.colorScheme.onSurface,
+                                                                  ),
+                                                                ),
+                                                                if (subtitle != null) ...[
+                                                                  const SizedBox(height: 1),
+                                                                  Text(
+                                                                    subtitle,
+                                                                    style: TextStyle(
+                                                                      fontSize: 11.5,
+                                                                      color: secondaryText,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          AnimatedContainer(
+                                                            duration: const Duration(milliseconds: 180),
+                                                            width: 20,
+                                                            height: 20,
+                                                            decoration: BoxDecoration(
+                                                              shape: BoxShape.circle,
+                                                              color: isSelected
+                                                                  ? AppTheme.brandColor
+                                                                  : Colors.transparent,
+                                                              border: Border.all(
+                                                                color: isSelected
+                                                                    ? AppTheme.brandColor
+                                                                    : theme.dividerColor,
+                                                                width: 1.5,
+                                                              ),
+                                                            ),
+                                                            child: isSelected
+                                                                ? const Icon(
+                                                                    Icons.check_rounded,
+                                                                    size: 13,
+                                                                    color: Colors.white,
+                                                                  )
+                                                                : null,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                            if (i < _timerOptions.length - 1)
+                                              Divider(
+                                                height: 1,
+                                                thickness: 1,
+                                                color: theme.dividerColor.withValues(alpha: 0.55),
+                                              ),
+                                          ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
+                                  )
+                                : const SizedBox(width: double.infinity, height: 0),
                           ),
-                          crossFadeState: _isTimerExpanded
-                              ? CrossFadeState.showSecond
-                              : CrossFadeState.showFirst,
-                          duration: const Duration(milliseconds: 250),
                         ),
                       ],
                     ),

@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/router/app_router.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -67,14 +68,20 @@ class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused) {
       AppLockService.onAppPaused();
     } else if (state == AppLifecycleState.resumed) {
+      if (AppLockService.isBiometricInProgress) return;
       final isLoggedIn = StorageService.getBool('is_logged_in') ?? false;
-      if (isLoggedIn && AppLockService.shouldLockOnResume()) {
+      if (!isLoggedIn) return;
+      if (AppLockService.shouldLockOnResume()) {
         AppLockService.lock();
-        appRouter.go('/app-lock');
+        AppLockService.clearPauseTimestamp();
+        if (appRouter.routeInformationProvider.value.uri.path != '/app-lock') {
+          appRouter.go('/app-lock');
+        }
+      } else {
+        AppLockService.clearPauseTimestamp();
       }
     }
   }
@@ -82,16 +89,31 @@ class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver
   Widget _responsiveAppBuilder(BuildContext context, Widget? child) {
     if (child == null) return const SizedBox.shrink();
     final mq = MediaQuery.of(context);
+    final theme = Theme.of(context);
     final width = mq.size.width;
-    final compactScale = width < 360.0 ? (width / 375.0).clamp(0.86, 0.96) : 1.0;
+    // Scale compact/standard phones (`< 460dp`) proportionally so 384dp phone
+    // views match the breathable layout density of ~480-500dp screens.
+    final responsiveScale =
+        width < 460.0 ? (width / 455.0).clamp(0.78, 0.97) : 1.0;
     final clampedScaler = mq.textScaler.clamp(
       minScaleFactor: 0.85,
-      maxScaleFactor: width < 360.0 ? 1.12 : 1.25,
+      maxScaleFactor: width < 460.0 ? 1.12 : 1.25,
     );
-    final adjustedScale = clampedScaler.scale(1.0) * compactScale;
-    return MediaQuery(
-      data: mq.copyWith(textScaler: TextScaler.linear(adjustedScale)),
-      child: child,
+    final adjustedScale = clampedScaler.scale(1.0) * responsiveScale;
+    final compactDensity = width < 440.0
+        ? const VisualDensity(horizontal: -1.0, vertical: -1.0)
+        : VisualDensity.standard;
+    final overlayStyle = AppTheme.overlayStyleForTheme(theme);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Theme(
+        data: theme.copyWith(visualDensity: compactDensity),
+        child: MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(adjustedScale)),
+          child: child,
+        ),
+      ),
     );
   }
 

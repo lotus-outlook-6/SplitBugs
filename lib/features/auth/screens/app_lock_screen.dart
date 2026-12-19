@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/biometric_auth_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
@@ -25,6 +26,11 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   String? _errorMessage;
   bool _isUnlocking = false;
   bool _isVerifying = false;
+  bool _biometricEnabled = false;
+  bool _biometricReady = false;
+  bool _isBiometricAuthenticating = false;
+  int _lastRevealHapticStage = -1;
+  int _lastGlideHapticStage = -1;
 
   late final AnimationController _shakeController;
   late final AnimationController _revealController;
@@ -77,10 +83,12 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       duration: const Duration(milliseconds: 280),
       value: 0.0,
     );
+    _revealController.addListener(_handleRevealHapticTick);
     _unlockMoveController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
     );
+    _unlockMoveController.addListener(_handleGlideHapticTick);
     _moveProgress = CurvedAnimation(
       parent: _unlockMoveController,
       curve: Curves.easeInOutCubic,
@@ -92,11 +100,106 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       ),
     );
 
+    _biometricEnabled = AppLockService.isBiometricEnabled();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _keyboardFocusNode.requestFocus();
+        _initBiometricsAndAutoPrompt();
       }
     });
+  }
+
+  Future<void> _initBiometricsAndAutoPrompt() async {
+    if (!_biometricEnabled) return;
+    final support = await BiometricAuthService.checkSupport();
+    if (!mounted) return;
+    setState(() {
+      _biometricReady = _biometricEnabled && support.canUse;
+    });
+    if (_biometricReady &&
+        _enteredCode.isEmpty &&
+        !_isUnlocking &&
+        !_isVerifying &&
+        !_isBiometricAuthenticating) {
+      await Future.delayed(const Duration(milliseconds: 120));
+      if (mounted &&
+          _enteredCode.isEmpty &&
+          !_isUnlocking &&
+          !_isVerifying &&
+          !_isBiometricAuthenticating) {
+        _triggerFingerprintUnlock();
+      }
+    }
+  }
+
+  void _handleRevealHapticTick() {
+    if (_revealController.status != AnimationStatus.forward) return;
+    final v = _revealController.value;
+    int stage = -1;
+    if (v >= 0.78) {
+      stage = 2;
+    } else if (v >= 0.45) {
+      stage = 1;
+    } else if (v >= 0.15) {
+      stage = 0;
+    }
+    if (stage > _lastRevealHapticStage) {
+      _lastRevealHapticStage = stage;
+      FeedbackService.playDecryptTick(stage == 2 ? 'medium' : 'short');
+    }
+  }
+
+  void _handleGlideHapticTick() {
+    if (!_isUnlocking || !_unlockMoveController.isAnimating) return;
+    final v = _unlockMoveController.value;
+    int stage = -1;
+    if (v >= 0.90) {
+      stage = 3;
+    } else if (v >= 0.62) {
+      stage = 2;
+    } else if (v >= 0.34) {
+      stage = 1;
+    } else if (v >= 0.08) {
+      stage = 0;
+    }
+    if (stage > _lastGlideHapticStage) {
+      _lastGlideHapticStage = stage;
+      FeedbackService.playDecryptTick(
+        (stage == 0 || stage == 3) ? 'medium' : 'short',
+      );
+    }
+  }
+
+  Future<void> _triggerFingerprintUnlock() async {
+    if (!_biometricEnabled ||
+        !_biometricReady ||
+        _isUnlocking ||
+        _isVerifying ||
+        _isBiometricAuthenticating) {
+      return;
+    }
+    setState(() {
+      _isBiometricAuthenticating = true;
+      _errorMessage = null;
+    });
+    final res = await BiometricAuthService.authenticate(
+      title: 'Unlock SplitBugs',
+      subtitle: 'Touch the fingerprint sensor to unlock',
+      negativeText: 'Use PIN',
+    );
+    if (!mounted) return;
+    setState(() {
+      _isBiometricAuthenticating = false;
+    });
+    if (res.success) {
+      await _performUnlockSequence();
+    } else if (!res.cancelled && res.error != null) {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _errorMessage = res.error;
+      });
+    }
   }
 
   String _extractInitials(String name) {
@@ -110,6 +213,11 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
 
   @override
   void dispose() {
+    if (_isBiometricAuthenticating) {
+      BiometricAuthService.cancel();
+    }
+    _revealController.removeListener(_handleRevealHapticTick);
+    _unlockMoveController.removeListener(_handleGlideHapticTick);
     _shakeController.dispose();
     _revealController.dispose();
     _unlockMoveController.dispose();
@@ -151,35 +259,43 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     return safeLocal.dy;
   }
 
+  Future<void> _performUnlockSequence() async {
+    if (_isUnlocking) return;
+    _isVerifying = true;
+    _lastRevealHapticStage = -1;
+    _lastGlideHapticStage = -1;
+    // Slower circular wipe transition once verified
+    await _revealController.animateTo(
+      1.0,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeInOutCubic,
+    );
+    if (!mounted) return;
+    FeedbackService.playDecryptTick('heavy');
+    // Brief pause so the completed SB logo settles cleanly before gliding down
+    await Future.delayed(const Duration(milliseconds: 140));
+    if (!mounted) return;
+    final startTop = _measureLogoStartTop();
+    setState(() {
+      _capturedLogoStartTop = startTop;
+      _isUnlocking = true;
+    });
+    await _unlockMoveController.forward();
+    AppLockService.unlock();
+    AppLockService.isUnlockingToSplash = true;
+    MainScreen.hasFinishedInitialSplash = false;
+    MainScreen.showSplashFromUnlock = true;
+    if (mounted) {
+      context.go('/groups');
+    }
+  }
+
   Future<void> _verifyCode() async {
     _isVerifying = true;
     final isValid = AppLockService.verifyPasscode(_enteredCode);
 
     if (isValid) {
-      // Slower circular wipe transition once the full 4-digit passcode is verified
-      await _revealController.animateTo(
-        1.0,
-        duration: const Duration(milliseconds: 650),
-        curve: Curves.easeInOutCubic,
-      );
-      if (!mounted) return;
-      // Brief pause so the completed SB logo settles cleanly before launching
-      await Future.delayed(const Duration(milliseconds: 140));
-      if (!mounted) return;
-      FeedbackService.mediumImpact();
-      final startTop = _measureLogoStartTop();
-      setState(() {
-        _capturedLogoStartTop = startTop;
-        _isUnlocking = true;
-      });
-      await _unlockMoveController.forward();
-      AppLockService.unlock();
-      AppLockService.isUnlockingToSplash = true;
-      MainScreen.hasFinishedInitialSplash = false;
-      MainScreen.showSplashFromUnlock = true;
-      if (mounted) {
-        context.go('/groups');
-      }
+      await _performUnlockSequence();
     } else {
       if (!mounted) return;
       FeedbackService.heavyImpact();
@@ -614,7 +730,20 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                         children: [
-                                          const SizedBox(width: 72, height: 72),
+                                          (_biometricEnabled && _biometricReady)
+                                              ? _buildKeypadButton(
+                                                  '',
+                                                  customChild: const Icon(
+                                                    Icons.fingerprint_rounded,
+                                                    size: 30,
+                                                    color: AppTheme.brandColor,
+                                                  ),
+                                                  onPressed: () {
+                                                    FeedbackService.lightImpact();
+                                                    _triggerFingerprintUnlock();
+                                                  },
+                                                )
+                                              : const SizedBox(width: 72, height: 72),
                                           _buildKeypadButton('0'),
                                           Material(
                                             color: Colors.transparent,

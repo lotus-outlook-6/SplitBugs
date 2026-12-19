@@ -548,7 +548,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     hasMore ? items.take(_visibleCount).toList() : items;
 
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    18,
+                    20,
+                    100 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   itemCount: visibleItems.length + (hasMore ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {

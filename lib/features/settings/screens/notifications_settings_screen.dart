@@ -127,7 +127,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          20,
+          16,
+          28 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Container(
             decoration: BoxDecoration(

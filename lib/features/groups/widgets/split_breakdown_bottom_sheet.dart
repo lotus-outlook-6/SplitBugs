@@ -456,8 +456,21 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
     }
 
     final totalAmountStr = CurrencyFormatter.format(net.abs(), symbol: symbol);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final statusBarHeight = MediaQuery.of(context).viewPadding.top;
+    final sheetTopY = screenHeight * (1.0 - _currentExtent);
+    final coversStatusBar =
+        sheetTopY <= (statusBarHeight > 0 ? statusBarHeight : 24.0);
+    final topOverlaySurface = coversStatusBar
+        ? theme.scaffoldBackgroundColor
+        : Color.alphaBlend(Colors.black54, theme.scaffoldBackgroundColor);
 
-    return GestureDetector(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayStyleForSurface(
+        topOverlaySurface,
+        bottomSurfaceColor: theme.scaffoldBackgroundColor,
+      ),
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _safePop,
       child: Padding(
@@ -845,6 +858,7 @@ class _SplitBreakdownBottomSheetState extends State<SplitBreakdownBottomSheet>
           ),
         ),
       ),
+    ),
     );
   }
 }

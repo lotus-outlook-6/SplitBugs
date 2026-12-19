@@ -220,4 +220,39 @@ class FeedbackService {
     _triggerVibration('medium');
     _playAsset('sounds/notification_chime.wav');
   }
+
+  static DateTime? _lastDecryptTickAt;
+
+  /// Motor-safe micro-haptic tick (`short`, `medium`, or `heavy`) synced to
+  /// scrolling cipher text during credential decryption (capped <= ~9 ticks/sec).
+  static void playDecryptTick(String tier) {
+    if (!isHapticsEnabled) return;
+    final now = DateTime.now();
+    if (_lastDecryptTickAt != null &&
+        now.difference(_lastDecryptTickAt!).inMilliseconds < 105) {
+      return;
+    }
+    _lastDecryptTickAt = now;
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _channel.invokeMethod<bool>('decryptTick', {'tier': tier}).then((ok) {
+        if (ok != true) {
+          tier == 'heavy'
+              ? HapticFeedback.heavyImpact()
+              : HapticFeedback.selectionClick();
+        }
+      }).catchError((_) {});
+    } else if (!kIsWeb) {
+      switch (tier) {
+        case 'heavy':
+          HapticFeedback.heavyImpact();
+          break;
+        case 'medium':
+          HapticFeedback.mediumImpact();
+          break;
+        default:
+          HapticFeedback.selectionClick();
+      }
+    }
+  }
 }
