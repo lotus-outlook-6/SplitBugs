@@ -1,6 +1,34 @@
-# SplitBugs
+<div align="center">
 
-**SplitBugs** is a cross-platform expense-splitting and group settlement mobile application built with **Flutter**, **Dart**, **Kotlin**, and **Gradle**. It enables groups of friends, roommates, and travelers to record shared expenses, split costs equally or unequally using an inline arithmetic calculator, track pairwise debt simplifications, exchange group comments, export formatted settlement summaries, and receive deadline-driven Android OS payment reminders with hardware-backed biometric security.
+  <img src="assets/logo/app-icon-1024.png" alt="SplitBugs Logo" width="96" height="96" />
+
+  <h1>SplitBugs</h1>
+
+  <p>
+    <strong>Offline-first expense-splitting and group settlement mobile application</strong><br />
+    Built with Flutter, Dart, Kotlin, and Gradle for Android.
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Flutter-3.47.1-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Dart-3.13.1-0175C2?style=flat-square&logo=dart&logoColor=white" alt="Dart" />
+    <img src="https://img.shields.io/badge/Kotlin-2.4.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/Gradle-9.3.1-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle" />
+    <img src="https://img.shields.io/badge/Android-API%2028%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+    <img src="https://img.shields.io/badge/Firebase-Planned-DD2C00?style=flat-square&logo=firebase&logoColor=white" alt="Firebase" />
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Built%20with-Google%20Antigravity-4285F4?style=flat-square&logo=google&logoColor=white" alt="Google Antigravity" />
+    <img src="https://img.shields.io/badge/AI%20Agent-Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini" />
+    <img src="https://img.shields.io/badge/Release-v1.0.0-6366F1?style=flat-square" alt="Version 1.0.0" />
+  </p>
+
+</div>
+
+---
+
+**SplitBugs** is a cross-platform expense-splitting and group settlement mobile application built with **Flutter**, **Dart**, **Kotlin**, and **Gradle**, developed using **Google Antigravity** and **Gemini**. It enables groups of friends, roommates, and travelers to record shared expenses, split costs equally or unequally using an inline arithmetic calculator, track pairwise debt simplifications, exchange group comments, export formatted settlement summaries, and receive deadline-driven Android OS payment reminders with hardware-backed biometric security.
 
 As of **v1.0.0**, SplitBugs runs as a complete offline-first local application with per-account encrypted credentials and multi-user storage scoping, native Android platform integrations (`BiometricPrompt`, `AlarmManager`, `RemoteInput` inline notification replies, `SoundPool`, and amplitude-controlled `Vibrator` feedback), and an internal Developer Hub for testing notifications, inspecting local storage, and seeding realistic test groups.
 
@@ -58,11 +86,11 @@ flowchart TD
     GroupsP --> Scheduler["ReminderSchedulerService"]
     LockSvc --> BioSvc["BiometricAuthService"]
 
-    Feedback -->|com.splitsbug/feedback| KotlinMain["MainActivity.kt"]
-    OsNotif -->|com.splitsbug/notifications| KotlinNotif["NotificationHelper.kt & BroadcastReceivers"]
-    BioSvc -->|com.splitsbug/biometrics| KotlinMain
-    LockSvc -->|com.splitsbug/lifecycle| KotlinMain
-    UI -->|com.splitsbug/toast & permissions| KotlinMain
+    Feedback -->|"com.splitsbug/feedback"| KotlinMain["MainActivity.kt"]
+    OsNotif -->|"com.splitsbug/notifications"| KotlinNotif["NotificationHelper.kt & BroadcastReceivers"]
+    BioSvc -->|"com.splitsbug/biometrics"| KotlinMain
+    LockSvc -->|"com.splitsbug/lifecycle"| KotlinMain
+    UI -->|"com.splitsbug/toast & permissions"| KotlinMain
 ```
 
 ### Primary Platform Channels
@@ -108,7 +136,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    GroupCheck["Group Has Deadline (endDate != null) & User Owes > 0"] --> Window{Days Left Until Deadline}
+    GroupCheck["Group Has Deadline (endDate != null) & User Owes > 0"] --> Window{"Days Left Until Deadline"}
     Window -->|"> 10 days"| Pre10["Schedule every 2 days starting at Day -10 (10:00 AM)"]
     Window -->|"0 to 10 days"| ActiveCount["Schedule every 2 days down to Day 0 + In-App Alert"]
     Window -->|"< 0 days (Overdue)"| Overdue["Pick 2 Random Times/Day (09:00-21:00, >= 3h gap)"]
@@ -119,8 +147,8 @@ flowchart LR
     PersistSlots --> AlarmMgr
 
     AlarmMgr --> Shade["Android System Notification"]
-    Shade -->|User Taps Notification| DeepLink["Buffered in OsNotificationService -> Opens Target Group / Action After Unlock"]
-    Shade -->|User Replies Inline (Comment Type)| Receiver["NotificationReplyReceiver -> Tagged With Target User Email -> Synced to Group Comments"]
+    Shade -->|"User Taps Notification"| DeepLink["Buffered in OsNotificationService -> Opens Target Group / Action After Unlock"]
+    Shade -->|"User Replies Inline (Comment Type)"| Receiver["NotificationReplyReceiver -> Tagged With Target User Email -> Synced to Group Comments"]
 ```
 
 ---
