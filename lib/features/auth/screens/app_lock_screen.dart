@@ -16,7 +16,16 @@ import 'package:splitsbug_app/core/utils/color_utils.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
 
 class AppLockScreen extends StatefulWidget {
-  const AppLockScreen({super.key});
+  final bool verificationMode;
+  final bool autoPromptBiometrics;
+  final String verificationTarget;
+
+  const AppLockScreen({
+    super.key,
+    this.verificationMode = false,
+    this.autoPromptBiometrics = true,
+    this.verificationTarget = 'password',
+  });
 
   @override
   State<AppLockScreen> createState() => _AppLockScreenState();
@@ -140,12 +149,14 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       return;
     }
 
-    if (_enteredCode.isEmpty &&
+    if (widget.autoPromptBiometrics &&
+        _enteredCode.isEmpty &&
         !_isUnlocking &&
         !_isVerifying &&
         !_isBiometricAuthenticating) {
       await Future.delayed(const Duration(milliseconds: 120));
       if (mounted &&
+          widget.autoPromptBiometrics &&
           !_biometricLockedOut &&
           _biometricCooldownSeconds == 0 &&
           _enteredCode.isEmpty &&
@@ -366,9 +377,16 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     );
     if (!mounted) return;
     FeedbackService.playDecryptTick('heavy');
-    // Brief pause so the completed SB logo settles cleanly before gliding down
+    // Brief pause so the completed unlock card/logo settles cleanly
     await Future.delayed(const Duration(milliseconds: 140));
     if (!mounted) return;
+    if (widget.verificationMode) {
+      AppLockService.resetBiometricsAfterPasscode();
+      AppLockService.failedAttempts = 0;
+      _isVerifying = false;
+      Navigator.of(context).pop(true);
+      return;
+    }
     final startTop = _measureLogoStartTop();
     setState(() {
       _capturedLogoStartTop = startTop;
@@ -402,6 +420,14 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       final attempts = AppLockService.failedAttempts;
 
       if (attempts >= AppLockService.maxFailedAttempts) {
+        if (widget.verificationMode) {
+          AppLockService.failedAttempts = 0;
+          _isVerifying = false;
+          if (mounted) {
+            Navigator.of(context).pop(false);
+          }
+          return;
+        }
         setState(() {
           _enteredCode = '';
           _errorMessage = 'Too many attempts. Logging out...';
@@ -523,27 +549,32 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       width: 24,
       height: 24,
       child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isFilled ? AppTheme.brandColor : Colors.transparent,
-            border: Border.all(
-              color: isFilled ? AppTheme.brandColor : Colors.grey.shade400,
-              width: 2,
+        child: AnimatedScale(
+          scale: isFilled ? 1.0 : 0.88,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isFilled ? AppTheme.brandColor : Colors.transparent,
+              border: Border.all(
+                color: isFilled ? AppTheme.brandColor : Colors.grey.shade400,
+                width: 2,
+              ),
+              boxShadow: isFilled
+                  ? [
+                      BoxShadow(
+                        color: AppTheme.brandColor.withValues(alpha: 0.40),
+                        blurRadius: 10,
+                        spreadRadius: 1.5,
+                      ),
+                    ]
+                  : const [],
             ),
-            boxShadow: isFilled
-                ? [
-                    BoxShadow(
-                      color: AppTheme.brandColor.withValues(alpha: 0.45),
-                      blurRadius: 10,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : const [],
           ),
         ),
       ),
@@ -616,6 +647,18 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
             ),
           );
 
+    final verifiedCard = Container(
+      width: 104,
+      height: 104,
+      color: const Color(0xFF10B981),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.lock_open_rounded,
+        color: Colors.white,
+        size: 42,
+      ),
+    );
+
     final sbLogoCard = Container(
       width: 104,
       height: 104,
@@ -627,23 +670,27 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       ),
     );
 
+    final revealCard = widget.verificationMode ? verifiedCard : sbLogoCard;
+
     Widget overlayLayer;
     if (revealT <= 0.001) {
       overlayLayer = const SizedBox.shrink();
     } else if (revealT >= 0.999) {
-      overlayLayer = sbLogoCard;
+      overlayLayer = revealCard;
     } else {
       overlayLayer = Stack(
         fit: StackFit.expand,
         children: [
           _FeatheredSquircleMask(
             progress: revealT,
-            child: sbLogoCard,
+            child: revealCard,
           ),
           CustomPaint(
             painter: _CircularWipeRingPainter(
               progress: revealT,
-              ringColor: AppTheme.brandColor,
+              ringColor: widget.verificationMode
+                  ? const Color(0xFF34D399)
+                  : AppTheme.brandColor,
             ),
           ),
         ],
@@ -688,7 +735,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ?? Colors.grey.shade500;
 
     return PopScope(
-      canPop: false,
+      canPop: widget.verificationMode && !_isUnlocking && !_isVerifying,
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
         body: KeyboardListener(
@@ -740,7 +787,9 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                   const SizedBox(height: 18),
 
                                   Text(
-                                    'Welcome back, $_userName',
+                                    widget.verificationMode
+                                        ? 'Verify Your Identity'
+                                        : 'Welcome back, $_userName',
                                     style: TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w700,
@@ -749,7 +798,9 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'SplitsBug is locked. Enter your 4-digit PIN.',
+                                    widget.verificationMode
+                                        ? 'Enter your PIN to decrypt the ${widget.verificationTarget}.'
+                                        : 'SplitsBug is locked. Enter your 4-digit PIN.',
                                     style: TextStyle(fontSize: 14, color: secondaryText),
                                   ),
                                   const SizedBox(height: 28),
@@ -914,23 +965,24 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 28),
-
-                                  // Forgot Passcode Link
-                                  TextButton(
-                                    onPressed: () {
-                                      FeedbackService.lightImpact();
-                                      _handleForgotPasscode();
-                                    },
-                                    child: Text(
-                                      'Forgot Passcode?',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: secondaryText,
+                                  // Forgot Passcode Link (hidden when used as in-app verification gate)
+                                  if (!widget.verificationMode) ...[
+                                    const SizedBox(height: 28),
+                                    TextButton(
+                                      onPressed: () {
+                                        FeedbackService.lightImpact();
+                                        _handleForgotPasscode();
+                                      },
+                                      child: Text(
+                                        'Forgot Passcode?',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: secondaryText,
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             ),

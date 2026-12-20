@@ -17,6 +17,7 @@ import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
+import 'package:splitsbug_app/features/auth/screens/app_lock_screen.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/features/groups/providers/groups_provider.dart';
 import 'package:splitsbug_app/features/main/screens/main_screen.dart';
@@ -1376,6 +1377,14 @@ class _CredentialDecryptSheet extends StatefulWidget {
       _CredentialDecryptSheetState();
 }
 
+enum _DecryptSheetStage {
+  decrypting,
+  blankVerifying,
+  deviceNotSecured,
+  verificationFailed,
+  revealed,
+}
+
 class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     with TickerProviderStateMixin {
   late final AnimationController _controller;
@@ -1388,65 +1397,53 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   double _rawExtent = _CredentialDecryptSheet.compactExtent;
   bool _isPopping = false;
 
-  bool _decrypted = false;
-  bool _isUnlockTransition = false;
-  bool _awaitingAppLock = false;
-  bool _awaitingDeviceAuth = false;
-  bool _deviceNotSecured = false;
+  _DecryptSheetStage _stage = _DecryptSheetStage.decrypting;
   bool _isAuthenticatingDevice = false;
-  bool _appBiometricReady = false;
-  bool _biometricLockedOut = false;
-  int _biometricCooldownSeconds = 0;
-  Timer? _biometricCooldownTimer;
-  String _appPinInput = '';
   String? _authError;
-  late final AnimationController _pinShakeController;
   int _lastTickStep = -1;
   int _lastStageIndex = 0;
   late final String _plainValue;
   late final String _hashValue;
 
-  static const _cipherChars = '0123456789ABCDEF#@*%&';
   static const _tickPattern = <String>[
+    'soft',
     'short',
-    'short',
-    'heavy',
+    'soft',
+    'soft',
     'medium',
+    'soft',
     'short',
-    'medium',
-    'short',
-    'heavy',
+    'soft',
   ];
 
   static const _stageColors = <Color>[
     Color(0xFF6366F1), // Indigo
     Color(0xFF0EA5E9), // Sky Blue
-    Color(0xFFD946EF), // Violet Magenta
-    Color(0xFFF59E0B), // Warm Amber
-    Color(0xFF6366F1), // Locked brand indigo before unlock
+    Color(0xFF8B5CF6), // Violet
+    Color(0xFF6366F1), // Brand Indigo
   ];
+
+  static double _barFillProgress(double t) {
+    return const Cubic(0.32, 0.04, 0.12, 1.0).transform(t.clamp(0.0, 1.0));
+  }
 
   @override
   void initState() {
     super.initState();
     _plainValue = CryptoService.decrypt(widget.rawValue);
     _hashValue = CryptoService.digestHex(_plainValue);
-    _pinShakeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
     _snapAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 340),
     );
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 6),
+      duration: const Duration(milliseconds: 7800),
     )
       ..addListener(_handleDecryptHapticTick)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          FeedbackService.playDecryptTick('medium');
+          FeedbackService.playDecryptTick('short');
           _onDecryptCompleted();
         }
       });
@@ -1454,215 +1451,175 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   }
 
   Future<void> _onDecryptCompleted() async {
-    if (!mounted || _decrypted) return;
-    if (AppLockService.isAppLockEnabled()) {
-      final support = AppLockService.isBiometricEnabled()
-          ? await BiometricAuthService.checkSupport()
-          : const BiometricSupportInfo(
-              available: false,
-              enrolled: false,
-              reason: 'disabled',
-            );
+    if (!mounted || _stage == _DecryptSheetStage.revealed) return;
+    // Fade out decrypt bar to blank surface before verification prompts
+    setState(() {
+      _stage = _DecryptSheetStage.blankVerifying;
+      _authError = null;
+    });
+    await Future.delayed(const Duration(milliseconds: 360));
+    if (!mounted) return;
+    await _runVerificationFlow();
+  }
+
+  Route<T> _buildAppLockSlideRoute<T>(Widget page) {
+    return PageRouteBuilder<T>(
+      transitionDuration: const Duration(milliseconds: 620),
+      reverseTransitionDuration: const Duration(milliseconds: 540),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const softCurve = Cubic(0.25, 0.1, 0.25, 1.0);
+        final primaryCurve = CurvedAnimation(
+          parent: animation,
+          curve: softCurve,
+          reverseCurve: softCurve,
+        );
+        final inSlide = Tween<Offset>(
+          begin: const Offset(1.0, 0.0),
+          end: Offset.zero,
+        ).animate(primaryCurve);
+        return SlideTransition(
+          position: inSlide,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 32,
+                  spreadRadius: 0,
+                  offset: const Offset(-5, 0),
+                ),
+              ],
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pushFullScreenAppLock({required bool autoPromptBiometrics}) async {
+    if (!mounted) return;
+    final targetLabel =
+        widget.storageKey.contains('passcode') ? 'passcode' : 'password';
+    final verified = await Navigator.of(context, rootNavigator: true).push<bool>(
+      _buildAppLockSlideRoute<bool>(
+        AppLockScreen(
+          verificationMode: true,
+          autoPromptBiometrics: autoPromptBiometrics,
+          verificationTarget: targetLabel,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (verified == true) {
+      await Future.delayed(const Duration(milliseconds: 140));
       if (!mounted) return;
+      await _fadeRevealDetails();
+    } else {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _stage = _DecryptSheetStage.verificationFailed;
+        _authError = 'Decryption failed due to incomplete user verification.';
+      });
+    }
+  }
+
+  Future<void> _runVerificationFlow() async {
+    if (!mounted || _stage == _DecryptSheetStage.revealed) return;
+    final support = await BiometricAuthService.checkSupport();
+    if (!mounted) return;
+
+    // 1. If device has a phone lockscreen enabled, always verify using phone lock.
+    if (support.deviceSecure) {
+      if (_stage != _DecryptSheetStage.blankVerifying) {
+        setState(() {
+          _stage = _DecryptSheetStage.blankVerifying;
+          _authError = null;
+        });
+        await Future.delayed(const Duration(milliseconds: 280));
+        if (!mounted) return;
+      }
+      await _verifyDeviceOwnerToReveal();
+      return;
+    }
+
+    // 2. Phone has no lockscreen, but in-app App Lock IS enabled.
+    if (AppLockService.isAppLockEnabled()) {
       final lockedOut = AppLockService.isBiometricLockedOut();
       final hwCooldown =
           AppLockService.remainingBiometricHardwareCooldownSeconds();
       final bioReady =
           AppLockService.isBiometricEnabled() && support.canUse;
-      setState(() {
-        _awaitingAppLock = true;
-        _appBiometricReady = bioReady;
-        _biometricLockedOut = bioReady && lockedOut;
-        _biometricCooldownSeconds =
-            (bioReady && !lockedOut) ? hwCooldown : 0;
-        _appPinInput = '';
-        _authError = (bioReady && lockedOut)
-            ? 'Fingerprint disabled after failed attempts. Enter app passcode to reset.'
-            : null;
-      });
-      if (_currentExtent < _CredentialDecryptSheet.normalExtent) {
-        _animateTo(_CredentialDecryptSheet.normalExtent);
-      }
-      if (!bioReady) return;
-      if (lockedOut) return;
-      if (hwCooldown > 0) {
-        _startSheetBiometricCooldownWatcher();
-        return;
-      }
-      await Future.delayed(const Duration(milliseconds: 200));
-      if (mounted &&
-          _awaitingAppLock &&
-          !_biometricLockedOut &&
-          _biometricCooldownSeconds == 0 &&
-          _appPinInput.isEmpty) {
-        _triggerAppBiometricGate();
-      }
-    } else {
-      setState(() {
-        _awaitingDeviceAuth = true;
-        _deviceNotSecured = false;
-        _authError = null;
-      });
-      _verifyDeviceOwnerToReveal();
-    }
-  }
 
-  void _startSheetBiometricCooldownWatcher() {
-    _biometricCooldownTimer?.cancel();
-    final initial = AppLockService.remainingBiometricHardwareCooldownSeconds();
-    if (initial <= 0) {
-      if (mounted) {
-        setState(() => _biometricCooldownSeconds = 0);
-      }
-      return;
-    }
-    setState(() {
-      _biometricCooldownSeconds = initial;
-      _authError =
-          'Phone sensor cooling down (${initial}s). Enter passcode or wait.';
-    });
-    _biometricCooldownTimer =
-        Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted || !_awaitingAppLock || _biometricLockedOut || _decrypted) {
-        timer.cancel();
-        return;
-      }
-      final remaining =
-          AppLockService.remainingBiometricHardwareCooldownSeconds();
-      if (remaining <= 0) {
-        timer.cancel();
+      if (bioReady && !lockedOut && hwCooldown == 0) {
+        // Keep popup blank behind OS fingerprint sheet; push full-screen AppLockScreen only if canceled.
         setState(() {
-          _biometricCooldownSeconds = 0;
+          _stage = _DecryptSheetStage.blankVerifying;
+          _isAuthenticatingDevice = true;
           _authError = null;
         });
-        if (_appPinInput.isEmpty && !_isAuthenticatingDevice) {
-          _triggerAppBiometricGate();
+        final res = await BiometricAuthService.authenticate(
+          title: 'Unlock SplitBugs Credential',
+          subtitle: 'Touch the fingerprint sensor to verify app lock',
+          negativeText: 'Use PIN',
+        );
+        if (!mounted) return;
+        setState(() => _isAuthenticatingDevice = false);
+        if (res.success) {
+          AppLockService.clearBiometricLockout();
+          await _fadeRevealDetails();
+        } else if (res.cancelled) {
+          await _pushFullScreenAppLock(autoPromptBiometrics: false);
+        } else {
+          FeedbackService.heavyImpact();
+          if (res.isLockout &&
+              AppLockService.wasBiometricResetByPasscodeRecently()) {
+            AppLockService.recordBiometricLockout();
+            AppLockService.resetBiometricsAfterPasscode();
+          } else {
+            AppLockService.recordBiometricLockout();
+          }
+          await _pushFullScreenAppLock(autoPromptBiometrics: false);
         }
-      } else {
-        setState(() {
-          _biometricCooldownSeconds = remaining;
-          _authError =
-              'Phone sensor cooling down (${remaining}s). Enter passcode or wait.';
-        });
+        return;
       }
-    });
-  }
 
-  Future<void> _triggerAppBiometricGate() async {
-    if (!_appBiometricReady || _isAuthenticatingDevice || !_awaitingAppLock) {
-      return;
-    }
-    if (_biometricLockedOut || AppLockService.isBiometricLockedOut()) {
-      FeedbackService.heavyImpact();
+      // Fingerprint disabled / locked out / cooldown -> keep popup at compact size & slide in AppLockScreen.
       setState(() {
-        _biometricLockedOut = true;
-        _authError =
-            'Fingerprint disabled. Enter your app passcode to reset it.';
+        _stage = _DecryptSheetStage.blankVerifying;
+        _authError = null;
       });
+      await _pushFullScreenAppLock(autoPromptBiometrics: false);
       return;
     }
-    final hwCooldown = AppLockService.remainingBiometricHardwareCooldownSeconds();
-    if (hwCooldown > 0) {
-      FeedbackService.lightImpact();
-      _startSheetBiometricCooldownWatcher();
-      return;
-    }
-    setState(() {
-      _isAuthenticatingDevice = true;
-      _authError = null;
-    });
-    final res = await BiometricAuthService.authenticate(
-      title: 'Unlock SplitBugs Credential',
-      subtitle: 'Touch the fingerprint sensor to verify app lock',
-      negativeText: 'Use PIN',
-    );
-    if (!mounted) return;
-    setState(() => _isAuthenticatingDevice = false);
-    if (res.success) {
-      _biometricCooldownTimer?.cancel();
-      AppLockService.clearBiometricLockout();
-      _completeUnlockAndReveal();
-    } else if (!res.cancelled && res.error != null) {
-      FeedbackService.heavyImpact();
-      if (res.isLockout && AppLockService.wasBiometricResetByPasscodeRecently()) {
-        AppLockService.recordBiometricLockout();
-        AppLockService.resetBiometricsAfterPasscode();
-        _startSheetBiometricCooldownWatcher();
-      } else {
-        AppLockService.recordBiometricLockout();
-        _biometricCooldownTimer?.cancel();
-        setState(() {
-          _biometricLockedOut = true;
-          _biometricCooldownSeconds = 0;
-          _authError = '${res.error!} Enter app passcode to reset.';
-        });
-      }
-    }
-  }
 
-  void _onAppPinDigit(String digit) {
-    if (!_awaitingAppLock || _isUnlockTransition || _appPinInput.length >= 4) {
-      return;
-    }
-    FeedbackService.selectionClick();
+    // 3. Phone has neither device lock nor in-app lock -> show Device Not Secured.
+    final isPasscode = widget.storageKey.contains('passcode');
+    final label = isPasscode ? 'passcode' : 'password';
+    FeedbackService.heavyImpact();
     setState(() {
-      _appPinInput += digit;
-      _authError = null;
-    });
-    if (_appPinInput.length == 4) {
-      if (AppLockService.verifyPasscode(_appPinInput)) {
-        _biometricCooldownTimer?.cancel();
-        AppLockService.resetBiometricsAfterPasscode();
-        _completeUnlockAndReveal();
-      } else {
-        FeedbackService.heavyImpact();
-        _pinShakeController.forward(from: 0.0);
-        setState(() {
-          _appPinInput = '';
-          _authError = 'Incorrect app passcode. Try again.';
-        });
-      }
-    }
-  }
-
-  void _onAppPinBackspace() {
-    if (!_awaitingAppLock || _isUnlockTransition || _appPinInput.isEmpty) {
-      return;
-    }
-    FeedbackService.selectionClick();
-    setState(() {
-      _appPinInput = _appPinInput.substring(0, _appPinInput.length - 1);
-      _authError = null;
+      _stage = _DecryptSheetStage.deviceNotSecured;
+      _authError =
+          'This device is not secured. Cannot show the $label until the user is verified.';
     });
   }
 
-  Future<void> _completeUnlockAndReveal() async {
-    if (_isUnlockTransition || _decrypted) return;
+  Future<void> _fadeRevealDetails() async {
+    if (!mounted || _stage == _DecryptSheetStage.revealed) return;
     FeedbackService.mediumImpact();
     setState(() {
-      _isUnlockTransition = true;
-      _awaitingAppLock = false;
-      _awaitingDeviceAuth = false;
+      _stage = _DecryptSheetStage.revealed;
       _authError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    setState(() {
-      _isUnlockTransition = false;
-      _decrypted = true;
-    });
-    if ((_settledExtent - _CredentialDecryptSheet.normalExtent).abs() < 0.05) {
-      _animateTo(_CredentialDecryptSheet.compactExtent);
-    }
   }
 
   Future<void> _verifyDeviceOwnerToReveal() async {
-    if (_decrypted || _isAuthenticatingDevice) return;
+    if (_stage == _DecryptSheetStage.revealed || _isAuthenticatingDevice) return;
     final isPasscode = widget.storageKey.contains('passcode');
     final label = isPasscode ? 'passcode' : 'password';
     setState(() {
       _isAuthenticatingDevice = true;
-      _deviceNotSecured = false;
       _authError = null;
     });
 
@@ -1676,38 +1633,43 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     });
 
     if (res.success) {
-      await _completeUnlockAndReveal();
+      await _fadeRevealDetails();
     } else if (res.notSecured) {
       FeedbackService.heavyImpact();
       setState(() {
-        _deviceNotSecured = true;
+        _stage = _DecryptSheetStage.deviceNotSecured;
         _authError =
             'This device is not secured. Cannot show the $label until the user is verified.';
       });
     } else {
       FeedbackService.heavyImpact();
       setState(() {
-        _authError = res.cancelled
-            ? 'Device verification cancelled. Tap below to unlock.'
-            : (res.error ?? 'Device verification failed. Tap below to retry.');
+        _stage = _DecryptSheetStage.verificationFailed;
+        _authError = 'Decryption failed due to incomplete user verification.';
       });
     }
   }
 
   void _handleDecryptHapticTick() {
-    if (_decrypted || !_controller.isAnimating || !mounted) return;
-    final t = _controller.value;
-    // 48 steps over 6 seconds (~8 ticks/sec) synced 1-to-1 to cipher scramble steps
-    final step = (t * 48).floor();
+    if (_stage != _DecryptSheetStage.decrypting ||
+        !_controller.isAnimating ||
+        !mounted) {
+      return;
+    }
+    final fill = _barFillProgress(_controller.value);
+    // Gentle micro-ticks paced along the curved progress so ticks slow down at the tail
+    final step = (fill * 42).floor();
     if (step == _lastTickStep) return;
     _lastTickStep = step;
 
-    final stage = t < 0.22
+    final stage = _controller.value < 0.25
         ? 0
-        : (t < 0.44 ? 1 : (t < 0.68 ? 2 : (t < 0.88 ? 3 : 4)));
+        : (_controller.value < 0.50
+            ? 1
+            : (_controller.value < 0.75 ? 2 : 3));
     if (stage != _lastStageIndex) {
       _lastStageIndex = stage;
-      FeedbackService.playDecryptTick('heavy');
+      FeedbackService.playDecryptTick('medium');
       return;
     }
 
@@ -1717,13 +1679,11 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
 
   @override
   void dispose() {
-    _biometricCooldownTimer?.cancel();
     if (_isAuthenticatingDevice) {
       BiometricAuthService.cancel();
     }
     _controller.removeListener(_handleDecryptHapticTick);
     _controller.dispose();
-    _pinShakeController.dispose();
     _snapAnimController.dispose();
     super.dispose();
   }
@@ -1757,19 +1717,10 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     });
   }
 
-  String _scrambleText(double t) {
-    final step = (t * 48).floor();
-    final buf = StringBuffer();
-    for (int i = 0; i < 42; i++) {
-      buf.write(_cipherChars[(step * 7 + i * 13) % _cipherChars.length]);
-    }
-    return buf.toString();
-  }
-
   IconData _morphIconForProgress(double t) {
-    if (t < 0.25) return Icons.lock_outline_rounded;
-    if (t < 0.50) return Icons.shield_outlined;
-    if (t < 0.75) return Icons.key_rounded;
+    if (t < 0.28) return Icons.lock_outline_rounded;
+    if (t < 0.56) return Icons.shield_outlined;
+    if (t < 0.82) return Icons.key_rounded;
     return Icons.lock_rounded;
   }
 
@@ -1855,254 +1806,6 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildPinSheetKey(
-    BuildContext context,
-    String digit, {
-    Widget? customChild,
-    VoidCallback? onPressed,
-  }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed ?? () => _onAppPinDigit(digit),
-        borderRadius: BorderRadius.circular(32),
-        splashColor: AppTheme.brandColor.withValues(alpha: 0.14),
-        child: Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.04),
-            border: Border.all(
-              color: theme.dividerColor.withValues(alpha: 0.35),
-            ),
-          ),
-          child: Center(
-            child: customChild ??
-                Text(
-                  digit,
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInSheetAppLockKeypad(BuildContext context, String label) {
-    final theme = Theme.of(context);
-    final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
-
-    return Column(
-      key: const ValueKey('app_lock_gate'),
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        const SizedBox(height: 4),
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppTheme.brandColor.withValues(alpha: 0.12),
-          ),
-          child: const Icon(
-            Icons.lock_rounded,
-            color: AppTheme.brandColor,
-            size: 24,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Enter App Passcode',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Verify SplitBugs app lock to view this $label',
-          style: TextStyle(fontSize: 12.5, color: secondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        AnimatedBuilder(
-          animation: _pinShakeController,
-          builder: (context, child) {
-            final offsetX = sin(_pinShakeController.value * pi * 4) * 10;
-            return Transform.translate(offset: Offset(offsetX, 0), child: child);
-          },
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(4, (index) {
-              final filled = index < _appPinInput.length;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutBack,
-                  width: filled ? 15 : 14,
-                  height: filled ? 15 : 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled ? AppTheme.brandColor : Colors.transparent,
-                    boxShadow: filled
-                        ? [
-                            BoxShadow(
-                              color: AppTheme.brandColor.withValues(alpha: 0.45),
-                              blurRadius: 8,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
-                    border: Border.all(
-                      color: filled ? AppTheme.brandColor : Colors.grey.shade400,
-                      width: 2,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-        const SizedBox(height: 8),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 20),
-            child: _authError != null
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      _authError!,
-                      textAlign: TextAlign.center,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.dangerColor,
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildPinSheetKey(context, '1'),
-                  _buildPinSheetKey(context, '2'),
-                  _buildPinSheetKey(context, '3'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildPinSheetKey(context, '4'),
-                  _buildPinSheetKey(context, '5'),
-                  _buildPinSheetKey(context, '6'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildPinSheetKey(context, '7'),
-                  _buildPinSheetKey(context, '8'),
-                  _buildPinSheetKey(context, '9'),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _appBiometricReady
-                      ? _buildPinSheetKey(
-                          context,
-                          '',
-                          customChild: Opacity(
-                            opacity: (_biometricLockedOut ||
-                                    _biometricCooldownSeconds > 0)
-                                ? 0.35
-                                : 1.0,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Icon(
-                                  Icons.fingerprint_rounded,
-                                  size: 25,
-                                  color: _biometricLockedOut
-                                      ? Colors.grey
-                                      : AppTheme.brandColor,
-                                ),
-                                if (_biometricLockedOut)
-                                  Positioned(
-                                    right: 0,
-                                    bottom: 0,
-                                    child: Icon(
-                                      Icons.lock_rounded,
-                                      size: 11,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          onPressed: () {
-                            if (_biometricLockedOut) {
-                              FeedbackService.heavyImpact();
-                              setState(() {
-                                _authError =
-                                    'Fingerprint disabled. Enter your app passcode to reset it.';
-                              });
-                              return;
-                            }
-                            if (_biometricCooldownSeconds > 0) {
-                              FeedbackService.lightImpact();
-                              return;
-                            }
-                            FeedbackService.lightImpact();
-                            _triggerAppBiometricGate();
-                          },
-                        )
-                      : const SizedBox(width: 58, height: 58),
-                  _buildPinSheetKey(context, '0'),
-                  _buildPinSheetKey(
-                    context,
-                    '',
-                    customChild: Icon(
-                      Icons.backspace_outlined,
-                      size: 20,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    onPressed: _onAppPinBackspace,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -2230,12 +1933,13 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                     ),
                                   ),
                                   child: Icon(
-                                    (_decrypted || _isUnlockTransition)
+                                    _stage == _DecryptSheetStage.revealed
                                         ? Icons.lock_open_rounded
                                         : Icons.lock_rounded,
-                                    key: ValueKey<bool>(_decrypted || _isUnlockTransition),
+                                    key: ValueKey<bool>(
+                                        _stage == _DecryptSheetStage.revealed),
                                     size: 19,
-                                    color: (_decrypted || _isUnlockTransition)
+                                    color: _stage == _DecryptSheetStage.revealed
                                         ? const Color(0xFF10B981)
                                         : AppTheme.brandColor,
                                   ),
@@ -2266,174 +1970,82 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                           20,
                           MediaQuery.paddingOf(context).bottom + 20,
                         ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 420),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          layoutBuilder: (currentChild, previousChildren) {
-                            return Stack(
-                              alignment: Alignment.topCenter,
-                              clipBehavior: Clip.none,
-                              children: [
-                                ...previousChildren,
-                                ?currentChild,
-                              ],
-                            );
-                          },
-                          transitionBuilder: (child, anim) {
-                            final curved = CurvedAnimation(
-                              parent: anim,
-                              curve: Curves.easeOutCubic,
-                            );
-                            return FadeTransition(
-                              opacity: curved,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.04),
-                                  end: Offset.zero,
-                                ).animate(curved),
-                                child: ScaleTransition(
-                                  scale: Tween<double>(begin: 0.97, end: 1.0)
-                                      .animate(curved),
-                                  child: child,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 520),
+                            reverseDuration: const Duration(milliseconds: 360),
+                            layoutBuilder: (currentChild, previousChildren) {
+                              return Stack(
+                                alignment: Alignment.topCenter,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  ...previousChildren,
+                                  ?currentChild,
+                                ],
+                              );
+                            },
+                            transitionBuilder: (child, anim) {
+                              final fadeCurved = CurvedAnimation(
+                                parent: anim,
+                                curve: const Interval(
+                                  0.45,
+                                  1.0,
+                                  curve: Curves.easeOutCubic,
                                 ),
-                              ),
-                            );
-                          },
-                          child: _decrypted
-                              ? Column(
-                                  key: const ValueKey('revealed'),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildInspectorResultCard(
-                                      context: context,
-                                      entryKey: 'hash_sha256',
-                                      entryValue: _hashValue,
-                                      staggerIndex: 0,
-                                    ),
-                                    _buildInspectorResultCard(
-                                      context: context,
-                                      entryKey: widget.storageKey,
-                                      entryValue: _plainValue.isEmpty
-                                          ? '<empty>'
-                                          : _plainValue,
-                                      staggerIndex: 1,
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.touch_app_rounded,
-                                            size: 13,
-                                            color: theme.textTheme.bodySmall
-                                                ?.color
-                                                ?.withValues(alpha: 0.65),
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            'Long-press any card to copy to clipboard',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              color: theme.textTheme.bodySmall
-                                                  ?.color
-                                                  ?.withValues(alpha: 0.7),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : _isUnlockTransition
-                                  ? Center(
-                                      key: const ValueKey('unlock_anim'),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 28),
-                                        child: TweenAnimationBuilder<double>(
-                                          tween: Tween(begin: 0.0, end: 1.0),
-                                          duration:
-                                              const Duration(milliseconds: 440),
-                                          curve: Curves.easeOutBack,
-                                          builder: (context, v, _) {
-                                            return Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Transform.scale(
-                                                  scale: 0.82 + 0.18 * v,
-                                                  child: Container(
-                                                    width: 84,
-                                                    height: 84,
-                                                    decoration: BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      color: const Color(
-                                                              0xFF10B981)
-                                                          .withValues(
-                                                              alpha: 0.14),
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: const Color(
-                                                                  0xFF10B981)
-                                                              .withValues(
-                                                                  alpha:
-                                                                      0.24 * v),
-                                                          blurRadius: 18 * v,
-                                                          spreadRadius: 2 * v,
-                                                        ),
-                                                      ],
-                                                      border: Border.all(
-                                                        color: const Color(
-                                                                0xFF10B981)
-                                                            .withValues(
-                                                                alpha: 0.48),
-                                                        width: 1.6,
-                                                      ),
-                                                    ),
-                                                    child: Transform.rotate(
-                                                      angle: -0.14 * (1.0 - v),
-                                                      child: const Icon(
-                                                        Icons.lock_open_rounded,
-                                                        size: 38,
-                                                        color:
-                                                            Color(0xFF10B981),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 14),
-                                                Opacity(
-                                                  opacity: v.clamp(0.0, 1.0),
-                                                  child: const Text(
-                                                    'Identity Verified',
-                                                    style: TextStyle(
-                                                      fontSize: 14,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: Color(0xFF10B981),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            );
-                                          },
+                                reverseCurve: const Interval(
+                                  0.48,
+                                  1.0,
+                                  curve: Curves.easeInCubic,
+                                ),
+                              );
+                              return FadeTransition(
+                                opacity: fadeCurved,
+                                child: child,
+                              );
+                            },
+                            child: _stage == _DecryptSheetStage.revealed
+                                ? SizedBox(
+                                    key: const ValueKey('revealed'),
+                                    width: double.infinity,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _buildInspectorResultCard(
+                                          context: context,
+                                          entryKey: 'hash_sha256',
+                                          entryValue: _hashValue,
+                                          staggerIndex: 0,
                                         ),
-                                      ),
-                                    )
-                                  : _awaitingAppLock
-                                      ? _buildInSheetAppLockKeypad(
-                                          context,
-                                          label,
-                                        )
-                                      : _awaitingDeviceAuth
-                                          ? Padding(
-                                              key: const ValueKey(
-                                                  'device_lock_gate'),
-                                              padding:
-                                                  const EdgeInsets.only(top: 10),
+                                        _buildInspectorResultCard(
+                                          context: context,
+                                          entryKey: widget.storageKey,
+                                          entryValue: _plainValue.isEmpty
+                                              ? '<empty>'
+                                              : _plainValue,
+                                          staggerIndex: 1,
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : _stage == _DecryptSheetStage.blankVerifying
+                                    ? const SizedBox(
+                                        key: ValueKey('blank_verifying'),
+                                        height: 180,
+                                        width: double.infinity,
+                                      )
+                                    : _stage ==
+                                            _DecryptSheetStage.deviceNotSecured
+                                        ? SizedBox(
+                                            key: const ValueKey(
+                                                'device_not_secured'),
+                                            width: double.infinity,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                  top: 12),
                                               child: Column(
+                                                mainAxisSize: MainAxisSize.min,
                                                 crossAxisAlignment:
                                                     CrossAxisAlignment.center,
                                                 children: [
@@ -2442,40 +2054,29 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                                     height: 78,
                                                     decoration: BoxDecoration(
                                                       shape: BoxShape.circle,
-                                                      color: (_deviceNotSecured
-                                                              ? AppTheme
-                                                                  .dangerColor
-                                                              : AppTheme
-                                                                  .brandColor)
+                                                      color: AppTheme
+                                                          .dangerColor
                                                           .withValues(
                                                               alpha: 0.14),
                                                       border: Border.all(
-                                                        color: (_deviceNotSecured
-                                                                ? AppTheme
-                                                                    .dangerColor
-                                                                : AppTheme
-                                                                    .brandColor)
+                                                        color: AppTheme
+                                                            .dangerColor
                                                             .withValues(
                                                                 alpha: 0.35),
                                                         width: 1.5,
                                                       ),
                                                     ),
-                                                    child: Icon(
-                                                      _deviceNotSecured
-                                                          ? Icons
-                                                              .gpp_bad_rounded
-                                                          : Icons.lock_rounded,
+                                                    child: const Icon(
+                                                      Icons.gpp_bad_rounded,
                                                       size: 36,
-                                                      color: _deviceNotSecured
-                                                          ? AppTheme.dangerColor
-                                                          : AppTheme.brandColor,
+                                                      color:
+                                                          AppTheme.dangerColor,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 14),
                                                   Text(
-                                                    _deviceNotSecured
-                                                        ? 'Device Not Secured'
-                                                        : 'Device Lock Verification',
+                                                    'Device Not Secured',
+                                                    textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       fontSize: 15.5,
                                                       fontWeight:
@@ -2485,317 +2086,364 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  Text(
-                                                    _authError ??
-                                                        'Verify with your phone fingerprint or screen lock to view this $label.',
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      fontSize: 12.5,
-                                                      color: _authError != null
-                                                          ? AppTheme.dangerColor
-                                                          : (theme.textTheme
-                                                                  .bodySmall
-                                                                  ?.color ??
-                                                              Colors.grey),
-                                                      height: 1.35,
+                                                  Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 16),
+                                                    child: Text(
+                                                      _authError ??
+                                                          'This device is not secured. Cannot show the $label until the user is verified.',
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: const TextStyle(
+                                                        fontSize: 12.5,
+                                                        color: AppTheme
+                                                            .dangerColor,
+                                                        height: 1.35,
+                                                      ),
                                                     ),
                                                   ),
-                                                  if (!_deviceNotSecured) ...[
-                                                    const SizedBox(height: 16),
-                                                    ElevatedButton.icon(
-                                                      onPressed:
-                                                          _isAuthenticatingDevice
-                                                              ? null
-                                                              : () {
-                                                                  FeedbackService
-                                                                      .lightImpact();
-                                                                  _verifyDeviceOwnerToReveal();
-                                                                },
-                                                      icon: const Icon(
-                                                        Icons
-                                                            .fingerprint_rounded,
-                                                        size: 20,
-                                                      ),
-                                                      label: Text(
-                                                        _isAuthenticatingDevice
-                                                            ? 'Waiting for Verification...'
-                                                            : 'Unlock with Phone Lock',
-                                                        style: const TextStyle(
-                                                          fontSize: 13.5,
-                                                          fontWeight:
-                                                              FontWeight.w600,
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                        : _stage ==
+                                                _DecryptSheetStage
+                                                    .verificationFailed
+                                            ? SizedBox(
+                                                key: const ValueKey(
+                                                    'verification_failed'),
+                                                width: double.infinity,
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          top: 12),
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Container(
+                                                        width: 78,
+                                                        height: 78,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          shape:
+                                                              BoxShape.circle,
+                                                          color: AppTheme
+                                                              .dangerColor
+                                                              .withValues(
+                                                                  alpha: 0.14),
+                                                          border: Border.all(
+                                                            color: AppTheme
+                                                                .dangerColor
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.35),
+                                                            width: 1.5,
+                                                          ),
+                                                        ),
+                                                        child: const Icon(
+                                                          Icons
+                                                              .lock_person_rounded,
+                                                          size: 36,
+                                                          color: AppTheme
+                                                              .dangerColor,
                                                         ),
                                                       ),
-                                                      style: ElevatedButton
-                                                          .styleFrom(
-                                                        backgroundColor:
-                                                            AppTheme.brandColor,
-                                                        foregroundColor:
-                                                            Colors.white,
-                                                        elevation: 0,
+                                                      const SizedBox(
+                                                          height: 14),
+                                                      Text(
+                                                        'Verification Incomplete',
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style: TextStyle(
+                                                          fontSize: 15.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: theme
+                                                              .colorScheme
+                                                              .onSurface,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 6),
+                                                      Padding(
                                                         padding:
                                                             const EdgeInsets
                                                                 .symmetric(
-                                                          horizontal: 18,
-                                                          vertical: 12,
-                                                        ),
-                                                        shape:
-                                                            RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(12),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            )
-                                          : AnimatedBuilder(
-                                  key: const ValueKey('decrypting'),
-                                  animation: _controller,
-                                  builder: (context, _) {
-                                    final t = _controller.value;
-                                    final easedFill = Curves.easeInOutCubic
-                                        .transform(t)
-                                        .clamp(0.05, 1.0);
-                                    final morphedIcon = _morphIconForProgress(t);
-                                    final activeColor = _colorForProgress(t);
-
-                                    // Smooth continuous breathing + floating motion inside the circle
-                                    final floatY = sin(t * 2 * pi * 4) * 3.5;
-                                    final pulseScale =
-                                        1.0 + 0.065 * sin(t * 2 * pi * 5);
-                                    final subtleTilt =
-                                        sin(t * 2 * pi * 3) * 0.08;
-
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 12),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          // Larger colorful orbiting & morphing emblem ABOVE the bar
-                                          SizedBox(
-                                            width: 92,
-                                            height: 92,
-                                            child: Stack(
-                                              alignment: Alignment.center,
-                                              children: [
-                                                CustomPaint(
-                                                  size: const Size(92, 92),
-                                                  painter: _OrbitRingPainter(
-                                                    progress: t,
-                                                    color: activeColor,
-                                                  ),
-                                                ),
-                                                Container(
-                                                  width: 74,
-                                                  height: 74,
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    color: activeColor
-                                                        .withValues(
-                                                            alpha: 0.16),
-                                                  ),
-                                                  child: Transform.translate(
-                                                    offset: Offset(0, floatY),
-                                                    child: Transform.rotate(
-                                                      angle: subtleTilt,
-                                                      child: Transform.scale(
-                                                        scale: pulseScale,
-                                                        child: AnimatedSwitcher(
-                                                          duration:
-                                                              const Duration(
-                                                                  milliseconds:
-                                                                      420),
-                                                          switchInCurve: Curves
-                                                              .easeOutBack,
-                                                          switchOutCurve:
-                                                              Curves.easeIn,
-                                                          transitionBuilder:
-                                                              (child, anim) =>
-                                                                  RotationTransition(
-                                                            turns: Tween<double>(
-                                                              begin: -0.18,
-                                                              end: 0.0,
-                                                            ).animate(anim),
-                                                            child:
-                                                                ScaleTransition(
-                                                              scale: anim,
-                                                              child:
-                                                                  FadeTransition(
-                                                                opacity: anim,
-                                                                child: child,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          child: Icon(
-                                                            morphedIcon,
-                                                            key: ValueKey<
-                                                                    IconData>(
-                                                                morphedIcon),
-                                                            size: 40,
-                                                            color: activeColor,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            'Decrypting your $label...',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                              color:
-                                                  theme.colorScheme.onSurface,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                t < 0.25
-                                                    ? 'Deriving vault key'
-                                                    : (t < 0.52
-                                                        ? 'Validating cipher signature'
-                                                        : (t < 0.80
-                                                            ? 'Decoding payload'
-                                                            : 'Finalizing credential')),
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: theme
-                                                      .textTheme.bodySmall?.color
-                                                      ?.withValues(alpha: 0.8),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 7,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: activeColor.withValues(
-                                                      alpha: 0.12),
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                ),
-                                                child: Text(
-                                                  '${(t * 100).round()}%',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    fontFamily: 'monospace',
-                                                    color: activeColor,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 14),
-
-                                          // Ultra-thin neutral brand pill bar with cipher text cleanly inside
-                                          LayoutBuilder(
-                                            builder: (context, constraints) {
-                                              final barWidth =
-                                                  constraints.maxWidth;
-                                              final fillWidth =
-                                                  barWidth * easedFill;
-                                              return Container(
-                                                height: 15,
-                                                width: barWidth,
-                                                decoration: BoxDecoration(
-                                                  color: theme
-                                                      .scaffoldBackgroundColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                    color: theme.dividerColor,
-                                                  ),
-                                                ),
-                                                clipBehavior: Clip.antiAlias,
-                                                child: Align(
-                                                  alignment:
-                                                      Alignment.centerLeft,
-                                                  child: ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            7),
-                                                    child: SizedBox(
-                                                      width: fillWidth,
-                                                      height: 15,
-                                                      child: Stack(
-                                                        children: [
-                                                          Container(
-                                                            width: barWidth,
-                                                            height: 15,
+                                                                horizontal: 16),
+                                                        child: Text(
+                                                          _authError ??
+                                                              'Decryption failed due to incomplete user verification.',
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 12.5,
                                                             color: AppTheme
-                                                                .brandColor,
+                                                                .dangerColor,
+                                                            height: 1.35,
                                                           ),
-                                                          Positioned(
-                                                            left: 0,
-                                                            top: 0,
-                                                            bottom: 0,
-                                                            width: barWidth,
-                                                            child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .symmetric(
-                                                                      horizontal:
-                                                                          8),
-                                                              child: Align(
-                                                                alignment: Alignment
-                                                                    .centerLeft,
-                                                                child: Text(
-                                                                  _scrambleText(
-                                                                      t),
-                                                                  maxLines: 1,
-                                                                  softWrap:
-                                                                      false,
-                                                                  overflow:
-                                                                      TextOverflow
-                                                                          .clip,
-                                                                  style:
-                                                                      const TextStyle(
-                                                                    fontSize:
-                                                                        9.0,
-                                                                    height: 1.0,
-                                                                    fontFamily:
-                                                                        'monospace',
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w700,
-                                                                    letterSpacing:
-                                                                        1.1,
-                                                                    color: Colors
-                                                                        .white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              )
+                                            : AnimatedBuilder(
+                                                key: const ValueKey(
+                                                    'decrypting'),
+                                                animation: _controller,
+                                                builder: (context, _) {
+                                                  final t = _controller.value;
+                                                  final easedFill =
+                                                      _barFillProgress(t)
+                                                          .clamp(0.04, 1.0);
+                                                  final morphedIcon =
+                                                      _morphIconForProgress(t);
+                                                  final activeColor =
+                                                      _colorForProgress(t);
+
+                                                  final pulseScale = 1.0 +
+                                                      0.03 *
+                                                          sin(t * 2 * pi * 4);
+                                                  final shimmerPos =
+                                                      (t * 2.8) % 1.6 - 0.3;
+
+                                                  return SizedBox(
+                                                    width: double.infinity,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              top: 12),
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          // Single clean gradient orbital ring + calm centered morphing emblem
+                                                          SizedBox(
+                                                            width: 92,
+                                                            height: 92,
+                                                            child: Stack(
+                                                              alignment:
+                                                                  Alignment
+                                                                      .center,
+                                                              children: [
+                                                                CustomPaint(
+                                                                  size: const Size(
+                                                                      92, 92),
+                                                                  painter:
+                                                                      _OrbitRingPainter(
+                                                                    progress: t,
+                                                                    color:
+                                                                        activeColor,
                                                                   ),
                                                                 ),
-                                                              ),
+                                                                Transform.scale(
+                                                                  scale:
+                                                                      pulseScale,
+                                                                  child:
+                                                                      Container(
+                                                                    width: 70,
+                                                                    height: 70,
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      shape: BoxShape
+                                                                          .circle,
+                                                                      gradient:
+                                                                          RadialGradient(
+                                                                        colors: [
+                                                                          activeColor
+                                                                              .withValues(alpha: 0.16),
+                                                                          activeColor
+                                                                              .withValues(alpha: 0.04),
+                                                                        ],
+                                                                      ),
+                                                                    ),
+                                                                    child:
+                                                                        AnimatedSwitcher(
+                                                                      duration:
+                                                                          const Duration(
+                                                                              milliseconds: 560),
+                                                                      reverseDuration:
+                                                                          const Duration(
+                                                                              milliseconds: 300),
+                                                                      transitionBuilder:
+                                                                          (child,
+                                                                                  anim) {
+                                                                        final seqAnim =
+                                                                            CurvedAnimation(
+                                                                          parent:
+                                                                              anim,
+                                                                          curve:
+                                                                              const Interval(
+                                                                            0.46,
+                                                                            1.0,
+                                                                            curve:
+                                                                                Curves.easeOutBack,
+                                                                          ),
+                                                                          reverseCurve:
+                                                                              const Interval(
+                                                                            0.52,
+                                                                            1.0,
+                                                                            curve:
+                                                                                Curves.easeInCubic,
+                                                                          ),
+                                                                        );
+                                                                        return ScaleTransition(
+                                                                          scale: Tween<double>(
+                                                                            begin:
+                                                                                0.68,
+                                                                            end:
+                                                                                1.0,
+                                                                          ).animate(
+                                                                              seqAnim),
+                                                                          child:
+                                                                              FadeTransition(
+                                                                            opacity:
+                                                                                seqAnim,
+                                                                            child:
+                                                                                child,
+                                                                          ),
+                                                                        );
+                                                                      },
+                                                                      child:
+                                                                          Icon(
+                                                                        morphedIcon,
+                                                                        key: ValueKey<IconData>(
+                                                                            morphedIcon),
+                                                                        size:
+                                                                            36,
+                                                                        color:
+                                                                            activeColor,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
                                                             ),
+                                                          ),
+                                                          const SizedBox(
+                                                              height: 18),
+                                                          Text(
+                                                            'Decrypting your $label...',
+                                                            textAlign: TextAlign
+                                                                .center,
+                                                            style: TextStyle(
+                                                              fontSize: 15,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: theme
+                                                                  .colorScheme
+                                                                  .onSurface,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              height: 20),
+
+                                                          // Sleek frosted progress bar with gentle specular sheen wave
+                                                          LayoutBuilder(
+                                                            builder: (context,
+                                                                constraints) {
+                                                              final barWidth =
+                                                                  constraints
+                                                                      .maxWidth;
+                                                              final fillWidth =
+                                                                  barWidth *
+                                                                      easedFill;
+                                                              return Container(
+                                                                height: 11,
+                                                                width: barWidth,
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: theme
+                                                                      .scaffoldBackgroundColor,
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              6),
+                                                                  border: Border
+                                                                      .all(
+                                                                    color: theme
+                                                                        .dividerColor
+                                                                        .withValues(
+                                                                            alpha: 0.7),
+                                                                  ),
+                                                                ),
+                                                                clipBehavior:
+                                                                    Clip.antiAlias,
+                                                                child: Align(
+                                                                  alignment:
+                                                                      Alignment
+                                                                          .centerLeft,
+                                                                  child:
+                                                                      ClipRRect(
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                            6),
+                                                                    child:
+                                                                        SizedBox(
+                                                                      width:
+                                                                          fillWidth,
+                                                                      height:
+                                                                          11,
+                                                                      child:
+                                                                          Stack(
+                                                                        children: [
+                                                                          Container(
+                                                                            width:
+                                                                                barWidth,
+                                                                            height:
+                                                                                11,
+                                                                            decoration:
+                                                                                BoxDecoration(
+                                                                              gradient:
+                                                                                  LinearGradient(
+                                                                                colors: [
+                                                                                  AppTheme.brandColor,
+                                                                                  Color.lerp(AppTheme.brandColor, activeColor, 0.45) ?? AppTheme.brandColor,
+                                                                                ],
+                                                                              ),
+                                                                            ),
+                                                                          ),
+                                                                          Positioned
+                                                                              .fill(
+                                                                            child:
+                                                                                DecoratedBox(
+                                                                              decoration:
+                                                                                  BoxDecoration(
+                                                                                gradient:
+                                                                                    LinearGradient(
+                                                                                  begin: Alignment(shimmerPos * 2 - 1.2, 0),
+                                                                                  end: Alignment(shimmerPos * 2 - 0.5, 0),
+                                                                                  colors: [
+                                                                                    Colors.white.withValues(alpha: 0.0),
+                                                                                    Colors.white.withValues(alpha: 0.34 * (1.0 - t * 0.65)),
+                                                                                    Colors.white.withValues(alpha: 0.0),
+                                                                                  ],
+                                                                                ),
+                                                                              ),
+                                                                            ),
+                                                                          ),
+                                                                        ],
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              );
+                                                            },
                                                           ),
                                                         ],
                                                       ),
                                                     ),
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
+                                                  );
+                                                },
+                                              ),
+                          ),
                         ),
                       ),
                     ),
@@ -2822,21 +2470,72 @@ class _OrbitRingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final basePaint = Paint()
-      ..color = color.withValues(alpha: 0.16)
+    final rect = (Offset.zero & size).deflate(4);
+    final trackPaint = Paint()
+      ..color = color.withValues(alpha: 0.12)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6;
-    canvas.drawArc(rect.deflate(2), 0, 2 * pi, false, basePaint);
+      ..strokeWidth = 3.2;
+    canvas.drawArc(rect, 0, 2 * pi, false, trackPaint);
 
-    final sweepPaint = Paint()
-      ..color = color
+    // Expressive liquid-ribbon orbit: head and tail advance strictly forward at
+    // alternating speeds so the arc breathes organically (40° <-> 165°) and
+    // seals smoothly into a calm closed ring in the final ~12%.
+    final theta = progress * 4.5 * 2 * pi;
+    final head = theta + 0.72 * sin(theta);
+    final tail = theta - 1.80 + 0.72 * sin(theta - 1.75);
+    final baseSweep = (head - tail).clamp(0.65, 2.95);
+    final sealT = Curves.easeOutCubic.transform(
+      ((progress - 0.88) / 0.12).clamp(0.0, 1.0),
+    );
+    final sweepAngle = baseSweep + (2 * pi - baseSweep) * sealT;
+    final startAngle = tail - pi / 2;
+
+    if (sealT >= 0.995) {
+      final sealGlow = Paint()
+        ..color = color.withValues(alpha: 0.24)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7.0
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5);
+      canvas.drawArc(rect, 0, 2 * pi, false, sealGlow);
+
+      final sealPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.6;
+      canvas.drawArc(rect, 0, 2 * pi, false, sealPaint);
+      return;
+    }
+
+    // Soft diffused glow following the sweeping ribbon
+    final arcSpan = (sweepAngle - 0.06).clamp(0.1, 2 * pi);
+    final glowPaint = Paint()
+      ..color = color.withValues(alpha: 0.24)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.0
+      ..strokeWidth = 7.5
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.5);
+    canvas.drawArc(rect, startAngle + 0.06, arcSpan, false, glowPaint);
+
+    // Tapered SweepGradient ribbon with clamp tileMode to keep the tail crisp
+    final gradPaint = Paint()
+      ..shader = SweepGradient(
+        startAngle: 0.0,
+        endAngle: sweepAngle,
+        tileMode: TileMode.clamp,
+        transform: GradientRotation(startAngle),
+        colors: [
+          color.withValues(alpha: 0.0),
+          color.withValues(alpha: 0.0),
+          color.withValues(alpha: 0.48),
+          color,
+        ],
+        stops: const [0.0, 0.05, 0.52, 1.0],
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.6
       ..strokeCap = StrokeCap.round;
 
-    final startAngle = progress * 2 * pi * 3 - pi / 2;
-    canvas.drawArc(rect.deflate(2), startAngle, pi * 0.72, false, sweepPaint);
+    canvas.drawArc(rect, startAngle + 0.06, arcSpan, false, gradPaint);
   }
 
   @override

@@ -267,7 +267,7 @@ class FeedbackService {
       return;
     }
     _lastSplashPulseAt = now;
-    _invokeNativePulse(tier);
+    _invokeNativePulse('splash_$tier');
   }
 
   static void _invokeNativePulse(String tier) {

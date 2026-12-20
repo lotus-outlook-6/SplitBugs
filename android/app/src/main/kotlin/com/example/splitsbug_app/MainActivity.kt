@@ -61,6 +61,8 @@ class MainActivity : FlutterActivity() {
     private var activeBiometricSignal: CancellationSignal? = null
 
     private fun checkBiometricSupport(): Map<String, Any> {
+        val isDeviceSecure =
+            (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceSecure == true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bm = getSystemService(BiometricManager::class.java)
             val res = bm?.canAuthenticate(
@@ -71,16 +73,19 @@ class MainActivity : FlutterActivity() {
                 BiometricManager.BIOMETRIC_SUCCESS -> mapOf(
                     "available" to true,
                     "enrolled" to true,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "ready"
                 )
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> mapOf(
                     "available" to true,
                     "enrolled" to false,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "none_enrolled"
                 )
                 else -> mapOf(
                     "available" to false,
                     "enrolled" to false,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "unavailable"
                 )
             }
@@ -93,16 +98,19 @@ class MainActivity : FlutterActivity() {
                 BiometricManager.BIOMETRIC_SUCCESS -> mapOf(
                     "available" to true,
                     "enrolled" to true,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "ready"
                 )
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> mapOf(
                     "available" to true,
                     "enrolled" to false,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "none_enrolled"
                 )
                 else -> mapOf(
                     "available" to false,
                     "enrolled" to false,
+                    "deviceSecure" to isDeviceSecure,
                     "reason" to "unavailable"
                 )
             }
@@ -112,12 +120,14 @@ class MainActivity : FlutterActivity() {
             return mapOf(
                 "available" to hasFp,
                 "enrolled" to hasFp,
+                "deviceSecure" to isDeviceSecure,
                 "reason" to if (hasFp) "ready" else "unavailable"
             )
         }
         return mapOf(
             "available" to false,
             "enrolled" to false,
+            "deviceSecure" to isDeviceSecure,
             "reason" to "unsupported_os"
         )
     }
@@ -430,17 +440,33 @@ class MainActivity : FlutterActivity() {
             val durationMs: Long
             val amplitude: Int
             when (tier) {
-                "heavy" -> {
+                "splash_heavy" -> {
                     durationMs = 72L
                     amplitude = 255
                 }
-                "medium" -> {
+                "splash_medium" -> {
                     durationMs = 48L
                     amplitude = 235
                 }
-                else -> {
+                "splash_short" -> {
                     durationMs = 34L
                     amplitude = 195
+                }
+                "heavy" -> {
+                    durationMs = 30L
+                    amplitude = 155
+                }
+                "medium" -> {
+                    durationMs = 20L
+                    amplitude = 125
+                }
+                "soft" -> {
+                    durationMs = 13L
+                    amplitude = 82
+                }
+                else -> {
+                    durationMs = 16L
+                    amplitude = 105
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

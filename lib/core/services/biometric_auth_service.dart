@@ -5,11 +5,13 @@ import 'package:splitsbug_app/core/services/app_lock_service.dart';
 class BiometricSupportInfo {
   final bool available;
   final bool enrolled;
+  final bool deviceSecure;
   final String reason;
 
   const BiometricSupportInfo({
     required this.available,
     required this.enrolled,
+    this.deviceSecure = false,
     required this.reason,
   });
 
@@ -53,6 +55,7 @@ class BiometricAuthService {
       return BiometricSupportInfo(
         available: res?['available'] == true,
         enrolled: res?['enrolled'] == true,
+        deviceSecure: res?['deviceSecure'] == true,
         reason: res?['reason']?.toString() ?? 'unavailable',
       );
     } catch (_) {
