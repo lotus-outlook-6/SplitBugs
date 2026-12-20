@@ -97,14 +97,22 @@ class AppLockService {
     }
 
     final elapsedMs = DateTime.now().millisecondsSinceEpoch - paused;
-    int thresholdMs = 5 * 60 * 1000;
-    if (timer.contains('10 min')) {
-      thresholdMs = 10 * 60 * 1000;
-    } else if (timer.contains('30 min')) {
-      thresholdMs = 30 * 60 * 1000;
-    }
-
+    final thresholdMs = getTimeoutDuration().inMilliseconds;
     return elapsedMs >= thresholdMs;
+  }
+
+  static Duration getTimeoutDuration() {
+    final timer = getTimerOption();
+    if (timer.startsWith('Immediately')) {
+      return Duration.zero;
+    }
+    if (timer.contains('10 min')) {
+      return const Duration(minutes: 10);
+    }
+    if (timer.contains('30 min')) {
+      return const Duration(minutes: 30);
+    }
+    return const Duration(minutes: 5);
   }
 
   static void lock() {
@@ -118,6 +126,31 @@ class AppLockService {
     failedAttempts = 0;
     _pausedTimestamp = null;
     StorageService.remove('app_lock_paused_timestamp');
+    clearBiometricLockout();
+  }
+
+  static const String _biometricLockoutAtKey = 'app_lock_biometric_lockout_at';
+
+  static void recordBiometricLockout() {
+    StorageService.setInt(
+      _biometricLockoutAtKey,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  static void clearBiometricLockout() {
+    StorageService.remove(_biometricLockoutAtKey);
+  }
+
+  static bool isWithinBiometricLockoutCooldown() {
+    final ts = StorageService.getInt(_biometricLockoutAtKey);
+    if (ts == null) return false;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - ts;
+    if (elapsed >= 32000) {
+      StorageService.remove(_biometricLockoutAtKey);
+      return false;
+    }
+    return true;
   }
 
   static bool verifyPasscode(String entered) {

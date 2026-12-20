@@ -143,6 +143,21 @@ CustomTransitionPage buildAuthTransitionPage<T>({
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Immediately locks the app, dismisses any open dialogs/sheets/imperative
+/// routes across the navigator stack, and pins navigation onto `/app-lock`.
+void enforceAppLockRoute() {
+  if (!(StorageService.getBool('is_logged_in') ?? false)) return;
+  if (!AppLockService.isAppLockEnabled()) return;
+  AppLockService.lock();
+  final navState = _rootNavigatorKey.currentState;
+  if (navState != null) {
+    navState.popUntil((route) => route.isFirst);
+  }
+  if (appRouter.routeInformationProvider.value.uri.path != '/app-lock') {
+    appRouter.go('/app-lock');
+  }
+}
+
 final appRouter = GoRouter(
   navigatorKey: _rootNavigatorKey,
   observers: [authRouteObserver],

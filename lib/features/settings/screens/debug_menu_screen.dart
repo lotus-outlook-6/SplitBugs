@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/services/android_toast_service.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
+import 'package:splitsbug_app/core/services/biometric_auth_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
@@ -32,6 +34,31 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
   bool _busy = false;
   late bool _developerModeEnabled;
   final Set<String> _expandedStorageKeys = {};
+  final Map<String, String> _expandedRawCache = {};
+  final Map<String, String> _expandedFormattedCache = {};
+
+  String _getFormattedExpandedValue(String key, String raw) {
+    if (_expandedRawCache[key] == raw && _expandedFormattedCache[key] != null) {
+      return _expandedFormattedCache[key]!;
+    }
+    String formatted = raw;
+    try {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        final decoded = jsonDecode(trimmed);
+        formatted = const JsonEncoder.withIndent('  ').convert(decoded);
+      }
+    } catch (_) {}
+    if (formatted.length > 3500) {
+      final extra = formatted.length - 3500;
+      formatted =
+          '${formatted.substring(0, 3500)}\n\n... (+$extra more chars — press & hold card to copy full value)';
+    }
+    _expandedRawCache[key] = raw;
+    _expandedFormattedCache[key] = formatted;
+    return formatted;
+  }
+
   Map<String, dynamic> _deviceDiagnostics = {};
 
   @override
@@ -886,6 +913,8 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                           .toUpperCase()
                           .padLeft(8, '0');
                       displayVal = '#$hex · $raw';
+                    } else if (isLong && isExpanded) {
+                      displayVal = _getFormattedExpandedValue(key, raw);
                     } else {
                       displayVal = (isLong && !isExpanded)
                           ? '${raw.substring(0, 97)}...'
@@ -965,14 +994,43 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
                                   duration: const Duration(milliseconds: 220),
                                   curve: Curves.easeOutCubic,
                                   alignment: Alignment.topLeft,
-                                  child: Text(
-                                    displayVal,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: secondary,
-                                      height: 1.4,
-                                    ),
-                                  ),
+                                  child: (isLong && isExpanded)
+                                      ? Container(
+                                          width: double.infinity,
+                                          constraints: const BoxConstraints(maxHeight: 220),
+                                          margin: const EdgeInsets.only(top: 4),
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: theme.cardColor,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: theme.dividerColor.withValues(alpha: 0.75),
+                                            ),
+                                          ),
+                                          child: Scrollbar(
+                                            thumbVisibility: true,
+                                            child: SingleChildScrollView(
+                                              physics: const BouncingScrollPhysics(),
+                                              child: Text(
+                                                displayVal,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontFamily: 'monospace',
+                                                  color: secondary,
+                                                  height: 1.4,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : Text(
+                                          displayVal,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: secondary,
+                                            height: 1.4,
+                                          ),
+                                        ),
                                 ),
                               ],
                             ),
@@ -1330,6 +1388,15 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   bool _isPopping = false;
 
   bool _decrypted = false;
+  bool _isUnlockTransition = false;
+  bool _awaitingAppLock = false;
+  bool _awaitingDeviceAuth = false;
+  bool _deviceNotSecured = false;
+  bool _isAuthenticatingDevice = false;
+  bool _appBiometricReady = false;
+  String _appPinInput = '';
+  String? _authError;
+  late final AnimationController _pinShakeController;
   int _lastTickStep = -1;
   int _lastStageIndex = 0;
   late final String _plainValue;
@@ -1352,7 +1419,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     Color(0xFF0EA5E9), // Sky Blue
     Color(0xFFD946EF), // Violet Magenta
     Color(0xFFF59E0B), // Warm Amber
-    Color(0xFF10B981), // Emerald Green
+    Color(0xFF6366F1), // Locked brand indigo before unlock
   ];
 
   @override
@@ -1360,6 +1427,10 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     super.initState();
     _plainValue = CryptoService.decrypt(widget.rawValue);
     _hashValue = CryptoService.digestHex(_plainValue);
+    _pinShakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
     _snapAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 340),
@@ -1371,11 +1442,160 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
       ..addListener(_handleDecryptHapticTick)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          FeedbackService.mediumImpact();
-          setState(() => _decrypted = true);
+          FeedbackService.playDecryptTick('medium');
+          _onDecryptCompleted();
         }
       });
     _controller.forward();
+  }
+
+  Future<void> _onDecryptCompleted() async {
+    if (!mounted || _decrypted) return;
+    if (AppLockService.isAppLockEnabled()) {
+      final support = AppLockService.isBiometricEnabled()
+          ? await BiometricAuthService.checkSupport()
+          : const BiometricSupportInfo(
+              available: false,
+              enrolled: false,
+              reason: 'disabled',
+            );
+      if (!mounted) return;
+      setState(() {
+        _awaitingAppLock = true;
+        _appBiometricReady =
+            AppLockService.isBiometricEnabled() && support.canUse;
+        _appPinInput = '';
+        _authError = null;
+      });
+      if (_currentExtent < _CredentialDecryptSheet.normalExtent) {
+        _animateTo(_CredentialDecryptSheet.normalExtent);
+      }
+      if (_appBiometricReady) {
+        await Future.delayed(const Duration(milliseconds: 180));
+        if (mounted && _awaitingAppLock && _appPinInput.isEmpty) {
+          _triggerAppBiometricGate();
+        }
+      }
+    } else {
+      setState(() {
+        _awaitingDeviceAuth = true;
+        _deviceNotSecured = false;
+        _authError = null;
+      });
+      _verifyDeviceOwnerToReveal();
+    }
+  }
+
+  Future<void> _triggerAppBiometricGate() async {
+    if (!_appBiometricReady || _isAuthenticatingDevice || !_awaitingAppLock) {
+      return;
+    }
+    setState(() {
+      _isAuthenticatingDevice = true;
+      _authError = null;
+    });
+    final res = await BiometricAuthService.authenticate(
+      title: 'Unlock SplitBugs Credential',
+      subtitle: 'Touch the fingerprint sensor to verify app lock',
+      negativeText: 'Use PIN',
+    );
+    if (!mounted) return;
+    setState(() => _isAuthenticatingDevice = false);
+    if (res.success) {
+      _completeUnlockAndReveal();
+    } else if (!res.cancelled && res.error != null) {
+      FeedbackService.heavyImpact();
+      setState(() => _authError = res.error);
+    }
+  }
+
+  void _onAppPinDigit(String digit) {
+    if (!_awaitingAppLock || _isUnlockTransition || _appPinInput.length >= 4) {
+      return;
+    }
+    FeedbackService.selectionClick();
+    setState(() {
+      _appPinInput += digit;
+      _authError = null;
+    });
+    if (_appPinInput.length == 4) {
+      if (AppLockService.verifyPasscode(_appPinInput)) {
+        _completeUnlockAndReveal();
+      } else {
+        FeedbackService.heavyImpact();
+        _pinShakeController.forward(from: 0.0);
+        setState(() {
+          _appPinInput = '';
+          _authError = 'Incorrect app passcode. Try again.';
+        });
+      }
+    }
+  }
+
+  void _onAppPinBackspace() {
+    if (!_awaitingAppLock || _isUnlockTransition || _appPinInput.isEmpty) {
+      return;
+    }
+    FeedbackService.selectionClick();
+    setState(() {
+      _appPinInput = _appPinInput.substring(0, _appPinInput.length - 1);
+      _authError = null;
+    });
+  }
+
+  Future<void> _completeUnlockAndReveal() async {
+    if (_isUnlockTransition || _decrypted) return;
+    FeedbackService.mediumImpact();
+    setState(() {
+      _isUnlockTransition = true;
+      _awaitingAppLock = false;
+      _awaitingDeviceAuth = false;
+      _authError = null;
+    });
+    await Future.delayed(const Duration(milliseconds: 420));
+    if (!mounted) return;
+    setState(() {
+      _isUnlockTransition = false;
+      _decrypted = true;
+    });
+  }
+
+  Future<void> _verifyDeviceOwnerToReveal() async {
+    if (_decrypted || _isAuthenticatingDevice) return;
+    final isPasscode = widget.storageKey.contains('passcode');
+    final label = isPasscode ? 'passcode' : 'password';
+    setState(() {
+      _isAuthenticatingDevice = true;
+      _deviceNotSecured = false;
+      _authError = null;
+    });
+
+    final res = await BiometricAuthService.authenticateDeviceOwner(
+      title: 'Device Lock Verification',
+      subtitle: 'Verify with your phone fingerprint or device PIN to reveal $label',
+    );
+    if (!mounted) return;
+    setState(() {
+      _isAuthenticatingDevice = false;
+    });
+
+    if (res.success) {
+      await _completeUnlockAndReveal();
+    } else if (res.notSecured) {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _deviceNotSecured = true;
+        _authError =
+            'This device is not secured. Cannot show the $label until the user is verified.';
+      });
+    } else {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _authError = res.cancelled
+            ? 'Device verification cancelled. Tap below to unlock.'
+            : (res.error ?? 'Device verification failed. Tap below to retry.');
+      });
+    }
   }
 
   void _handleDecryptHapticTick() {
@@ -1401,8 +1621,12 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
 
   @override
   void dispose() {
+    if (_isAuthenticatingDevice) {
+      BiometricAuthService.cancel();
+    }
     _controller.removeListener(_handleDecryptHapticTick);
     _controller.dispose();
+    _pinShakeController.dispose();
     _snapAnimController.dispose();
     super.dispose();
   }
@@ -1446,11 +1670,10 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   }
 
   IconData _morphIconForProgress(double t) {
-    if (t < 0.22) return Icons.lock_outline_rounded;
-    if (t < 0.44) return Icons.shield_outlined;
-    if (t < 0.68) return Icons.enhanced_encryption_rounded;
-    if (t < 0.88) return Icons.vpn_key_rounded;
-    return Icons.lock_open_rounded;
+    if (t < 0.25) return Icons.lock_outline_rounded;
+    if (t < 0.50) return Icons.shield_outlined;
+    if (t < 0.75) return Icons.key_rounded;
+    return Icons.lock_rounded;
   }
 
   Color _colorForProgress(double t) {
@@ -1520,6 +1743,200 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPinSheetKey(
+    BuildContext context,
+    String digit, {
+    Widget? customChild,
+    VoidCallback? onPressed,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed ?? () => _onAppPinDigit(digit),
+        borderRadius: BorderRadius.circular(32),
+        splashColor: AppTheme.brandColor.withValues(alpha: 0.14),
+        child: Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.05)
+                : Colors.black.withValues(alpha: 0.04),
+            border: Border.all(
+              color: theme.dividerColor.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Center(
+            child: customChild ??
+                Text(
+                  digit,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInSheetAppLockKeypad(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
+
+    return Column(
+      key: const ValueKey('app_lock_gate'),
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const SizedBox(height: 4),
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppTheme.brandColor.withValues(alpha: 0.12),
+          ),
+          child: const Icon(
+            Icons.lock_rounded,
+            color: AppTheme.brandColor,
+            size: 24,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Enter App Passcode',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'Verify SplitBugs app lock to view this $label',
+          style: TextStyle(fontSize: 12.5, color: secondary),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 16),
+        AnimatedBuilder(
+          animation: _pinShakeController,
+          builder: (context, child) {
+            final offsetX = sin(_pinShakeController.value * pi * 4) * 10;
+            return Transform.translate(offset: Offset(offsetX, 0), child: child);
+          },
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(4, (index) {
+              final filled = index < _appPinInput.length;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: filled ? AppTheme.brandColor : Colors.transparent,
+                    border: Border.all(
+                      color: filled ? AppTheme.brandColor : Colors.grey.shade400,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 20),
+          child: _authError != null
+              ? Text(
+                  _authError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.dangerColor,
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(height: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildPinSheetKey(context, '1'),
+                  _buildPinSheetKey(context, '2'),
+                  _buildPinSheetKey(context, '3'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildPinSheetKey(context, '4'),
+                  _buildPinSheetKey(context, '5'),
+                  _buildPinSheetKey(context, '6'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildPinSheetKey(context, '7'),
+                  _buildPinSheetKey(context, '8'),
+                  _buildPinSheetKey(context, '9'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _appBiometricReady
+                      ? _buildPinSheetKey(
+                          context,
+                          '',
+                          customChild: const Icon(
+                            Icons.fingerprint_rounded,
+                            size: 25,
+                            color: AppTheme.brandColor,
+                          ),
+                          onPressed: () {
+                            FeedbackService.lightImpact();
+                            _triggerAppBiometricGate();
+                          },
+                        )
+                      : const SizedBox(width: 58, height: 58),
+                  _buildPinSheetKey(context, '0'),
+                  _buildPinSheetKey(
+                    context,
+                    '',
+                    customChild: Icon(
+                      Icons.backspace_outlined,
+                      size: 20,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    onPressed: _onAppPinBackspace,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1631,14 +2048,31 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                             padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
                             child: Row(
                               children: [
-                                Icon(
-                                  _decrypted
-                                      ? Icons.lock_open_rounded
-                                      : Icons.enhanced_encryption_rounded,
-                                  size: 19,
-                                  color: _decrypted
-                                      ? const Color(0xFF10B981)
-                                      : AppTheme.brandColor,
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 420),
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeIn,
+                                  transitionBuilder: (child, anim) =>
+                                      RotationTransition(
+                                    turns: Tween<double>(
+                                      begin: -0.15,
+                                      end: 0.0,
+                                    ).animate(anim),
+                                    child: ScaleTransition(
+                                      scale: anim,
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    (_decrypted || _isUnlockTransition)
+                                        ? Icons.lock_open_rounded
+                                        : Icons.lock_rounded,
+                                    key: ValueKey<bool>(_decrypted || _isUnlockTransition),
+                                    size: 19,
+                                    color: (_decrypted || _isUnlockTransition)
+                                        ? const Color(0xFF10B981)
+                                        : AppTheme.brandColor,
+                                  ),
                                 ),
                                 const SizedBox(width: 9),
                                 Expanded(
@@ -1705,7 +2139,162 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                     ),
                                   ],
                                 )
-                              : AnimatedBuilder(
+                              : _isUnlockTransition
+                                  ? Center(
+                                      key: const ValueKey('unlock_anim'),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 28),
+                                        child: Container(
+                                          width: 82,
+                                          height: 82,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: const Color(0xFF10B981)
+                                                .withValues(alpha: 0.14),
+                                            border: Border.all(
+                                              color: const Color(0xFF10B981)
+                                                  .withValues(alpha: 0.4),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.lock_open_rounded,
+                                            size: 38,
+                                            color: Color(0xFF10B981),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : _awaitingAppLock
+                                      ? _buildInSheetAppLockKeypad(
+                                          context,
+                                          label,
+                                        )
+                                      : _awaitingDeviceAuth
+                                          ? Padding(
+                                              key: const ValueKey(
+                                                  'device_lock_gate'),
+                                              padding:
+                                                  const EdgeInsets.only(top: 10),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.center,
+                                                children: [
+                                                  Container(
+                                                    width: 78,
+                                                    height: 78,
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: (_deviceNotSecured
+                                                              ? AppTheme
+                                                                  .dangerColor
+                                                              : AppTheme
+                                                                  .brandColor)
+                                                          .withValues(
+                                                              alpha: 0.14),
+                                                      border: Border.all(
+                                                        color: (_deviceNotSecured
+                                                                ? AppTheme
+                                                                    .dangerColor
+                                                                : AppTheme
+                                                                    .brandColor)
+                                                            .withValues(
+                                                                alpha: 0.35),
+                                                        width: 1.5,
+                                                      ),
+                                                    ),
+                                                    child: Icon(
+                                                      _deviceNotSecured
+                                                          ? Icons
+                                                              .gpp_bad_rounded
+                                                          : Icons.lock_rounded,
+                                                      size: 36,
+                                                      color: _deviceNotSecured
+                                                          ? AppTheme.dangerColor
+                                                          : AppTheme.brandColor,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 14),
+                                                  Text(
+                                                    _deviceNotSecured
+                                                        ? 'Device Not Secured'
+                                                        : 'Device Lock Verification',
+                                                    style: TextStyle(
+                                                      fontSize: 15.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: theme.colorScheme
+                                                          .onSurface,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                    _authError ??
+                                                        'Verify with your phone fingerprint or screen lock to view this $label.',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      color: _authError != null
+                                                          ? AppTheme.dangerColor
+                                                          : (theme.textTheme
+                                                                  .bodySmall
+                                                                  ?.color ??
+                                                              Colors.grey),
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                  if (!_deviceNotSecured) ...[
+                                                    const SizedBox(height: 16),
+                                                    ElevatedButton.icon(
+                                                      onPressed:
+                                                          _isAuthenticatingDevice
+                                                              ? null
+                                                              : () {
+                                                                  FeedbackService
+                                                                      .lightImpact();
+                                                                  _verifyDeviceOwnerToReveal();
+                                                                },
+                                                      icon: const Icon(
+                                                        Icons
+                                                            .fingerprint_rounded,
+                                                        size: 20,
+                                                      ),
+                                                      label: Text(
+                                                        _isAuthenticatingDevice
+                                                            ? 'Waiting for Verification...'
+                                                            : 'Unlock with Phone Lock',
+                                                        style: const TextStyle(
+                                                          fontSize: 13.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                      style: ElevatedButton
+                                                          .styleFrom(
+                                                        backgroundColor:
+                                                            AppTheme.brandColor,
+                                                        foregroundColor:
+                                                            Colors.white,
+                                                        elevation: 0,
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 18,
+                                                          vertical: 12,
+                                                        ),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(12),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            )
+                                          : AnimatedBuilder(
                                   key: const ValueKey('decrypting'),
                                   animation: _controller,
                                   builder: (context, _) {

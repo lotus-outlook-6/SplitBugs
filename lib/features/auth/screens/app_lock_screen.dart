@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   bool _biometricReady = false;
   bool _isBiometricAuthenticating = false;
   int _lastRevealHapticStage = -1;
-  int _lastGlideHapticStage = -1;
+  Timer? _errorAutoClearTimer;
 
   late final AnimationController _shakeController;
   late final AnimationController _revealController;
@@ -133,6 +134,20 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     }
   }
 
+  void _showTransientBiometricError(String message) {
+    _errorAutoClearTimer?.cancel();
+    setState(() {
+      _errorMessage = message;
+    });
+    _errorAutoClearTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _errorMessage == message) {
+        setState(() {
+          _errorMessage = null;
+        });
+      }
+    });
+  }
+
   void _handleRevealHapticTick() {
     if (_revealController.status != AnimationStatus.forward) return;
     final v = _revealController.value;
@@ -151,24 +166,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   }
 
   void _handleGlideHapticTick() {
-    if (!_isUnlocking || !_unlockMoveController.isAnimating) return;
-    final v = _unlockMoveController.value;
-    int stage = -1;
-    if (v >= 0.90) {
-      stage = 3;
-    } else if (v >= 0.62) {
-      stage = 2;
-    } else if (v >= 0.34) {
-      stage = 1;
-    } else if (v >= 0.08) {
-      stage = 0;
-    }
-    if (stage > _lastGlideHapticStage) {
-      _lastGlideHapticStage = stage;
-      FeedbackService.playDecryptTick(
-        (stage == 0 || stage == 3) ? 'medium' : 'short',
-      );
-    }
+    // Heavy glide vibration is fired once when downward move starts
   }
 
   Future<void> _triggerFingerprintUnlock() async {
@@ -179,6 +177,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         _isBiometricAuthenticating) {
       return;
     }
+    _errorAutoClearTimer?.cancel();
     setState(() {
       _isBiometricAuthenticating = true;
       _errorMessage = null;
@@ -193,12 +192,11 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       _isBiometricAuthenticating = false;
     });
     if (res.success) {
+      AppLockService.clearBiometricLockout();
       await _performUnlockSequence();
     } else if (!res.cancelled && res.error != null) {
       FeedbackService.heavyImpact();
-      setState(() {
-        _errorMessage = res.error;
-      });
+      _showTransientBiometricError(res.error!);
     }
   }
 
@@ -213,6 +211,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
 
   @override
   void dispose() {
+    _errorAutoClearTimer?.cancel();
     if (_isBiometricAuthenticating) {
       BiometricAuthService.cancel();
     }
@@ -228,6 +227,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   void _onDigitPressed(String digit) {
     if (_isUnlocking || _isVerifying) return;
     if (_enteredCode.length < 4) {
+      _errorAutoClearTimer?.cancel();
       FeedbackService.selectionClick();
       setState(() {
         _enteredCode += digit;
@@ -263,7 +263,6 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     if (_isUnlocking) return;
     _isVerifying = true;
     _lastRevealHapticStage = -1;
-    _lastGlideHapticStage = -1;
     // Slower circular wipe transition once verified
     await _revealController.animateTo(
       1.0,
@@ -280,6 +279,8 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       _capturedLogoStartTop = startTop;
       _isUnlocking = true;
     });
+    // Heavy vibration as the logo moves down into the splash position
+    FeedbackService.vibrateSilentHeavy();
     await _unlockMoveController.forward();
     AppLockService.unlock();
     AppLockService.isUnlockingToSplash = true;
@@ -678,24 +679,39 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                   ),
                                   const SizedBox(height: 14),
 
-                                  // Error message area
-                                  AnimatedOpacity(
-                                    duration: const Duration(milliseconds: 250),
-                                    opacity: _errorMessage != null ? 1.0 : 0.0,
-                                    child: Container(
-                                      height: 24,
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        _errorMessage ?? '',
-                                        style: const TextStyle(
-                                          color: Color(0xFFEF4444),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
+                                  // Error message area (auto-sizes cleanly so long OS messages never clip behind keypad)
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    child: AnimatedOpacity(
+                                      duration: const Duration(milliseconds: 220),
+                                      opacity: _errorMessage != null ? 1.0 : 0.0,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(minHeight: 24),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          child: Center(
+                                            child: Text(
+                                              _errorMessage ?? '',
+                                              textAlign: TextAlign.center,
+                                              maxLines: 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Color(0xFFEF4444),
+                                                fontSize: 12.5,
+                                                height: 1.3,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 20),
+                                  const SizedBox(height: 16),
 
                                   // Keypad Matrix
                                   Column(

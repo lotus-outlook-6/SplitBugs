@@ -1,6 +1,8 @@
 package com.example.splitsbug_app
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,7 +31,9 @@ class MainActivity : FlutterActivity() {
         private const val TOAST_CHANNEL = "com.splitsbug/toast"
         private const val FEEDBACK_CHANNEL = "com.splitsbug/feedback"
         private const val BIOMETRIC_CHANNEL = "com.splitsbug/biometrics"
+        private const val LIFECYCLE_CHANNEL = "com.splitsbug/lifecycle"
         private const val REQUEST_NOTIF_CODE = 1001
+        private const val REQUEST_DEVICE_CREDENTIAL_CODE = 1002
 
         private var activeNotificationChannel: MethodChannel? = null
 
@@ -45,7 +49,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingDeviceCredentialResult: MethodChannel.Result? = null
     private var notificationChannel: MethodChannel? = null
+    private var lifecycleChannel: MethodChannel? = null
     private var initialNotificationPayload: Map<String, Any?>? = null
     private var currentToast: Toast? = null
 
@@ -207,6 +213,7 @@ class MainActivity : FlutterActivity() {
                             mapOf(
                                 "success" to false,
                                 "cancelled" to isCancelled,
+                                "errorCode" to errorCode,
                                 "error" to if (isCancelled) null else (errString?.toString() ?: "Authentication error")
                             )
                         )
@@ -222,6 +229,109 @@ class MainActivity : FlutterActivity() {
                 )
             )
         }
+    }
+
+    private fun authenticateDeviceOwner(
+        title: String,
+        subtitle: String,
+        result: MethodChannel.Result
+    ) {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (km == null || !km.isDeviceSecure) {
+            result.success(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "notSecured" to true,
+                    "error" to "This device is not secured. Cannot show the password until the user is verified."
+                )
+            )
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            activeBiometricSignal?.cancel()
+            val signal = CancellationSignal()
+            activeBiometricSignal = signal
+
+            var replied = false
+            fun finish(payload: Map<String, Any?>) {
+                runOnUiThread {
+                    if (!replied) {
+                        replied = true
+                        if (activeBiometricSignal === signal) {
+                            activeBiometricSignal = null
+                        }
+                        result.success(payload)
+                    }
+                }
+            }
+
+            try {
+                val builder = BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                if (subtitle.isNotEmpty()) {
+                    builder.setSubtitle(subtitle)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    builder.setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    builder.setDeviceCredentialAllowed(true)
+                }
+
+                builder.build().authenticate(
+                    signal,
+                    mainExecutor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(authResult: BiometricPrompt.AuthenticationResult?) {
+                            finish(mapOf("success" to true, "cancelled" to false, "error" to null))
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                            val isCancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
+                                errorCode == 13
+                            finish(
+                                mapOf(
+                                    "success" to false,
+                                    "cancelled" to isCancelled,
+                                    "errorCode" to errorCode,
+                                    "error" to if (isCancelled) null else (errString?.toString() ?: "Device verification failed")
+                                )
+                            )
+                        }
+                    }
+                )
+                return
+            } catch (_: Exception) {
+                // Fall back to Keyguard confirm device credential screen below
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        val confirmIntent = km.createConfirmDeviceCredentialIntent(title, subtitle)
+        if (confirmIntent == null) {
+            result.success(
+                mapOf(
+                    "success" to false,
+                    "cancelled" to false,
+                    "notSecured" to true,
+                    "error" to "This device is not secured. Cannot show the password until the user is verified."
+                )
+            )
+            return
+        }
+        pendingDeviceCredentialResult?.success(
+            mapOf("success" to false, "cancelled" to true, "error" to null)
+        )
+        pendingDeviceCredentialResult = result
+        @Suppress("DEPRECATION")
+        startActivityForResult(confirmIntent, REQUEST_DEVICE_CREDENTIAL_CODE)
     }
 
     private fun initSoundPool() {
@@ -321,16 +431,16 @@ class MainActivity : FlutterActivity() {
             val amplitude: Int
             when (tier) {
                 "heavy" -> {
-                    durationMs = 24L
+                    durationMs = 48L
                     amplitude = 255
                 }
                 "medium" -> {
-                    durationMs = 16L
-                    amplitude = 175
+                    durationMs = 34L
+                    amplitude = 215
                 }
                 else -> {
-                    durationMs = 10L
-                    amplitude = 100
+                    durationMs = 24L
+                    amplitude = 170
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -339,6 +449,41 @@ class MainActivity : FlutterActivity() {
             } else {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(durationMs)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun vibrateUnlockFinale(): Boolean {
+        return try {
+            val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return false
+
+            val timings = longArrayOf(0L, 48L, 85L, 34L, 85L, 22L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val hasAmp = vibrator.hasAmplitudeControl()
+                if (hasAmp) {
+                    vibrator.vibrate(
+                        VibrationEffect.createWaveform(
+                            timings,
+                            intArrayOf(0, 255, 0, 175, 0, 95),
+                            -1
+                        )
+                    )
+                } else {
+                    vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(timings, -1)
             }
             true
         } catch (_: Exception) {
@@ -393,6 +538,13 @@ class MainActivity : FlutterActivity() {
                         val negativeText = args?.get("negativeText")?.toString() ?: "Cancel"
                         authenticateWithBiometrics(title, subtitle, negativeText, result)
                     }
+                    "authenticateDeviceOwner" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val title = args?.get("title")?.toString() ?: "Verify Identity"
+                        val subtitle = args?.get("subtitle")?.toString()
+                            ?: "Confirm with your phone fingerprint, PIN, or pattern"
+                        authenticateDeviceOwner(title, subtitle, result)
+                    }
                     "cancelAuthentication" -> {
                         activeBiometricSignal?.cancel()
                         activeBiometricSignal = null
@@ -434,9 +586,14 @@ class MainActivity : FlutterActivity() {
                         val tier = args?.get("tier")?.toString() ?: "short"
                         result.success(vibrateDecryptTick(tier))
                     }
+                    "decryptFinale" -> {
+                        result.success(vibrateUnlockFinale())
+                    }
                     else -> result.notImplemented()
                 }
             }
+
+        lifecycleChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LIFECYCLE_CHANNEL)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PERM_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -599,10 +756,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        try {
+            lifecycleChannel?.invokeMethod("onUserLeftApp", null)
+        } catch (_: Exception) {}
+    }
+
     override fun onDestroy() {
         activeBiometricSignal?.cancel()
         activeBiometricSignal = null
         activeNotificationChannel = null
+        lifecycleChannel = null
         soundPool?.release()
         soundPool = null
         super.onDestroy()
@@ -629,6 +794,22 @@ class MainActivity : FlutterActivity() {
             "expenseId" to intent.getStringExtra("notif_expense_id"),
             "isDeveloper" to intent.getBooleanExtra("notif_is_dev", false)
         )
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_DEVICE_CREDENTIAL_CODE) {
+            val ok = resultCode == Activity.RESULT_OK
+            pendingDeviceCredentialResult?.success(
+                mapOf(
+                    "success" to ok,
+                    "cancelled" to !ok,
+                    "error" to null
+                )
+            )
+            pendingDeviceCredentialResult = null
+        }
     }
 
     override fun onRequestPermissionsResult(

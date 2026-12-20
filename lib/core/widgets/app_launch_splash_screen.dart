@@ -66,26 +66,43 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   int _currentWordIndex = 0;
   Timer? _wordCycleTimer;
   bool _isZooming = false;
+  bool _wasUserSkipped = false;
+  bool _finalePlayed = false;
   int _lastEntranceHapticStage = -1;
 
   void _onEntranceHapticTick() {
     if (_isZooming || !_entranceController.isAnimating) return;
     final v = _entranceController.value;
     int stage = -1;
-    if (v >= 0.88) {
+    if (v >= 0.87) {
+      // (4) Initial ticker badge pop-in
+      stage = 4;
+    } else if (v >= 0.68) {
+      // (3) Part 2: "with friends"
       stage = 3;
-    } else if (v >= 0.64) {
+    } else if (v >= 0.50) {
+      // (3) Part 1: "Split expenses"
       stage = 2;
-    } else if (v >= 0.42) {
+    } else if (v >= 0.35) {
+      // (2) "SplitBugs" title
       stage = 1;
-    } else if (!widget.startFromMorphedLogo && v >= 0.24) {
+    } else if (!widget.startFromMorphedLogo && v >= 0.22) {
+      // (1) Logo pop-in on fresh launch
       stage = 0;
     }
     if (stage > _lastEntranceHapticStage) {
       _lastEntranceHapticStage = stage;
       FeedbackService.playDecryptTick(
-        (stage == 0 || stage == 3) ? 'medium' : 'short',
+        (stage == 0 || stage == 1 || stage == 4) ? 'medium' : 'short',
       );
+    }
+  }
+
+  void _onZoomProgressHaptic() {
+    if (_wasUserSkipped || _finalePlayed) return;
+    if (_zoomController.value >= 0.72) {
+      _finalePlayed = true;
+      FeedbackService.playUnlockFinale();
     }
   }
 
@@ -219,6 +236,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       ),
     );
 
+    _zoomController.addListener(_onZoomProgressHaptic);
     _zoomController.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         widget.onZoomComplete();
@@ -229,6 +247,12 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     if (widget.startFromMorphedLogo) {
       _entranceController.value = 0.248;
       _lastEntranceHapticStage = 0;
+      // (1) Reached splash resting position after moving down from unlock
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isZooming) {
+          FeedbackService.playDecryptTick('medium');
+        }
+      });
     }
     _entranceController.addListener(_onEntranceHapticTick);
     _entranceController.forward().then((_) {
@@ -249,6 +273,8 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       }
 
       if (_currentWordIndex < _cyclingWords.length - 1) {
+        // (4) Vibrate on every ticker word change
+        FeedbackService.playDecryptTick('short');
         setState(() {
           _currentWordIndex++;
         });
@@ -271,7 +297,8 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       _entranceController.stop();
     }
     if (fromUserTap) {
-      FeedbackService.lightImpact();
+      _wasUserSkipped = true;
+      FeedbackService.heavyImpact();
     } else {
       FeedbackService.playDecryptTick('medium');
     }
@@ -286,6 +313,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   void dispose() {
     _wordCycleTimer?.cancel();
     _entranceController.removeListener(_onEntranceHapticTick);
+    _zoomController.removeListener(_onZoomProgressHaptic);
     _entranceController.dispose();
     _zoomController.dispose();
     super.dispose();

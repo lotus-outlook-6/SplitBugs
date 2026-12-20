@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,32 +55,68 @@ class SplitsbugApp extends StatefulWidget {
 }
 
 class _SplitsbugAppState extends State<SplitsbugApp> with WidgetsBindingObserver {
+  static const MethodChannel _lifecycleChannel =
+      MethodChannel('com.splitsbug/lifecycle');
+  Timer? _backgroundLockTimer;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lifecycleChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onUserLeftApp') {
+        if (AppLockService.isBiometricInProgress) return null;
+        if ((StorageService.getBool('is_logged_in') ?? false) &&
+            AppLockService.isAppLockEnabled()) {
+          _handleAppLeftForeground();
+        }
+      }
+      return null;
+    });
   }
 
   @override
   void dispose() {
+    _backgroundLockTimer?.cancel();
+    _lifecycleChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _handleAppLeftForeground() {
+    AppLockService.onAppPaused();
+    final timeout = AppLockService.getTimeoutDuration();
+    if (timeout == Duration.zero) {
+      _backgroundLockTimer?.cancel();
+      enforceAppLockRoute();
+    } else {
+      _backgroundLockTimer?.cancel();
+      _backgroundLockTimer = Timer(timeout, () {
+        if ((StorageService.getBool('is_logged_in') ?? false) &&
+            AppLockService.isAppLockEnabled() &&
+            AppLockService.shouldLockOnResume()) {
+          enforceAppLockRoute();
+        }
+      });
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      AppLockService.onAppPaused();
+      if (AppLockService.isBiometricInProgress) return;
+      if ((StorageService.getBool('is_logged_in') ?? false) &&
+          AppLockService.isAppLockEnabled()) {
+        _handleAppLeftForeground();
+      }
     } else if (state == AppLifecycleState.resumed) {
+      _backgroundLockTimer?.cancel();
       if (AppLockService.isBiometricInProgress) return;
       final isLoggedIn = StorageService.getBool('is_logged_in') ?? false;
       if (!isLoggedIn) return;
       if (AppLockService.shouldLockOnResume()) {
-        AppLockService.lock();
         AppLockService.clearPauseTimestamp();
-        if (appRouter.routeInformationProvider.value.uri.path != '/app-lock') {
-          appRouter.go('/app-lock');
-        }
+        enforceAppLockRoute();
       } else {
         AppLockService.clearPauseTimestamp();
       }

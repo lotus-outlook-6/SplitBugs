@@ -19,6 +19,7 @@ class AppNotification {
   final String body;
   final DateTime timestamp;
   final bool isRead;
+  final bool isPinned;
   final String? groupId;
   final String? groupName;
   final String? expenseId;
@@ -31,13 +32,14 @@ class AppNotification {
     required this.body,
     required this.timestamp,
     this.isRead = false,
+    this.isPinned = false,
     this.groupId,
     this.groupName,
     this.expenseId,
     this.isDeveloper = false,
   });
 
-  AppNotification copyWith({bool? isRead}) {
+  AppNotification copyWith({bool? isRead, bool? isPinned}) {
     return AppNotification(
       id: id,
       type: type,
@@ -45,6 +47,7 @@ class AppNotification {
       body: body,
       timestamp: timestamp,
       isRead: isRead ?? this.isRead,
+      isPinned: isPinned ?? this.isPinned,
       groupId: groupId,
       groupName: groupName,
       expenseId: expenseId,
@@ -59,6 +62,7 @@ class AppNotification {
         'body': body,
         'timestamp': timestamp.toIso8601String(),
         'isRead': isRead,
+        if (isPinned) 'isPinned': isPinned,
         if (groupId != null) 'groupId': groupId,
         if (groupName != null) 'groupName': groupName,
         if (expenseId != null) 'expenseId': expenseId,
@@ -78,6 +82,7 @@ class AppNotification {
       body: json['body']?.toString() ?? '',
       timestamp: DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now(),
       isRead: json['isRead'] == true,
+      isPinned: json['isPinned'] == true,
       groupId: json['groupId']?.toString(),
       groupName: json['groupName']?.toString(),
       expenseId: json['expenseId']?.toString(),
@@ -103,6 +108,15 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _sortNotifications() {
+    _notifications.sort((a, b) {
+      if (a.isPinned != b.isPinned) {
+        return a.isPinned ? -1 : 1;
+      }
+      return b.timestamp.compareTo(a.timestamp);
+    });
+  }
+
   void _loadNotifications() {
     try {
       final raw = StorageService.getString(_storageKey);
@@ -111,6 +125,7 @@ class NotificationsProvider extends ChangeNotifier {
         _notifications = decoded
             .map((e) => AppNotification.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        _sortNotifications();
       } else {
         _notifications = [];
       }
@@ -150,6 +165,7 @@ class NotificationsProvider extends ChangeNotifier {
       isDeveloper: isDeveloper,
     );
     _notifications.insert(0, item);
+    _sortNotifications();
     notifyListeners();
     await _saveNotifications();
     if (notifyOs) {
@@ -169,6 +185,27 @@ class NotificationsProvider extends ChangeNotifier {
     final idx = _notifications.indexWhere((n) => n.id == id);
     if (idx == -1 || _notifications[idx].isRead) return;
     _notifications[idx] = _notifications[idx].copyWith(isRead: true);
+    notifyListeners();
+    await _saveNotifications();
+  }
+
+  Future<void> toggleRead(String id) async {
+    final idx = _notifications.indexWhere((n) => n.id == id);
+    if (idx == -1) return;
+    _notifications[idx] = _notifications[idx].copyWith(
+      isRead: !_notifications[idx].isRead,
+    );
+    notifyListeners();
+    await _saveNotifications();
+  }
+
+  Future<void> togglePin(String id) async {
+    final idx = _notifications.indexWhere((n) => n.id == id);
+    if (idx == -1) return;
+    _notifications[idx] = _notifications[idx].copyWith(
+      isPinned: !_notifications[idx].isPinned,
+    );
+    _sortNotifications();
     notifyListeners();
     await _saveNotifications();
   }

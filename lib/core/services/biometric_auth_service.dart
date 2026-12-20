@@ -19,13 +19,19 @@ class BiometricSupportInfo {
 class BiometricAuthResult {
   final bool success;
   final bool cancelled;
+  final bool notSecured;
+  final int? errorCode;
   final String? error;
 
   const BiometricAuthResult({
     required this.success,
     required this.cancelled,
+    this.notSecured = false,
+    this.errorCode,
     this.error,
   });
+
+  bool get isLockout => errorCode == 7 || errorCode == 9;
 }
 
 /// Thin platform wrapper over Android's native `BiometricPrompt` & `BiometricManager`.
@@ -80,6 +86,7 @@ class BiometricAuthService {
       return BiometricAuthResult(
         success: res?['success'] == true,
         cancelled: res?['cancelled'] == true,
+        errorCode: (res?['errorCode'] as num?)?.toInt(),
         error: res?['error']?.toString(),
       );
     } on PlatformException catch (e) {
@@ -87,6 +94,43 @@ class BiometricAuthService {
         success: false,
         cancelled: false,
         error: e.message ?? 'Fingerprint authentication failed.',
+      );
+    } finally {
+      AppLockService.endBiometricAuth();
+    }
+  }
+
+  /// Authenticates using the phone's own lockscreen security (fingerprint OR device PIN/pattern/password).
+  static Future<BiometricAuthResult> authenticateDeviceOwner({
+    String title = 'Verify Device Owner',
+    String subtitle = 'Use your phone fingerprint, PIN, or pattern to reveal',
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return const BiometricAuthResult(
+        success: false,
+        cancelled: false,
+        notSecured: true,
+        error: 'This device is not secured. Cannot show the password until the user is verified.',
+      );
+    }
+    AppLockService.beginBiometricAuth();
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('authenticateDeviceOwner', {
+        'title': title,
+        'subtitle': subtitle,
+      });
+      return BiometricAuthResult(
+        success: res?['success'] == true,
+        cancelled: res?['cancelled'] == true,
+        notSecured: res?['notSecured'] == true,
+        errorCode: (res?['errorCode'] as num?)?.toInt(),
+        error: res?['error']?.toString(),
+      );
+    } on PlatformException catch (e) {
+      return BiometricAuthResult(
+        success: false,
+        cancelled: false,
+        error: e.message ?? 'Device verification failed.',
       );
     } finally {
       AppLockService.endBiometricAuth();

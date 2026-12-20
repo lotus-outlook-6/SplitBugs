@@ -203,6 +203,26 @@ class FeedbackService {
     _triggerTap(sound: playSound, haptic: true, strength: 'heavy');
   }
 
+  /// Plays pure heavy vibration without tap audio.
+  static void vibrateSilentHeavy() {
+    _triggerVibration('heavy');
+  }
+
+  /// Descending triple-pulse cascade (`dup heavy -> dup medium -> dup low`)
+  /// when the unlock splash icon expands fullscreen.
+  static void playUnlockFinale() {
+    if (!isHapticsEnabled) return;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _channel.invokeMethod<bool>('decryptFinale').then((ok) {
+        if (ok != true) {
+          HapticFeedback.mediumImpact();
+        }
+      }).catchError((_) {});
+    } else if (!kIsWeb) {
+      HapticFeedback.mediumImpact();
+    }
+  }
+
   /// Plays the cash/payment spend chime paired with heavy milestone vibration.
   static void playExpenseAdded() {
     _triggerVibration('heavy');

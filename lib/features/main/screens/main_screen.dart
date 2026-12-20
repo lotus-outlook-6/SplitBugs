@@ -684,7 +684,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                               SnackBar(
                                 content: const Text('Notifications marked as read'),
                                 behavior: SnackBarBehavior.floating,
-                                margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
+                                margin: const EdgeInsets.only(bottom: 84, left: 20, right: 20),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 duration: const Duration(seconds: 2),
                               ),
