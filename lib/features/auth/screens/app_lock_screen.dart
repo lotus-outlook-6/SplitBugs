@@ -29,9 +29,12 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   bool _isVerifying = false;
   bool _biometricEnabled = false;
   bool _biometricReady = false;
+  bool _biometricLockedOut = false;
+  int _biometricCooldownSeconds = 0;
   bool _isBiometricAuthenticating = false;
   int _lastRevealHapticStage = -1;
   Timer? _errorAutoClearTimer;
+  Timer? _biometricCooldownTimer;
 
   late final AnimationController _shakeController;
   late final AnimationController _revealController;
@@ -115,16 +118,36 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     if (!_biometricEnabled) return;
     final support = await BiometricAuthService.checkSupport();
     if (!mounted) return;
+    final lockedOut = AppLockService.isBiometricLockedOut();
+    final hwCooldown = AppLockService.remainingBiometricHardwareCooldownSeconds();
     setState(() {
       _biometricReady = _biometricEnabled && support.canUse;
+      _biometricLockedOut = lockedOut;
+      _biometricCooldownSeconds = lockedOut ? 0 : hwCooldown;
     });
-    if (_biometricReady &&
-        _enteredCode.isEmpty &&
+    if (!_biometricReady) return;
+
+    if (lockedOut) {
+      setState(() {
+        _errorMessage =
+            'Fingerprint disabled after failed attempts. Enter passcode to reset.';
+      });
+      return;
+    }
+
+    if (hwCooldown > 0) {
+      _startBiometricCooldownWatcher();
+      return;
+    }
+
+    if (_enteredCode.isEmpty &&
         !_isUnlocking &&
         !_isVerifying &&
         !_isBiometricAuthenticating) {
       await Future.delayed(const Duration(milliseconds: 120));
       if (mounted &&
+          !_biometricLockedOut &&
+          _biometricCooldownSeconds == 0 &&
           _enteredCode.isEmpty &&
           !_isUnlocking &&
           !_isVerifying &&
@@ -132,6 +155,47 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         _triggerFingerprintUnlock();
       }
     }
+  }
+
+  void _startBiometricCooldownWatcher() {
+    _biometricCooldownTimer?.cancel();
+    final initial = AppLockService.remainingBiometricHardwareCooldownSeconds();
+    if (initial <= 0) {
+      if (mounted) {
+        setState(() {
+          _biometricCooldownSeconds = 0;
+        });
+      }
+      return;
+    }
+    setState(() {
+      _biometricCooldownSeconds = initial;
+      _errorMessage =
+          'Phone sensor cooling down (${initial}s). Enter passcode or wait.';
+    });
+    _biometricCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _biometricLockedOut || _isUnlocking) {
+        timer.cancel();
+        return;
+      }
+      final remaining = AppLockService.remainingBiometricHardwareCooldownSeconds();
+      if (remaining <= 0) {
+        timer.cancel();
+        setState(() {
+          _biometricCooldownSeconds = 0;
+          _errorMessage = null;
+        });
+        if (_enteredCode.isEmpty && !_isVerifying && !_isBiometricAuthenticating) {
+          _triggerFingerprintUnlock();
+        }
+      } else {
+        setState(() {
+          _biometricCooldownSeconds = remaining;
+          _errorMessage =
+              'Phone sensor cooling down (${remaining}s). Enter passcode or wait.';
+        });
+      }
+    });
   }
 
   void _showTransientBiometricError(String message) {
@@ -177,6 +241,21 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
         _isBiometricAuthenticating) {
       return;
     }
+    if (_biometricLockedOut || AppLockService.isBiometricLockedOut()) {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _biometricLockedOut = true;
+        _errorMessage =
+            'Fingerprint disabled. Enter your passcode to unlock and reset it.';
+      });
+      return;
+    }
+    final hwCooldown = AppLockService.remainingBiometricHardwareCooldownSeconds();
+    if (hwCooldown > 0) {
+      FeedbackService.lightImpact();
+      _startBiometricCooldownWatcher();
+      return;
+    }
     _errorAutoClearTimer?.cancel();
     setState(() {
       _isBiometricAuthenticating = true;
@@ -192,11 +271,26 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
       _isBiometricAuthenticating = false;
     });
     if (res.success) {
+      _biometricCooldownTimer?.cancel();
       AppLockService.clearBiometricLockout();
       await _performUnlockSequence();
     } else if (!res.cancelled && res.error != null) {
       FeedbackService.heavyImpact();
-      _showTransientBiometricError(res.error!);
+      if (res.isLockout && AppLockService.wasBiometricResetByPasscodeRecently()) {
+        AppLockService.recordBiometricLockout();
+        AppLockService.resetBiometricsAfterPasscode();
+        _startBiometricCooldownWatcher();
+      } else {
+        AppLockService.recordBiometricLockout();
+        _biometricCooldownTimer?.cancel();
+        setState(() {
+          _biometricLockedOut = true;
+          _biometricCooldownSeconds = 0;
+        });
+        _showTransientBiometricError(
+          '${res.error!} Enter passcode to reset fingerprint.',
+        );
+      }
     }
   }
 
@@ -212,6 +306,7 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
   @override
   void dispose() {
     _errorAutoClearTimer?.cancel();
+    _biometricCooldownTimer?.cancel();
     if (_isBiometricAuthenticating) {
       BiometricAuthService.cancel();
     }
@@ -296,6 +391,8 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
     final isValid = AppLockService.verifyPasscode(_enteredCode);
 
     if (isValid) {
+      _biometricCooldownTimer?.cancel();
+      AppLockService.resetBiometricsAfterPasscode();
       await _performUnlockSequence();
     } else {
       if (!mounted) return;
@@ -749,12 +846,46 @@ class _AppLockScreenState extends State<AppLockScreen> with TickerProviderStateM
                                           (_biometricEnabled && _biometricReady)
                                               ? _buildKeypadButton(
                                                   '',
-                                                  customChild: const Icon(
-                                                    Icons.fingerprint_rounded,
-                                                    size: 30,
-                                                    color: AppTheme.brandColor,
+                                                  customChild: Opacity(
+                                                    opacity: (_biometricLockedOut ||
+                                                            _biometricCooldownSeconds > 0)
+                                                        ? 0.35
+                                                        : 1.0,
+                                                    child: Stack(
+                                                      alignment: Alignment.center,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.fingerprint_rounded,
+                                                          size: 30,
+                                                          color: _biometricLockedOut
+                                                              ? Colors.grey
+                                                              : AppTheme.brandColor,
+                                                        ),
+                                                        if (_biometricLockedOut)
+                                                          Positioned(
+                                                            right: 0,
+                                                            bottom: 0,
+                                                            child: Icon(
+                                                              Icons.lock_rounded,
+                                                              size: 13,
+                                                              color: Colors.grey.shade600,
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
                                                   ),
                                                   onPressed: () {
+                                                    if (_biometricLockedOut) {
+                                                      FeedbackService.heavyImpact();
+                                                      _showTransientBiometricError(
+                                                        'Fingerprint disabled. Enter your passcode to reset it.',
+                                                      );
+                                                      return;
+                                                    }
+                                                    if (_biometricCooldownSeconds > 0) {
+                                                      FeedbackService.lightImpact();
+                                                      return;
+                                                    }
                                                     FeedbackService.lightImpact();
                                                     _triggerFingerprintUnlock();
                                                   },

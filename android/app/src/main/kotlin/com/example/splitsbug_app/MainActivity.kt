@@ -431,16 +431,16 @@ class MainActivity : FlutterActivity() {
             val amplitude: Int
             when (tier) {
                 "heavy" -> {
-                    durationMs = 48L
+                    durationMs = 72L
                     amplitude = 255
                 }
                 "medium" -> {
-                    durationMs = 34L
-                    amplitude = 215
+                    durationMs = 48L
+                    amplitude = 235
                 }
                 else -> {
-                    durationMs = 24L
-                    amplitude = 170
+                    durationMs = 34L
+                    amplitude = 195
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -467,14 +467,14 @@ class MainActivity : FlutterActivity() {
             }
             if (vibrator == null || !vibrator.hasVibrator()) return false
 
-            val timings = longArrayOf(0L, 48L, 85L, 34L, 85L, 22L)
+            val timings = longArrayOf(0L, 62L, 75L, 42L, 75L, 26L)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val hasAmp = vibrator.hasAmplitudeControl()
                 if (hasAmp) {
                     vibrator.vibrate(
                         VibrationEffect.createWaveform(
                             timings,
-                            intArrayOf(0, 255, 0, 175, 0, 95),
+                            intArrayOf(0, 255, 0, 195, 0, 120),
                             -1
                         )
                     )

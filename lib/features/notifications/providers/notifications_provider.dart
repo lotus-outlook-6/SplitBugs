@@ -223,6 +223,15 @@ class NotificationsProvider extends ChangeNotifier {
     await _saveNotifications();
   }
 
+  Future<void> insertNotificationAt(int index, AppNotification item) async {
+    _notifications.removeWhere((n) => n.id == item.id);
+    final safeIdx = index.clamp(0, _notifications.length);
+    _notifications.insert(safeIdx, item);
+    _sortNotifications();
+    notifyListeners();
+    await _saveNotifications();
+  }
+
   Future<void> removeDeveloperNotifications(Set<String> groupIds) async {
     _notifications.removeWhere(
       (n) => n.isDeveloper || (n.groupId != null && groupIds.contains(n.groupId)),

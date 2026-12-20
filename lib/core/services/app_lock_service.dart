@@ -126,31 +126,69 @@ class AppLockService {
     failedAttempts = 0;
     _pausedTimestamp = null;
     StorageService.remove('app_lock_paused_timestamp');
-    clearBiometricLockout();
+    resetBiometricsAfterPasscode();
   }
 
   static const String _biometricLockoutAtKey = 'app_lock_biometric_lockout_at';
+  static const String _biometricLockedOutKey = 'app_lock_biometric_locked_out';
+  static const String _biometricPinResetAtKey =
+      'app_lock_biometric_pin_reset_at';
+
+  /// True once Android biometrics fail out / lock out, remaining true across
+  /// restarts until the user enters their correct 4-digit app passcode.
+  static bool isBiometricLockedOut() {
+    return StorageService.getBool(_biometricLockedOutKey) ?? false;
+  }
 
   static void recordBiometricLockout() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    StorageService.setBool(_biometricLockedOutKey, true);
+    StorageService.setInt(_biometricLockoutAtKey, now);
+  }
+
+  /// Called immediately whenever the user enters their correct 4-digit PIN
+  /// (either on [AppLockScreen] or in Developer Hub). Re-enables biometric
+  /// unlock from this point onward while respecting Android's 30s hardware TEE
+  /// cooldown if one was recently triggered.
+  static void resetBiometricsAfterPasscode() {
+    StorageService.remove(_biometricLockedOutKey);
     StorageService.setInt(
-      _biometricLockoutAtKey,
+      _biometricPinResetAtKey,
       DateTime.now().millisecondsSinceEpoch,
     );
   }
 
   static void clearBiometricLockout() {
+    StorageService.remove(_biometricLockedOutKey);
     StorageService.remove(_biometricLockoutAtKey);
+    StorageService.remove(_biometricPinResetAtKey);
   }
 
-  static bool isWithinBiometricLockoutCooldown() {
-    final ts = StorageService.getInt(_biometricLockoutAtKey);
+  static bool wasBiometricResetByPasscodeRecently() {
+    final ts = StorageService.getInt(_biometricPinResetAtKey);
     if (ts == null) return false;
     final elapsed = DateTime.now().millisecondsSinceEpoch - ts;
-    if (elapsed >= 32000) {
-      StorageService.remove(_biometricLockoutAtKey);
+    if (elapsed >= 36000) {
+      StorageService.remove(_biometricPinResetAtKey);
       return false;
     }
     return true;
+  }
+
+  static int remainingBiometricHardwareCooldownSeconds() {
+    final ts = StorageService.getInt(_biometricLockoutAtKey);
+    if (ts == null) return 0;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - ts;
+    const cooldownMs = 31000;
+    if (elapsed >= cooldownMs) {
+      StorageService.remove(_biometricLockoutAtKey);
+      return 0;
+    }
+    return ((cooldownMs - elapsed) / 1000).ceil();
+  }
+
+  static bool isWithinBiometricLockoutCooldown() {
+    return remainingBiometricHardwareCooldownSeconds() > 0;
   }
 
   static bool verifyPasscode(String entered) {

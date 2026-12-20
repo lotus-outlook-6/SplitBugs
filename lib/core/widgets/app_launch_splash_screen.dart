@@ -32,6 +32,8 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
   late final Animation<Offset> _titleSlideAnim;
   late final Animation<double> _titleFadeAnim;
   late final List<Animation<Offset>> _wordSlideAnims;
+  late final List<Animation<double>> _wordScaleAnims;
+  late final List<Animation<double>> _wordTurnAnims;
   late final List<Animation<double>> _wordFadeAnims;
   late final Animation<double> _badgeScaleAnim;
   late final Animation<double> _badgeFadeAnim;
@@ -76,12 +78,18 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     int stage = -1;
     if (v >= 0.87) {
       // (4) Initial ticker badge pop-in
+      stage = 6;
+    } else if (v >= 0.69) {
+      // (3d) "friends" drop
+      stage = 5;
+    } else if (v >= 0.61) {
+      // (3c) "with" drop
       stage = 4;
-    } else if (v >= 0.68) {
-      // (3) Part 2: "with friends"
+    } else if (v >= 0.53) {
+      // (3b) "expenses" drop
       stage = 3;
-    } else if (v >= 0.50) {
-      // (3) Part 1: "Split expenses"
+    } else if (v >= 0.45) {
+      // (3a) "Split" drop
       stage = 2;
     } else if (v >= 0.35) {
       // (2) "SplitBugs" title
@@ -92,9 +100,10 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     }
     if (stage > _lastEntranceHapticStage) {
       _lastEntranceHapticStage = stage;
-      FeedbackService.playDecryptTick(
-        (stage == 0 || stage == 1 || stage == 4) ? 'medium' : 'short',
-      );
+      final tier = (stage == 0 || stage == 1 || stage == 2 || stage == 4 || stage == 6)
+          ? 'medium'
+          : 'short';
+      FeedbackService.playSplashPulse(tier);
     }
   }
 
@@ -150,8 +159,10 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       ),
     );
 
-    // 3. "Split expenses with friends" - Word-by-word slide down (920ms to 1670ms: 0.438 -> 0.795)
+    // 3. "Split expenses with friends" - Word-by-word bouncy drop with micro-tilt (920ms to 1670ms: 0.438 -> 0.795)
     _wordSlideAnims = [];
+    _wordScaleAnims = [];
+    _wordTurnAnims = [];
     _wordFadeAnims = [];
     const wordStartIntervals = [0.438, 0.510, 0.581, 0.652];
     const wordEndIntervals = [0.581, 0.652, 0.724, 0.795];
@@ -160,8 +171,29 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
     for (int i = 0; i < _subtitleWords.length; i++) {
       _wordSlideAnims.add(
         Tween<Offset>(
-          begin: const Offset(0, -0.65),
+          begin: const Offset(0, -0.95),
           end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: _entranceController,
+            curve: Interval(wordStartIntervals[i], wordEndIntervals[i], curve: Curves.easeOutBack),
+          ),
+        ),
+      );
+
+      _wordScaleAnims.add(
+        Tween<double>(begin: 0.68, end: 1.0).animate(
+          CurvedAnimation(
+            parent: _entranceController,
+            curve: Interval(wordStartIntervals[i], wordEndIntervals[i], curve: Curves.easeOutBack),
+          ),
+        ),
+      );
+
+      _wordTurnAnims.add(
+        Tween<double>(
+          begin: i.isEven ? -0.010 : 0.010,
+          end: 0.0,
         ).animate(
           CurvedAnimation(
             parent: _entranceController,
@@ -250,7 +282,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       // (1) Reached splash resting position after moving down from unlock
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_isZooming) {
-          FeedbackService.playDecryptTick('medium');
+          FeedbackService.playSplashPulse('medium');
         }
       });
     }
@@ -273,10 +305,13 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       }
 
       if (_currentWordIndex < _cyclingWords.length - 1) {
-        // (4) Vibrate on every ticker word change
-        FeedbackService.playDecryptTick('short');
+        final nextIndex = _currentWordIndex + 1;
+        // (4) Vibrate strongly on every ticker word flip; heavy on 'TOGETHER'
+        FeedbackService.playSplashPulse(
+          nextIndex == _cyclingWords.length - 1 ? 'heavy' : 'medium',
+        );
         setState(() {
-          _currentWordIndex++;
+          _currentWordIndex = nextIndex;
         });
       } else {
         // All 8 words have finished playing!
@@ -300,7 +335,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
       _wasUserSkipped = true;
       FeedbackService.heavyImpact();
     } else {
-      FeedbackService.playDecryptTick('medium');
+      FeedbackService.playSplashPulse('medium');
     }
     setState(() {
       _isZooming = true;
@@ -426,7 +461,7 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
 
                               const SizedBox(height: 14),
 
-                              // "Split expenses with friends" - Word-by-word slide down
+                              // "Split expenses with friends" - Word-by-word bouncy drop
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -434,15 +469,21 @@ class _AppLaunchSplashScreenState extends State<AppLaunchSplashScreen>
                                   for (int i = 0; i < _subtitleWords.length; i++) ...[
                                     SlideTransition(
                                       position: _wordSlideAnims[i],
-                                      child: FadeTransition(
-                                        opacity: _wordFadeAnims[i],
-                                        child: Text(
-                                          _subtitleWords[i],
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w500,
-                                            color: secondaryTextColor,
-                                            decoration: TextDecoration.none,
+                                      child: ScaleTransition(
+                                        scale: _wordScaleAnims[i],
+                                        child: RotationTransition(
+                                          turns: _wordTurnAnims[i],
+                                          child: FadeTransition(
+                                            opacity: _wordFadeAnims[i],
+                                            child: Text(
+                                              _subtitleWords[i],
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: secondaryTextColor,
+                                                decoration: TextDecoration.none,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),

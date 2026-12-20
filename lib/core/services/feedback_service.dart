@@ -242,6 +242,7 @@ class FeedbackService {
   }
 
   static DateTime? _lastDecryptTickAt;
+  static DateTime? _lastSplashPulseAt;
 
   /// Motor-safe micro-haptic tick (`short`, `medium`, or `heavy`) synced to
   /// scrolling cipher text during credential decryption (capped <= ~9 ticks/sec).
@@ -253,7 +254,23 @@ class FeedbackService {
       return;
     }
     _lastDecryptTickAt = now;
+    _invokeNativePulse(tier);
+  }
 
+  /// Tangible haptic pulse for splash word drops and ticker word transitions
+  /// (`60ms` cooldown so every rapid staggered drop lands cleanly).
+  static void playSplashPulse(String tier) {
+    if (!isHapticsEnabled) return;
+    final now = DateTime.now();
+    if (_lastSplashPulseAt != null &&
+        now.difference(_lastSplashPulseAt!).inMilliseconds < 60) {
+      return;
+    }
+    _lastSplashPulseAt = now;
+    _invokeNativePulse(tier);
+  }
+
+  static void _invokeNativePulse(String tier) {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       _channel.invokeMethod<bool>('decryptTick', {'tier': tier}).then((ok) {
         if (ok != true) {

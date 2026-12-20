@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -415,10 +417,90 @@ class NotificationsScreen extends StatefulWidget {
   }
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen>
+    with TickerProviderStateMixin {
   static const int _pageSize = 10;
   int _visibleCount = _pageSize;
   String? _openedCardId;
+  final Set<String> _restoringIds = {};
+
+  // Bottom notification feedback & 10-second Undo wire-ring countdown state
+  late final AnimationController _undoCountdownCtrl;
+  Timer? _infoToastTimer;
+  String? _infoToastText;
+  IconData _infoToastIcon = Icons.check_circle_outline_rounded;
+  AppNotification? _pendingUndoItem;
+  int _pendingUndoIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _undoCountdownCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _pendingUndoItem = null;
+          });
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _infoToastTimer?.cancel();
+    _undoCountdownCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showSimpleToast(String text, IconData icon) {
+    _infoToastTimer?.cancel();
+    _undoCountdownCtrl.stop();
+    setState(() {
+      _pendingUndoItem = null;
+      _infoToastText = text;
+      _infoToastIcon = icon;
+    });
+    _infoToastTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _infoToastText == text) {
+        setState(() => _infoToastText = null);
+      }
+    });
+  }
+
+  void _triggerDeleteWithUndo(
+    AppNotification item,
+    int index,
+    NotificationsProvider notifProvider,
+  ) {
+    _infoToastTimer?.cancel();
+    notifProvider.dismissNotification(item.id);
+    setState(() {
+      _infoToastText = null;
+      _pendingUndoItem = item;
+      _pendingUndoIndex = index;
+    });
+    _undoCountdownCtrl.forward(from: 0.0);
+  }
+
+  Future<void> _handleUndoDelete(NotificationsProvider notifProvider) async {
+    final item = _pendingUndoItem;
+    if (item == null) return;
+    final targetIndex = _pendingUndoIndex;
+    _undoCountdownCtrl.stop();
+    FeedbackService.mediumImpact();
+    setState(() {
+      _pendingUndoItem = null;
+      _restoringIds.add(item.id);
+    });
+    await notifProvider.insertNotificationAt(targetIndex, item);
+    Future.delayed(const Duration(milliseconds: 520), () {
+      if (mounted) {
+        setState(() => _restoringIds.remove(item.id));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -429,7 +511,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Container(
       color: theme.scaffoldBackgroundColor,
-      child: Column(
+      child: Stack(
+        children: [
+          Column(
         children: [
           Material(
             elevation: 0,
@@ -593,9 +677,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       );
                     }
                     final item = visibleItems[index];
+                    final isRestoring = _restoringIds.contains(item.id);
                     return _SwipeableNotificationCard(
                       key: ValueKey(item.id),
                       item: item,
+                      justRestored: isRestoring,
                       activeOpenId: _openedCardId,
                       onSwipeOpened: (id) {
                         if (_openedCardId != id) {
@@ -615,21 +701,111 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         );
                       },
                       onToggleRead: () {
+                        final willBeRead = !item.isRead;
                         setState(() => _openedCardId = null);
                         notifProvider.toggleRead(item.id);
+                        _showSimpleToast(
+                          willBeRead
+                              ? 'Notification marked as read'
+                              : 'Notification marked as unread',
+                          willBeRead
+                              ? Icons.mark_chat_read_rounded
+                              : Icons.mark_chat_unread_rounded,
+                        );
                       },
                       onTogglePin: () {
+                        final willPin = !item.isPinned;
                         setState(() => _openedCardId = null);
                         notifProvider.togglePin(item.id);
+                        _showSimpleToast(
+                          willPin
+                              ? 'Notification pinned to top'
+                              : 'Notification unpinned',
+                          willPin
+                              ? Icons.push_pin_rounded
+                              : Icons.push_pin_outlined,
+                        );
                       },
                       onDelete: () {
                         if (_openedCardId == item.id) {
                           _openedCardId = null;
                         }
-                        notifProvider.dismissNotification(item.id);
+                        _triggerDeleteWithUndo(item, index, notifProvider);
                       },
                     );
                   },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+          // Floating bottom toast for Pin / Read / Delete + 10s Undo wire ring
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 84 + MediaQuery.paddingOf(context).bottom,
+            child: Consumer<NotificationsProvider>(
+              builder: (context, notifProvider, _) {
+                final hasUndo = _pendingUndoItem != null;
+                final hasInfo = _infoToastText != null;
+                if (!hasUndo && !hasInfo) return const SizedBox.shrink();
+
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) => SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.25),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: FadeTransition(opacity: anim, child: child),
+                  ),
+                  child: hasUndo
+                      ? _UndoCountdownToastCard(
+                          key: ValueKey('undo_${_pendingUndoItem!.id}'),
+                          controller: _undoCountdownCtrl,
+                          onUndo: () => _handleUndoDelete(notifProvider),
+                        )
+                      : Container(
+                          key: ValueKey('info_$_infoToastText'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1F2937),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _infoToastIcon,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _infoToastText!,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                 );
               },
             ),
@@ -640,8 +816,182 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 }
 
+class _UndoCountdownToastCard extends StatelessWidget {
+  final AnimationController controller;
+  final VoidCallback onUndo;
+
+  const _UndoCountdownToastCard({
+    super.key,
+    required this.controller,
+    required this.onUndo,
+  });
+
+  Color _ringColorForRemaining(double remSeconds) {
+    if (remSeconds > 7.0) return const Color(0xFF10B981); // 10s..7s Green
+    if (remSeconds > 4.0) return const Color(0xFFF59E0B); // 7s..4s Yellow
+    return const Color(0xFFEF4444); // 4s..0s Red
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final progress = controller.value.clamp(0.0, 1.0);
+        final remainingSec = 10.0 * (1.0 - progress);
+        final ringColor = _ringColorForRemaining(remainingSec);
+
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1F2937),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.white70,
+                size: 19,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Notification deleted',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Dismissing in ${remainingSec.ceil().clamp(0, 10)}s',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              CustomPaint(
+                foregroundPainter: _SpinningWireRingPainter(
+                  progress: progress,
+                  color: ringColor,
+                ),
+                child: Material(
+                  color: ringColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onUndo,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.undo_rounded,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Undo',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SpinningWireRingPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+
+  const _SpinningWireRingPainter({
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(1.5),
+      const Radius.circular(20),
+    );
+    final trackPaint = Paint()
+      ..color = color.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    canvas.drawRRect(rrect, trackPaint);
+
+    final remainingFraction = (1.0 - progress).clamp(0.0, 1.0);
+    if (remainingFraction <= 0.002) return;
+
+    final path = Path()..addRRect(rrect);
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final ui.PathMetric metric = metrics.first;
+    final totalLen = metric.length;
+    if (totalLen <= 0) return;
+
+    final drawLen = totalLen * remainingFraction;
+    // Spin continuously clockwise around the Undo pill perimeter once per second
+    final spinStart = ((progress * 10.0) % 1.0) * totalLen;
+    final wirePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+
+    final endPos = spinStart + drawLen;
+    if (endPos <= totalLen) {
+      canvas.drawPath(metric.extractPath(spinStart, endPos), wirePaint);
+    } else {
+      canvas.drawPath(metric.extractPath(spinStart, totalLen), wirePaint);
+      canvas.drawPath(metric.extractPath(0.0, endPos - totalLen), wirePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpinningWireRingPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
+}
+
 class _SwipeableNotificationCard extends StatefulWidget {
   final AppNotification item;
+  final bool justRestored;
   final String? activeOpenId;
   final ValueChanged<String> onSwipeOpened;
   final VoidCallback onTap;
@@ -652,6 +1002,7 @@ class _SwipeableNotificationCard extends StatefulWidget {
   const _SwipeableNotificationCard({
     super.key,
     required this.item,
+    this.justRestored = false,
     required this.activeOpenId,
     required this.onSwipeOpened,
     required this.onTap,
@@ -667,10 +1018,10 @@ class _SwipeableNotificationCard extends StatefulWidget {
 
 class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
     with TickerProviderStateMixin {
-  static const double _actionWidth = 76.0;
+  static const double _actionWidth = 78.0;
   static const double _pillGap = 8.0;
-  static const double _leftOpenX = _actionWidth * 2 + _pillGap * 2; // 168.0
-  static const double _rightOpenX = -(_actionWidth + _pillGap); // -84.0
+  static const double _leftOpenX = _actionWidth * 2 + _pillGap * 2; // 172.0
+  static const double _rightOpenX = -(_actionWidth + _pillGap); // -86.0
 
   late final AnimationController _slideCtrl;
   late Animation<double> _slideAnim;
@@ -679,6 +1030,7 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
   late final Animation<double> _sizeFactor;
 
   double _dragX = 0.0;
+  double _dragStartX = 0.0;
   double _lastCardWidth = 340.0;
   bool _isDragging = false;
   bool _isRemoving = false;
@@ -693,17 +1045,28 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
     );
     _commitCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 190),
+      duration: const Duration(milliseconds: 200),
     );
     _removeCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
-      value: 1.0,
+      duration: const Duration(milliseconds: 230),
+      value: widget.justRestored ? 0.0 : 1.0,
     );
     _sizeFactor = CurvedAnimation(
       parent: _removeCtrl,
       curve: Curves.easeOutCubic,
     );
+    if (widget.justRestored) {
+      _dragX = -_lastCardWidth * 0.55;
+      _commitCtrl.value = 0.85;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _removeCtrl.forward();
+        if (!mounted) return;
+        _commitCtrl.reverse();
+        _animateTo(0.0, duration: const Duration(milliseconds: 280));
+      });
+    }
   }
 
   @override
@@ -751,11 +1114,12 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
     if (_isRemoving) return;
     setState(() => _isRemoving = true);
     FeedbackService.heavyImpact();
+    _commitCtrl.forward();
     final offLeft = -_lastCardWidth - 16.0;
     _animateTo(
       offLeft,
-      duration: const Duration(milliseconds: 170),
-      curve: Curves.easeInCubic,
+      duration: const Duration(milliseconds: 210),
+      curve: Curves.easeInOutCubic,
       onComplete: () async {
         if (!mounted) return;
         await _removeCtrl.reverse();
@@ -886,7 +1250,8 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
             final cardWidth =
                 constraints.maxWidth > 0 ? constraints.maxWidth : 340.0;
             _lastCardWidth = cardWidth;
-            final commitDist = cardWidth * 0.54;
+            final commitDist = cardWidth * 0.56;
+            final allowSecondDragDelete = _dragStartX <= -40.0;
 
             return GestureDetector(
               behavior: HitTestBehavior.translucent,
@@ -894,7 +1259,9 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
                 if (_isRemoving) return;
                 _slideCtrl.stop();
                 _isDragging = true;
-                _crossedCommit = _dragX.abs() >= commitDist;
+                _dragStartX = _dragX;
+                _crossedCommit = (_dragX >= commitDist) ||
+                    (_dragX <= -commitDist && _dragStartX <= -40.0);
                 if (_crossedCommit) {
                   _commitCtrl.value = 1.0;
                 } else {
@@ -904,9 +1271,20 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
               },
               onHorizontalDragUpdate: (details) {
                 if (_isRemoving) return;
-                final next = (_dragX + (details.primaryDelta ?? 0.0))
-                    .clamp(-cardWidth, cardWidth);
-                final nowCommit = next.abs() >= commitDist;
+                var next = _dragX + (details.primaryDelta ?? 0.0);
+                // On 1st drag left (from closed/right), clamp cleanly with rubber feel around
+                // the Delete reveal slot so pulling hard on 1st attempt never deletes or glitches.
+                if (next < 0 && !allowSecondDragDelete) {
+                  if (next < _rightOpenX) {
+                    final over = (-next) - (-_rightOpenX);
+                    next = _rightOpenX - (over * 0.20).clamp(0.0, 22.0);
+                  }
+                } else {
+                  next = next.clamp(-cardWidth, cardWidth);
+                }
+
+                final nowCommit = (next >= commitDist) ||
+                    (allowSecondDragDelete && next <= -commitDist);
                 if (nowCommit && !_crossedCommit) {
                   _crossedCommit = true;
                   _commitCtrl.forward();
@@ -928,11 +1306,12 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
                 final vx = details.primaryVelocity ?? 0.0;
 
                 if (_dragX < 0) {
-                  if (_dragX <= -commitDist ||
-                      (vx < -950 && _dragX < -cardWidth * 0.28)) {
-                    _commitCtrl.forward();
+                  if (allowSecondDragDelete &&
+                      (_dragX <= -commitDist ||
+                          (vx < -780 && _dragX < -cardWidth * 0.34))) {
                     _commitDelete();
-                  } else if (_dragX <= -36 || vx < -300) {
+                  } else if (_dragX <= -64 ||
+                      (vx < -520 && _dragX <= -36)) {
                     _commitCtrl.reverse();
                     FeedbackService.selectionClick();
                     _animateTo(_rightOpenX);
@@ -942,12 +1321,13 @@ class _SwipeableNotificationCardState extends State<_SwipeableNotificationCard>
                   }
                 } else if (_dragX > 0) {
                   if (_dragX >= commitDist ||
-                      (vx > 950 && _dragX > cardWidth * 0.28)) {
+                      (vx > 980 && _dragX > cardWidth * 0.38)) {
                     FeedbackService.mediumImpact();
                     _commitCtrl.reverse();
                     widget.onToggleRead();
                     _animateTo(0.0);
-                  } else if (_dragX >= 44 || vx > 300) {
+                  } else if (_dragX >= 68 ||
+                      (vx > 520 && _dragX >= 40)) {
                     _commitCtrl.reverse();
                     FeedbackService.selectionClick();
                     _animateTo(_leftOpenX);

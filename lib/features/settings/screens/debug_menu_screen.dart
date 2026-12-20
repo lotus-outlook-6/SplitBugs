@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -1394,6 +1395,9 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   bool _deviceNotSecured = false;
   bool _isAuthenticatingDevice = false;
   bool _appBiometricReady = false;
+  bool _biometricLockedOut = false;
+  int _biometricCooldownSeconds = 0;
+  Timer? _biometricCooldownTimer;
   String _appPinInput = '';
   String? _authError;
   late final AnimationController _pinShakeController;
@@ -1460,21 +1464,38 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
               reason: 'disabled',
             );
       if (!mounted) return;
+      final lockedOut = AppLockService.isBiometricLockedOut();
+      final hwCooldown =
+          AppLockService.remainingBiometricHardwareCooldownSeconds();
+      final bioReady =
+          AppLockService.isBiometricEnabled() && support.canUse;
       setState(() {
         _awaitingAppLock = true;
-        _appBiometricReady =
-            AppLockService.isBiometricEnabled() && support.canUse;
+        _appBiometricReady = bioReady;
+        _biometricLockedOut = bioReady && lockedOut;
+        _biometricCooldownSeconds =
+            (bioReady && !lockedOut) ? hwCooldown : 0;
         _appPinInput = '';
-        _authError = null;
+        _authError = (bioReady && lockedOut)
+            ? 'Fingerprint disabled after failed attempts. Enter app passcode to reset.'
+            : null;
       });
       if (_currentExtent < _CredentialDecryptSheet.normalExtent) {
         _animateTo(_CredentialDecryptSheet.normalExtent);
       }
-      if (_appBiometricReady) {
-        await Future.delayed(const Duration(milliseconds: 180));
-        if (mounted && _awaitingAppLock && _appPinInput.isEmpty) {
-          _triggerAppBiometricGate();
-        }
+      if (!bioReady) return;
+      if (lockedOut) return;
+      if (hwCooldown > 0) {
+        _startSheetBiometricCooldownWatcher();
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+      if (mounted &&
+          _awaitingAppLock &&
+          !_biometricLockedOut &&
+          _biometricCooldownSeconds == 0 &&
+          _appPinInput.isEmpty) {
+        _triggerAppBiometricGate();
       }
     } else {
       setState(() {
@@ -1486,8 +1507,64 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     }
   }
 
+  void _startSheetBiometricCooldownWatcher() {
+    _biometricCooldownTimer?.cancel();
+    final initial = AppLockService.remainingBiometricHardwareCooldownSeconds();
+    if (initial <= 0) {
+      if (mounted) {
+        setState(() => _biometricCooldownSeconds = 0);
+      }
+      return;
+    }
+    setState(() {
+      _biometricCooldownSeconds = initial;
+      _authError =
+          'Phone sensor cooling down (${initial}s). Enter passcode or wait.';
+    });
+    _biometricCooldownTimer =
+        Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || !_awaitingAppLock || _biometricLockedOut || _decrypted) {
+        timer.cancel();
+        return;
+      }
+      final remaining =
+          AppLockService.remainingBiometricHardwareCooldownSeconds();
+      if (remaining <= 0) {
+        timer.cancel();
+        setState(() {
+          _biometricCooldownSeconds = 0;
+          _authError = null;
+        });
+        if (_appPinInput.isEmpty && !_isAuthenticatingDevice) {
+          _triggerAppBiometricGate();
+        }
+      } else {
+        setState(() {
+          _biometricCooldownSeconds = remaining;
+          _authError =
+              'Phone sensor cooling down (${remaining}s). Enter passcode or wait.';
+        });
+      }
+    });
+  }
+
   Future<void> _triggerAppBiometricGate() async {
     if (!_appBiometricReady || _isAuthenticatingDevice || !_awaitingAppLock) {
+      return;
+    }
+    if (_biometricLockedOut || AppLockService.isBiometricLockedOut()) {
+      FeedbackService.heavyImpact();
+      setState(() {
+        _biometricLockedOut = true;
+        _authError =
+            'Fingerprint disabled. Enter your app passcode to reset it.';
+      });
+      return;
+    }
+    final hwCooldown = AppLockService.remainingBiometricHardwareCooldownSeconds();
+    if (hwCooldown > 0) {
+      FeedbackService.lightImpact();
+      _startSheetBiometricCooldownWatcher();
       return;
     }
     setState(() {
@@ -1502,10 +1579,24 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     if (!mounted) return;
     setState(() => _isAuthenticatingDevice = false);
     if (res.success) {
+      _biometricCooldownTimer?.cancel();
+      AppLockService.clearBiometricLockout();
       _completeUnlockAndReveal();
     } else if (!res.cancelled && res.error != null) {
       FeedbackService.heavyImpact();
-      setState(() => _authError = res.error);
+      if (res.isLockout && AppLockService.wasBiometricResetByPasscodeRecently()) {
+        AppLockService.recordBiometricLockout();
+        AppLockService.resetBiometricsAfterPasscode();
+        _startSheetBiometricCooldownWatcher();
+      } else {
+        AppLockService.recordBiometricLockout();
+        _biometricCooldownTimer?.cancel();
+        setState(() {
+          _biometricLockedOut = true;
+          _biometricCooldownSeconds = 0;
+          _authError = '${res.error!} Enter app passcode to reset.';
+        });
+      }
     }
   }
 
@@ -1520,6 +1611,8 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     });
     if (_appPinInput.length == 4) {
       if (AppLockService.verifyPasscode(_appPinInput)) {
+        _biometricCooldownTimer?.cancel();
+        AppLockService.resetBiometricsAfterPasscode();
         _completeUnlockAndReveal();
       } else {
         FeedbackService.heavyImpact();
@@ -1552,12 +1645,15 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
       _awaitingDeviceAuth = false;
       _authError = null;
     });
-    await Future.delayed(const Duration(milliseconds: 420));
+    await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
     setState(() {
       _isUnlockTransition = false;
       _decrypted = true;
     });
+    if ((_settledExtent - _CredentialDecryptSheet.normalExtent).abs() < 0.05) {
+      _animateTo(_CredentialDecryptSheet.compactExtent);
+    }
   }
 
   Future<void> _verifyDeviceOwnerToReveal() async {
@@ -1621,6 +1717,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
 
   @override
   void dispose() {
+    _biometricCooldownTimer?.cancel();
     if (_isAuthenticatingDevice) {
       BiometricAuthService.cancel();
     }
@@ -1698,47 +1795,62 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
     required BuildContext context,
     required String entryKey,
     required String entryValue,
+    int staggerIndex = 0,
   }) {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
     final secondary = theme.textTheme.bodySmall?.color ?? Colors.grey;
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: 360 + staggerIndex * 110),
+      curve: Curves.easeOutCubic,
+      builder: (context, animVal, child) => Opacity(
+        opacity: animVal.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, 12.0 * (1.0 - animVal)),
+          child: child,
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onLongPress: () => _copyCardEntry(entryKey, entryValue),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entryKey,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: onSurface,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: theme.dividerColor.withValues(alpha: 0.85),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onLongPress: () => _copyCardEntry(entryKey, entryValue),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entryKey,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  entryValue,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: secondary,
-                    height: 1.4,
+                  const SizedBox(height: 5),
+                  Text(
+                    entryValue,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: secondary,
+                      height: 1.4,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1839,12 +1951,22 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 7),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: 14,
-                  height: 14,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutBack,
+                  width: filled ? 15 : 14,
+                  height: filled ? 15 : 14,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: filled ? AppTheme.brandColor : Colors.transparent,
+                    boxShadow: filled
+                        ? [
+                            BoxShadow(
+                              color: AppTheme.brandColor.withValues(alpha: 0.45),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
                     border: Border.all(
                       color: filled ? AppTheme.brandColor : Colors.grey.shade400,
                       width: 2,
@@ -1856,19 +1978,28 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
           ),
         ),
         const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 20),
-          child: _authError != null
-              ? Text(
-                  _authError!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.dangerColor,
-                  ),
-                )
-              : null,
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 20),
+            child: _authError != null
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      _authError!,
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.dangerColor,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
         const SizedBox(height: 10),
         ConstrainedBox(
@@ -1909,12 +2040,47 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                       ? _buildPinSheetKey(
                           context,
                           '',
-                          customChild: const Icon(
-                            Icons.fingerprint_rounded,
-                            size: 25,
-                            color: AppTheme.brandColor,
+                          customChild: Opacity(
+                            opacity: (_biometricLockedOut ||
+                                    _biometricCooldownSeconds > 0)
+                                ? 0.35
+                                : 1.0,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Icon(
+                                  Icons.fingerprint_rounded,
+                                  size: 25,
+                                  color: _biometricLockedOut
+                                      ? Colors.grey
+                                      : AppTheme.brandColor,
+                                ),
+                                if (_biometricLockedOut)
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Icon(
+                                      Icons.lock_rounded,
+                                      size: 11,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                           onPressed: () {
+                            if (_biometricLockedOut) {
+                              FeedbackService.heavyImpact();
+                              setState(() {
+                                _authError =
+                                    'Fingerprint disabled. Enter your app passcode to reset it.';
+                              });
+                              return;
+                            }
+                            if (_biometricCooldownSeconds > 0) {
+                              FeedbackService.lightImpact();
+                              return;
+                            }
                             FeedbackService.lightImpact();
                             _triggerAppBiometricGate();
                           },
@@ -2115,9 +2281,23 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                             );
                           },
                           transitionBuilder: (child, anim) {
+                            final curved = CurvedAnimation(
+                              parent: anim,
+                              curve: Curves.easeOutCubic,
+                            );
                             return FadeTransition(
-                              opacity: anim,
-                              child: child,
+                              opacity: curved,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 0.04),
+                                  end: Offset.zero,
+                                ).animate(curved),
+                                child: ScaleTransition(
+                                  scale: Tween<double>(begin: 0.97, end: 1.0)
+                                      .animate(curved),
+                                  child: child,
+                                ),
+                              ),
                             );
                           },
                           child: _decrypted
@@ -2129,6 +2309,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                       context: context,
                                       entryKey: 'hash_sha256',
                                       entryValue: _hashValue,
+                                      staggerIndex: 0,
                                     ),
                                     _buildInspectorResultCard(
                                       context: context,
@@ -2136,6 +2317,33 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                       entryValue: _plainValue.isEmpty
                                           ? '<empty>'
                                           : _plainValue,
+                                      staggerIndex: 1,
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.touch_app_rounded,
+                                            size: 13,
+                                            color: theme.textTheme.bodySmall
+                                                ?.color
+                                                ?.withValues(alpha: 0.65),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'Long-press any card to copy to clipboard',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: theme.textTheme.bodySmall
+                                                  ?.color
+                                                  ?.withValues(alpha: 0.7),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 )
@@ -2143,25 +2351,74 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                   ? Center(
                                       key: const ValueKey('unlock_anim'),
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 28),
-                                        child: Container(
-                                          width: 82,
-                                          height: 82,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: const Color(0xFF10B981)
-                                                .withValues(alpha: 0.14),
-                                            border: Border.all(
-                                              color: const Color(0xFF10B981)
-                                                  .withValues(alpha: 0.4),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.lock_open_rounded,
-                                            size: 38,
-                                            color: Color(0xFF10B981),
-                                          ),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 28),
+                                        child: TweenAnimationBuilder<double>(
+                                          tween: Tween(begin: 0.0, end: 1.0),
+                                          duration:
+                                              const Duration(milliseconds: 440),
+                                          curve: Curves.easeOutBack,
+                                          builder: (context, v, _) {
+                                            return Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Transform.scale(
+                                                  scale: 0.82 + 0.18 * v,
+                                                  child: Container(
+                                                    width: 84,
+                                                    height: 84,
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: const Color(
+                                                              0xFF10B981)
+                                                          .withValues(
+                                                              alpha: 0.14),
+                                                      boxShadow: [
+                                                        BoxShadow(
+                                                          color: const Color(
+                                                                  0xFF10B981)
+                                                              .withValues(
+                                                                  alpha:
+                                                                      0.24 * v),
+                                                          blurRadius: 18 * v,
+                                                          spreadRadius: 2 * v,
+                                                        ),
+                                                      ],
+                                                      border: Border.all(
+                                                        color: const Color(
+                                                                0xFF10B981)
+                                                            .withValues(
+                                                                alpha: 0.48),
+                                                        width: 1.6,
+                                                      ),
+                                                    ),
+                                                    child: Transform.rotate(
+                                                      angle: -0.14 * (1.0 - v),
+                                                      child: const Icon(
+                                                        Icons.lock_open_rounded,
+                                                        size: 38,
+                                                        color:
+                                                            Color(0xFF10B981),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 14),
+                                                Opacity(
+                                                  opacity: v.clamp(0.0, 1.0),
+                                                  child: const Text(
+                                                    'Identity Verified',
+                                                    style: TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: Color(0xFF10B981),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            );
+                                          },
                                         ),
                                       ),
                                     )
@@ -2399,7 +2656,52 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
                                                   theme.colorScheme.onSurface,
                                             ),
                                           ),
-                                          const SizedBox(height: 16),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                t < 0.25
+                                                    ? 'Deriving vault key'
+                                                    : (t < 0.52
+                                                        ? 'Validating cipher signature'
+                                                        : (t < 0.80
+                                                            ? 'Decoding payload'
+                                                            : 'Finalizing credential')),
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: theme
+                                                      .textTheme.bodySmall?.color
+                                                      ?.withValues(alpha: 0.8),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: activeColor.withValues(
+                                                      alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                child: Text(
+                                                  '${(t * 100).round()}%',
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontFamily: 'monospace',
+                                                    color: activeColor,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 14),
 
                                           // Ultra-thin neutral brand pill bar with cipher text cleanly inside
                                           LayoutBuilder(
