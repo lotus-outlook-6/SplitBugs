@@ -1,104 +1,69 @@
-# 📋 SplitsBug App — Feature & Enhancement Roadmap
+# 🔥 SplitsBug App — Firebase & Cloud Integration Plan
 
-This document outlines the planned future tasks for SplitsBug. These items are queued for implementation in future development cycles.
-
----
-
-## 📱 1. Mobile UI Scaling & Small Screen Optimization
-*Ensure compact, fluid, and thumb-friendly UI layouts across varying mobile screen sizes (small/budget devices, large flagships, and foldables).*
-
-- [x] **Adaptive Dimension & Font Scaling Utility**
-  - Implement a scalable sizing system (e.g. `MediaQuery`-based scaling or layout constraints).
-  - Prevent text overflow/truncation on screens under `360dp` width.
-- [x] **Compact Spacing & Padding Adjustments**
-  - Reduce oversized card vertical margins and padding on small devices (`< 700dp` height).
-  - Optimize bottom sheets and dialog heights to prevent viewport cramping when virtual keyboards appear.
-- [x] **Thumb-Friendly Touch Targets**
-  - Ensure all clickable icons and buttons adhere to the minimum `48x48dp` touch target guideline without visually cluttering small screens.
-- [x] **Bottom Navigation & FAB Proportions**
-  - Fine-tune bottom bar icon sizing, labels, and floating action button padding on compact devices.
+> Local UI, haptics, sound effects, biometric/PIN app lock, custom photo cropper, notification scheduling, Developer Hub, and multi-account local scoping are complete. This roadmap tracks the next implementation cycle: connecting Firebase Auth (Email + Google), Cloud Firestore, and Push Notifications.
 
 ---
 
-## 🔊 2. Audio & Haptic Feedback System
-*Deliver a tactile, premium sensory experience for user interactions.*
+## 📦 Phase 1: Android Package ID, Firebase Project & Gradle Setup
 
-- [x] **Haptics Integration (`HapticFeedback` / `flutter_vibrate`)**
-  - **Light Impact**: Tab switching, bottom sheet drag snaps, list item taps.
-  - **Medium Impact**: Expense added, balance settled up, member invited.
-  - **Heavy / Double Pulse**: Deleting an expense, removing a member, error notifications.
-  - **Selection Click**: Stepper adjustments, date picker scrolls.
-- [x] **Sound Effects Engine (`audioplayers` / native audio chimes)**
-  - Add sound asset folder (`assets/sounds/` with lightweight `.wav` / `.mp3` files):
-    - `expense_added.mp3` (pleasant positive chime)
-    - `settled_up.mp3` (success fanfare/coin clink)
-    - `sheet_open.mp3` / `sheet_close.mp3` (subtle swoosh)
-    - `error.mp3` (gentle alert tone)
-  - Create `SoundService` with caching and volume preloading.
-- [x] **User Preference Controls**
-  - Global toggle in Settings to enable/disable sound effects.
-  - Global toggle in Settings to enable/disable haptic vibrations.
+- [ ] **1. Finalize Unique Android Application ID**
+  - Update `applicationId` (currently `com.example.splitsbug_app`) in `android/app/build.gradle.kts` (and matching manifest/Kotlin package references if needed) before registering the app in Firebase Console.
+- [ ] **2. Generate & Register Keystore Fingerprints (Required for Google Sign-In)**
+  - Export Android debug (and future release) keystore `SHA-1` and `SHA-256` fingerprints.
+  - Add both fingerprints to the Android app entry in Firebase Console.
+- [ ] **3. Configure Firebase Files & Gradle Plugins**
+  - Run `flutterfire configure` (or add `android/app/google-services.json` and `lib/firebase_options.dart`).
+  - Wire the `com.google.gms.google-services` plugin in `android/settings.gradle.kts` and `android/app/build.gradle.kts`.
+- [ ] **4. Add Missing Dependencies & Initialize Firebase**
+  - Keep existing `firebase_core` and `firebase_auth` in `pubspec.yaml`.
+  - Add `google_sign_in` (plus `cloud_firestore` and `firebase_messaging` when ready for Phase 3/4).
+  - Uncomment and wire `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` in `lib/main.dart`.
 
 ---
 
-## 🔔 3. Notification System & Panel
-*Robust local and push notifications to keep users synchronized with group activities.*
+## 🔐 Phase 2: Firebase Email Auth & Google Sign-In / Sign-Up
 
-- [x] **Notification Center Screen / Sheet**
-  - Activity feed of mentions, new expenses, settlements, and group invites.
-  - "Mark all as read" and swipe-to-dismiss actions.
-  - Unread notification badges on app bar and bottom nav icon.
-- [x] **Local Notification Scheduling (`flutter_local_notifications` / native scheduler)**
-  - Payment reminder notifications ("Reminder: You owe ₹X to Y").
-  - Monthly/weekly expense summary digests.
-- [ ] **Push Notification Pipeline (Firebase Cloud Messaging - FCM)**
-  - Background and foreground message listeners.
-  - Deep-linking directly to specific group or expense details from notifications.
-
----
-
-## 🛠️ 4. Developer / Debug Menu
-*In-app diagnostic and testing hub for rapid development, QA, and troubleshooting.*
-
-- [x] **Hidden Debug Entry Point**
-  - Trigger via 5 rapid taps on app version in Settings, or long-press on header logo.
-- [x] **State & Storage Inspection**
-  - View raw `SharedPreferences` key-value pairs with live editing.
-  - Inspect cached group records, offline queue, and user session tokens.
-- [x] **Mock Data & Quick Actions**
-  - "Seed Dummy Data" button (instantly inject 5 test groups with 20 sample expenses).
-  - "Reset Local Storage / Factory Reset" button.
-  - "Simulate Offline Mode" network toggle.
-- [x] **Device & Performance Metrics**
-  - Screen dimensions, device DPI, render frame rate overlay, and build flavor info.
-  - View real-time API call logs and error stack traces.
+- [ ] **1. Enable Providers in Firebase Console**
+  - Turn on **Email/Password** and **Google** providers under *Firebase Authentication -> Sign-in method*.
+- [ ] **2. Email Login, Signup & Password Reset**
+  - Wire `SignupScreen` (`lib/features/auth/screens/signup_screen.dart`) to create accounts via `FirebaseAuth.instance.createUserWithEmailAndPassword(...)` and optionally send verification emails.
+  - Wire `LoginScreen` (`lib/features/auth/screens/login_screen.dart`) to sign in via `FirebaseAuth.instance.signInWithEmailAndPassword(...)`.
+  - Add a **Forgot Password?** email reset flow (`sendPasswordResetEmail`) on `LoginScreen`.
+  - Sync `UserAccountService` active scope to the authenticated Firebase user cleanly on login/logout.
+- [ ] **3. Google Sign-In & First-Time Google Sign-Up Onboarding**
+  - Wire **Sign in with Google** (`login_screen.dart`) and **Sign up with Google** (`signup_screen.dart`) to `GoogleSignIn` -> `GoogleAuthProvider.credential(...)` -> `signInWithCredential`.
+  - Since Google only returns Name and Email, prompt first-time Google Sign-Up users with a clean onboarding step for **Date of Birth** (12+ validation) and **Phone Number + Country Code** (preserving automatic currency detection).
+- [ ] **4. Security Settings Integration**
+  - Update `SecuritySettingsScreen` (`lib/features/settings/screens/security_settings_screen.dart`) so **Change Password** (`updatePassword` with re-authentication) and **Delete Account** (`user.delete()` with re-authentication) act against Firebase Auth as well as clearing local scoped storage.
 
 ---
 
-## ⚙️ 5. Dedicated Settings Page
-*Comprehensive preferences and account management.*
+## ☁️ Phase 3: Cloud Firestore & Real-Time Group Sync
 
-- [x] **Appearance & Themes**
-  - Theme mode selector: System Default, Pure Dark (AMOLED), Vibrant Purple Light.
-  - Accent color customizer (optional brand palette presets).
-- [x] **Currency & Localization**
-  - Automatic default currency & Indian (`1,00,000`) vs International (`100,000`) number formatting from phone country code.
-- [x] **Sound & Haptics Toggles**
-  - Sliders/switches for interaction feedback.
-- [x] **Account & Data Management**
-  - Edit Profile (Name, Phone, Avatar customization).
-  - Clear cache and account deletion options.
-- [x] **About & Legal**
-  - App version, changelog, terms of service, and licenses.
+- [ ] **1. User Profiles Collection (`users/{uid}`)**
+  - Store Name, Email, DOB, Phone/Country Code, and PFP avatar/color in Firestore so logging in on another device restores the user's profile seamlessly.
+- [ ] **2. Groups, Expenses, Settlements & Comments Sync**
+  - Mirror `GroupsProvider`, `ActivityProvider`, and `NotificationsProvider` with Firestore collections/streams so invites, added expenses, settlements, and group comments sync across friends' devices in real time.
+- [ ] **3. Offline Support & Data Migration**
+  - Handle merging or migrating any pre-existing local groups when an existing user signs into Firebase for the first time.
 
 ---
 
-## 📊 Priority & Milestone Summary
+## 🔔 Phase 4: Push Notification Pipeline (FCM)
 
-| Phase | Category | Complexity | Target Priority |
-| :--- | :--- | :---: | :---: |
-| **Phase 1** | Mobile UI Scaling for Small Devices | Medium | 🔴 High |
-| **Phase 2** | Settings Page & User Preferences | Medium | 🔴 High |
-| **Phase 3** | Haptics & Sound Effects Engine | Low - Medium | 🟡 Medium |
-| **Phase 4** | In-App & Push Notifications | Medium - High | 🟡 Medium |
-| **Phase 5** | Developer / Debug Menu | Low | 🟢 Low / Internal |
+- [ ] **1. Firebase Cloud Messaging (FCM) Setup**
+  - Save per-device FCM tokens under each user's Firestore profile.
+  - Handle foreground and background FCM messages alongside the existing local `OsNotificationService` & `NotificationHelper.kt` channels.
+- [ ] **2. Deep-Linking & Notification Actions**
+  - Route incoming FCM notification payloads (new expenses, settlements, group invites, comments, inline replies) through `OsNotificationService` so tapping opens the exact group/item (even behind App Lock).
+
+---
+
+## 🧹 Phase 5: Optional Cleanup & Release Prep
+
+- [ ] **1. Dependency Trim**
+  - Remove unused `image_cropper` from `pubspec.yaml` (replaced by custom `PhotoCropScreen` in `lib/core/widgets/photo_crop_screen.dart`) to reduce APK size.
+- [ ] **2. Play Store / Production Signing Config**
+  - Replace debug signing in `android/app/build.gradle.kts` (`signingConfigs.getByName("debug")`) with a proper release keystore config when preparing a public release.
+- [ ] **3. End-to-End Verification**
+  - Test Email Signup/Login, Password Reset, Google Sign-In/Sign-Up, Multi-Account App Lock isolation, Firestore sync, and APK release build (`splitsbug-v<version>-release.apk`).
