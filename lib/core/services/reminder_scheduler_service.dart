@@ -48,11 +48,14 @@ class ReminderSchedulerService {
   }
 
   /// Computes all upcoming reminder trigger timestamps for a single group.
+  /// Optional [todayPrecomputed] keeps already-chosen overdue random slots for today
+  /// deterministic across unrelated group edits/comments.
   @visibleForTesting
   static List<DateTime> computeScheduleForGroup({
     required DateTime now,
     required DateTime endDate,
     Random? random,
+    List<DateTime>? todayPrecomputed,
   }) {
     final today = DateTime(now.year, now.month, now.day);
     final deadlineDay = DateTime(endDate.year, endDate.month, endDate.day);
@@ -84,7 +87,10 @@ class ReminderSchedulerService {
       // Overdue (day 0 or past deadline): 2 random times/day (9AM-9PM, >= 3h gap) for next 7 days
       for (int d = 0; d < 7; d++) {
         final targetDay = today.add(Duration(days: d));
-        for (final t in generatePostDeadlineDailyTimes(targetDay, random: random)) {
+        final dailyTimes = (d == 0 && todayPrecomputed != null && todayPrecomputed.isNotEmpty)
+            ? todayPrecomputed
+            : generatePostDeadlineDailyTimes(targetDay, random: random);
+        for (final t in dailyTimes) {
           if (t.isAfter(now)) {
             slots.add(t);
           }
@@ -117,6 +123,9 @@ class ReminderSchedulerService {
     final rng = Random();
     final todayStampKey = UserAccountService.scopedKey('last_reminder_day_map');
     final sentTodayRaw = StorageService.getObject(todayStampKey) ?? <String, dynamic>{};
+    final overdueSlotsKey = UserAccountService.scopedKey('overdue_daily_slots_v1');
+    final storedSlotsRaw = StorageService.getObject(overdueSlotsKey) ?? <String, dynamic>{};
+    final updatedSlotsRaw = <String, dynamic>{};
     final todayStr = '${today.year}-${today.month}-${today.day}';
 
     for (final group in groups) {
@@ -171,14 +180,33 @@ class ReminderSchedulerService {
         );
       }
 
+      List<DateTime>? todayFixedOverdueSlots;
+      if (daysLeft <= 0) {
+        final existingEntry = storedSlotsRaw[group.id];
+        if (existingEntry is Map && existingEntry['date'] == todayStr) {
+          final list = (existingEntry['times'] as List?)
+              ?.map((ms) => DateTime.fromMillisecondsSinceEpoch((ms as num).toInt()))
+              .toList();
+          if (list != null && list.length == 2) {
+            todayFixedOverdueSlots = list;
+          }
+        }
+        todayFixedOverdueSlots ??= generatePostDeadlineDailyTimes(today, random: rng);
+        updatedSlotsRaw[group.id] = {
+          'date': todayStr,
+          'times': todayFixedOverdueSlots.map((d) => d.millisecondsSinceEpoch).toList(),
+        };
+      }
+
       final slots = computeScheduleForGroup(
         now: now,
         endDate: group.endDate!,
         random: rng,
+        todayPrecomputed: todayFixedOverdueSlots,
       );
 
       for (int i = 0; i < slots.length; i++) {
-        final alarmId = (group.id.hashCode ^ (i * 97)) & 0x7fffffff;
+        final alarmId = (group.id.hashCode * 31 + i) & 0x7fffffff;
         await OsNotificationService.scheduleNotification(
           id: alarmId,
           triggerAt: slots[i],
@@ -193,5 +221,6 @@ class ReminderSchedulerService {
     }
 
     await StorageService.setObject(todayStampKey, sentTodayRaw);
+    await StorageService.setObject(overdueSlotsKey, updatedSlotsRaw);
   }
 }

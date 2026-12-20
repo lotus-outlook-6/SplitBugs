@@ -179,7 +179,8 @@ object NotificationHelper {
         groupId: String?,
         groupName: String?,
         expenseId: String?,
-        isDeveloper: Boolean
+        isDeveloper: Boolean,
+        targetUser: String? = null
     ) {
         ensureChannel(context)
 
@@ -192,6 +193,7 @@ object NotificationHelper {
             if (groupName != null) putExtra("notif_group_name", groupName)
             if (expenseId != null) putExtra("notif_expense_id", expenseId)
             putExtra("notif_is_dev", isDeveloper)
+            if (!targetUser.isNullOrEmpty()) putExtra("notif_target_user", targetUser)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -231,6 +233,7 @@ object NotificationHelper {
                 putExtra("notif_group_id", groupId)
                 putExtra("notif_group_name", groupName ?: "")
                 putExtra("notif_is_dev", isDeveloper)
+                if (!targetUser.isNullOrEmpty()) putExtra("notif_target_user", targetUser)
             }
             val replyFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -264,7 +267,8 @@ object NotificationHelper {
         groupId: String,
         groupName: String,
         replyText: String,
-        isDeveloper: Boolean
+        isDeveloper: Boolean,
+        targetUser: String? = null
     ) {
         ensureChannel(context)
         val tapIntent = Intent(context, MainActivity::class.java).apply {
@@ -275,6 +279,7 @@ object NotificationHelper {
             putExtra("notif_group_id", groupId)
             putExtra("notif_group_name", groupName)
             putExtra("notif_is_dev", isDeveloper)
+            if (!targetUser.isNullOrEmpty()) putExtra("notif_target_user", targetUser)
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -308,7 +313,8 @@ object NotificationHelper {
         groupId: String?,
         groupName: String?,
         expenseId: String?,
-        isDeveloper: Boolean
+        isDeveloper: Boolean,
+        targetUser: String? = null
     ) {
         ensureChannel(context)
         val alarmIntent = Intent(context, NotificationAlarmReceiver::class.java).apply {
@@ -321,6 +327,7 @@ object NotificationHelper {
             if (groupName != null) putExtra("notif_group_name", groupName)
             if (expenseId != null) putExtra("notif_expense_id", expenseId)
             putExtra("notif_is_dev", isDeveloper)
+            if (!targetUser.isNullOrEmpty()) putExtra("notif_target_user", targetUser)
         }
         val pi = PendingIntent.getBroadcast(
             context,

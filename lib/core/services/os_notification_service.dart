@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/features/notifications/providers/notifications_provider.dart';
 
 /// Bridges in-app notifications & reminders to Android OS system-tray notifications
@@ -15,9 +16,18 @@ class OsNotificationService {
   static final StreamController<Map<String, dynamic>> _replyStreamController =
       StreamController<Map<String, dynamic>>.broadcast();
   static bool _initialized = false;
+  static Map<String, dynamic>? _pendingTapPayload;
 
   static Stream<Map<String, dynamic>> get onNotificationTap => _tapStreamController.stream;
   static Stream<Map<String, dynamic>> get onInlineReply => _replyStreamController.stream;
+
+  /// Returns and clears any notification tap received while `MainScreen` was
+  /// unmounted (e.g. cold launch behind `/app-lock` or background lock screen).
+  static Map<String, dynamic>? consumePendingTap() {
+    final pending = _pendingTapPayload;
+    _pendingTapPayload = null;
+    return pending;
+  }
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -28,7 +38,9 @@ class OsNotificationService {
       if (call.method == 'onNotificationTap') {
         final args = call.arguments;
         if (args is Map) {
-          _tapStreamController.add(Map<String, dynamic>.from(args));
+          final map = Map<String, dynamic>.from(args);
+          _pendingTapPayload = map;
+          _tapStreamController.add(map);
         }
       } else if (call.method == 'onInlineReply') {
         final args = call.arguments;
@@ -41,25 +53,61 @@ class OsNotificationService {
     try {
       final initial = await _channel.invokeMethod<dynamic>('getInitialNotification');
       if (initial is Map) {
+        final map = Map<String, dynamic>.from(initial);
+        _pendingTapPayload = map;
         Future.delayed(const Duration(milliseconds: 500), () {
-          _tapStreamController.add(Map<String, dynamic>.from(initial));
+          if (_pendingTapPayload != null) {
+            _tapStreamController.add(map);
+          }
         });
       }
     } catch (_) {}
   }
 
   static Future<List<Map<String, dynamic>>> drainPendingInlineReplies() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return [];
-    try {
-      final raw = await _channel.invokeMethod<List<dynamic>>('getPendingInlineReplies');
-      if (raw == null) return [];
-      return raw
-          .whereType<Map>()
-          .map((m) => Map<String, dynamic>.from(m))
-          .toList();
-    } catch (_) {
-      return [];
+    final combined = <Map<String, dynamic>>[];
+
+    // Drain any account-scoped replies stashed during an earlier mismatched-user session
+    final scopedQueueKey = UserAccountService.scopedKey('pending_inline_replies_v1');
+    final stashed = StorageService.getList(scopedQueueKey);
+    if (stashed != null && stashed.isNotEmpty) {
+      combined.addAll(
+        stashed.whereType<Map>().map((m) => Map<String, dynamic>.from(m)),
+      );
+      await StorageService.remove(scopedQueueKey);
     }
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final raw = await _channel.invokeMethod<List<dynamic>>('getPendingInlineReplies');
+        if (raw != null) {
+          combined.addAll(
+            raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)),
+          );
+        }
+      } catch (_) {}
+    }
+
+    return combined;
+  }
+
+  /// Holds an inline reply in the target user's scoped queue if a different
+  /// account happens to be active when Android delivers the notification reply.
+  static Future<void> stashInlineReplyForUser(
+    String targetUser,
+    Map<String, dynamic> payload,
+  ) async {
+    if (targetUser.isEmpty) return;
+    final key = UserAccountService.scopedKeyForEmail(
+      targetUser,
+      'pending_inline_replies_v1',
+    );
+    final existing = StorageService.getList(key)?.whereType<Map>().map(
+              (m) => Map<String, dynamic>.from(m),
+            ).toList() ??
+        <Map<String, dynamic>>[];
+    existing.add(payload);
+    await StorageService.setList(key, existing);
   }
 
   static bool shouldShowOsForType(AppNotificationType type) {
@@ -102,6 +150,7 @@ class OsNotificationService {
         'groupName': groupName,
         'expenseId': expenseId,
         'isDeveloper': isDeveloper,
+        'targetUser': UserAccountService.activeScope,
       });
     } catch (e) {
       debugPrint('OsNotificationService.showNotification error: $e');
@@ -134,6 +183,7 @@ class OsNotificationService {
         'groupName': groupName,
         'expenseId': expenseId,
         'isDeveloper': isDeveloper,
+        'targetUser': UserAccountService.activeScope,
       });
     } catch (e) {
       debugPrint('OsNotificationService.scheduleNotification error: $e');

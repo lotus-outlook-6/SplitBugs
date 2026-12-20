@@ -15,6 +15,7 @@ import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/theme/theme_provider.dart';
 import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/features/activity/providers/activity_provider.dart';
 import 'package:splitsbug_app/features/auth/screens/app_lock_screen.dart';
@@ -548,6 +549,7 @@ class _DebugMenuScreenState extends State<DebugMenuScreen> {
       await StorageService.clear();
 
       if (!mounted) return;
+      context.read<ThemeProvider>().resetToDefault();
       context.read<GroupsProvider>().clearAllData();
       context.read<ActivityProvider>().clearAllData();
       await context.read<NotificationsProvider>().clearAll();
@@ -1406,12 +1408,12 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
   late final String _hashValue;
 
   static const _tickPattern = <String>[
-    'soft',
     'short',
     'soft',
+    'medium',
+    'short',
     'soft',
     'medium',
-    'soft',
     'short',
     'soft',
   ];
@@ -1443,7 +1445,7 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
       ..addListener(_handleDecryptHapticTick)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
-          FeedbackService.playDecryptTick('short');
+          FeedbackService.playDecryptTick('medium');
           _onDecryptCompleted();
         }
       });
@@ -1656,20 +1658,21 @@ class _CredentialDecryptSheetState extends State<_CredentialDecryptSheet>
         !mounted) {
       return;
     }
-    final fill = _barFillProgress(_controller.value);
-    // Gentle micro-ticks paced along the curved progress so ticks slow down at the tail
-    final step = (fill * 42).floor();
+    final t = _controller.value;
+    final fill = _barFillProgress(t);
+    // Blend linear time with bar curve so haptic ticks stay palpable through
+    // the entire 7.8s duration while tapering smoothly at the final seal.
+    final paced = 0.68 * t + 0.32 * fill;
+    final step = (paced * 46).floor();
     if (step == _lastTickStep) return;
     _lastTickStep = step;
 
-    final stage = _controller.value < 0.25
+    final stage = t < 0.28
         ? 0
-        : (_controller.value < 0.50
-            ? 1
-            : (_controller.value < 0.75 ? 2 : 3));
+        : (t < 0.56 ? 1 : (t < 0.82 ? 2 : 3));
     if (stage != _lastStageIndex) {
       _lastStageIndex = stage;
-      FeedbackService.playDecryptTick('medium');
+      FeedbackService.playDecryptTick('heavy');
       return;
     }
 

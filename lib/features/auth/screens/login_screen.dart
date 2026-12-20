@@ -155,23 +155,25 @@ class _LoginScreenState extends State<LoginScreen>
       return;
     }
 
+    final groupsProvider = context.read<GroupsProvider>();
+    final activityProvider = context.read<ActivityProvider>();
+    final notificationsProvider = context.read<NotificationsProvider>();
+
     final ok = await UserAccountService.authenticateAndActivate(email, password);
 
     if (ok) {
-      if (mounted) {
-        await context.read<GroupsProvider>().reloadForCurrentUser();
-        await context.read<ActivityProvider>().reloadForCurrentUser();
-        await context.read<NotificationsProvider>().reloadForCurrentUser();
-      }
+      await groupsProvider.reloadForCurrentUser();
+      await activityProvider.reloadForCurrentUser();
+      await notificationsProvider.reloadForCurrentUser();
       // Persist auth session so quitting from recent apps never logs the user out
       await StorageService.setBool('is_logged_in', true);
       await StorageService.setBool('has_logged_in_once', true);
       await StorageService.setBool('is_logged_out', false);
 
       // If app lock was auto-disabled due to 5 incorrect attempts, re-enable it upon successful login
-      if (StorageService.getBool('app_lock_was_auto_disabled') == true) {
-        await StorageService.setBool('app_lock_enabled', true);
-        await StorageService.remove('app_lock_was_auto_disabled');
+      if (AppLockService.wasAutoDisabled()) {
+        await AppLockService.setAppLockEnabled(true);
+        await AppLockService.setWasAutoDisabled(false);
       }
       AppLockService.unlock();
 

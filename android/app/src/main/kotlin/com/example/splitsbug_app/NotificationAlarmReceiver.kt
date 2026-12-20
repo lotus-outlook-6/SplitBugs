@@ -14,6 +14,7 @@ class NotificationAlarmReceiver : BroadcastReceiver() {
         val groupName = intent.getStringExtra("notif_group_name")
         val expenseId = intent.getStringExtra("notif_expense_id")
         val isDeveloper = intent.getBooleanExtra("notif_is_dev", false)
+        val targetUser = intent.getStringExtra("notif_target_user")
 
         NotificationHelper.showNotificationNow(
             context = context,
@@ -24,7 +25,8 @@ class NotificationAlarmReceiver : BroadcastReceiver() {
             groupId = groupId,
             groupName = groupName,
             expenseId = expenseId,
-            isDeveloper = isDeveloper
+            isDeveloper = isDeveloper,
+            targetUser = targetUser
         )
     }
 }

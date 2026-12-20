@@ -4,7 +4,6 @@ import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/utils/currency_formatter.dart';
 import 'package:splitsbug_app/features/groups/models/group_model.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
-import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/widgets/split_breakdown_bottom_sheet.dart';
 
 class BalancesCard extends StatelessWidget {

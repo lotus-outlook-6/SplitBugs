@@ -6,7 +6,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/biometric_auth_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
-import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 
 enum _PasscodeViewMode {
@@ -218,10 +217,10 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
           if (code == _firstPasscode) {
             FeedbackService.mediumImpact();
             await AppLockService.setPasscode(code);
-            await StorageService.setBool('app_lock_enabled', true);
-            await StorageService.remove('app_lock_was_auto_disabled');
-            if (StorageService.getString('app_lock_timer') == null) {
-              await StorageService.setString('app_lock_timer', 'After 5 minutes');
+            await AppLockService.setAppLockEnabled(true);
+            await AppLockService.setWasAutoDisabled(false);
+            if (AppLockService.getRawTimerOption() == null) {
+              await AppLockService.setTimerOption('After 5 minutes');
             }
             AppLockService.setLocked(false);
             if (!mounted) return;
@@ -293,10 +292,11 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
         final currentPasscode = AppLockService.getPasscode();
         if (currentPasscode == null || code == currentPasscode) {
           FeedbackService.mediumImpact();
-          await StorageService.setBool('app_lock_enabled', false);
+          await AppLockService.setAppLockEnabled(false);
           await AppLockService.setBiometricEnabled(false);
-          await StorageService.remove('app_lock_passcode');
-          await StorageService.remove('app_lock_was_auto_disabled');
+          await AppLockService.clearPasscode();
+          await AppLockService.setWasAutoDisabled(false);
+          AppLockService.clearBiometricLockout();
           AppLockService.setLocked(false);
           FeedbackService.heavyImpact();
           if (!mounted) return;
@@ -884,7 +884,7 @@ class _PasscodeLockScreenState extends State<PasscodeLockScreen>
                                                   child: InkWell(
                                                     onTap: () async {
                                                       FeedbackService.selectionClick();
-                                                      await StorageService.setString('app_lock_timer', option);
+                                                      await AppLockService.setTimerOption(option);
                                                       if (!mounted) return;
                                                       setState(() {
                                                         _autoLockTimer = option;

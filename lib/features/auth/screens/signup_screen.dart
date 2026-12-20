@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/services/user_account_service.dart';
@@ -40,7 +41,6 @@ class _SignupScreenState extends State<SignupScreen>
   late ScrollController _scrollController;
   final GlobalKey _headingKey = GlobalKey();
   bool _isScrolled = false;
-  bool _isPopping = false;
   bool _obscurePassword = true;
 
   // Password validation states
@@ -268,6 +268,10 @@ class _SignupScreenState extends State<SignupScreen>
       return;
     }
 
+    final groupsProvider = context.read<GroupsProvider>();
+    final activityProvider = context.read<ActivityProvider>();
+    final notificationsProvider = context.read<NotificationsProvider>();
+
     // Save per-user account record & reset active user scope cleanly
     await UserAccountService.registerUser(
       name: name,
@@ -277,17 +281,17 @@ class _SignupScreenState extends State<SignupScreen>
       password: _passwordController.text,
     );
 
-    if (mounted) {
-      await context.read<GroupsProvider>().reloadForCurrentUser();
-      await context.read<ActivityProvider>().reloadForCurrentUser();
-      await context.read<NotificationsProvider>().reloadForCurrentUser();
-    }
+    await groupsProvider.reloadForCurrentUser();
+    await activityProvider.reloadForCurrentUser();
+    await notificationsProvider.reloadForCurrentUser();
 
     // Reset login states so 1st time login does NOT auto-insert email or password
     await StorageService.setBool('is_logged_in', false);
     await StorageService.setBool('has_logged_in_once', false);
     await StorageService.setBool('is_logged_out', false);
+    AppLockService.reset();
 
+    if (!mounted) return;
     // Dismiss keyboard and prompt OS to save credentials to password manager
     FocusScope.of(context).unfocus();
     TextInput.finishAutofillContext(shouldSave: true);
@@ -301,17 +305,16 @@ class _SignupScreenState extends State<SignupScreen>
     }
 
     // Navigate back to login (clean fields, no auto-insert for 1st time)
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Account created successfully! Please log in.'),
-          backgroundColor: AppTheme.successColor,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
-      context.go('/login');
-    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Account created successfully! Please log in.'),
+        backgroundColor: AppTheme.successColor,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/login'));
+    context.go('/login');
   }
 
   // Helper method for staggered slide-down animations

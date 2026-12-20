@@ -645,9 +645,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                     if (group.type != 'Developer') const SizedBox(height: 16),
                     
                     // List of members
-                    ...group.sortedMembers.take(5).toList().asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final member = entry.value;
+                    ...group.sortedMembers.take(5).map((member) {
                       final isCurrentUser = member.endsWith('(You)');
                       final rawName = isCurrentUser ? (StorageService.getString('user_name') ?? member.replaceAll('(You)', '').trim()) : member;
                       final displayName = isCurrentUser ? '$rawName (You)' : rawName;

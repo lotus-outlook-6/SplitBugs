@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
-import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/groups/models/expense_category.dart';
 import 'package:splitsbug_app/features/groups/widgets/category_icon_widget.dart';
 

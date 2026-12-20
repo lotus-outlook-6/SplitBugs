@@ -147,12 +147,9 @@ class GroupDetailsScreen extends StatelessWidget {
               ],
             ),
             child: MouseRegion(
-              cursor: isLocked ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
+              cursor: SystemMouseCursors.click,
               child: InkWell(
-                onTap: isLocked ? () {
-                  FeedbackService.lightImpact();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact group admin to make changes')));
-                } : () {
+                onTap: () {
                 FeedbackService.lightImpact();
                 final allDebts = BalancesCard.calculatePairwiseDebts(group, currentUserName);
                 

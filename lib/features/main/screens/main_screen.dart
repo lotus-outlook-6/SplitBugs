@@ -8,6 +8,7 @@ import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/os_notification_service.dart';
 import 'package:splitsbug_app/core/services/reminder_scheduler_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
+import 'package:splitsbug_app/core/services/user_account_service.dart';
 import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/core/utils/ui_scale.dart';
 import 'package:splitsbug_app/features/activity/widgets/activity_filter_bottom_sheet.dart';
@@ -162,30 +163,45 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
       _groupsProviderRef?.addListener(_onGroupsChangedForReminders);
       _syncRemindersNow();
       _importOfflineInlineReplies();
+      final pendingTap = OsNotificationService.consumePendingTap();
+      if (pendingTap != null) {
+        _dispatchOsNotificationTap(pendingTap);
+      }
     });
 
     _inlineReplySub = OsNotificationService.onInlineReply.listen(_applyInlineReplyPayload);
 
     _osNotifTapSub = OsNotificationService.onNotificationTap.listen((payload) {
       if (!mounted) return;
-      final typeName = payload['type']?.toString() ?? 'expense';
-      final type = AppNotificationType.values.firstWhere(
-        (t) => t.name == typeName,
-        orElse: () => AppNotificationType.expense,
-      );
-      final notif = AppNotification(
-        id: 'os_${DateTime.now().millisecondsSinceEpoch}',
-        type: type,
-        title: payload['title']?.toString() ?? 'SplitBugs',
-        body: payload['body']?.toString() ?? '',
-        timestamp: DateTime.now(),
-        groupId: payload['groupId']?.toString(),
-        groupName: payload['groupName']?.toString(),
-        expenseId: payload['expenseId']?.toString(),
-        isDeveloper: payload['isDeveloper'] == true,
-      );
-      NotificationsScreen.handleNotificationAction(context, notif);
+      OsNotificationService.consumePendingTap();
+      _dispatchOsNotificationTap(payload);
     });
+  }
+
+  void _dispatchOsNotificationTap(Map<String, dynamic> payload) {
+    if (!mounted) return;
+    final targetUser = payload['targetUser']?.toString().trim() ?? '';
+    if (targetUser.isNotEmpty &&
+        targetUser != UserAccountService.activeScope) {
+      return;
+    }
+    final typeName = payload['type']?.toString() ?? 'expense';
+    final type = AppNotificationType.values.firstWhere(
+      (t) => t.name == typeName,
+      orElse: () => AppNotificationType.expense,
+    );
+    final notif = AppNotification(
+      id: 'os_${DateTime.now().millisecondsSinceEpoch}',
+      type: type,
+      title: payload['title']?.toString() ?? 'SplitBugs',
+      body: payload['body']?.toString() ?? '',
+      timestamp: DateTime.now(),
+      groupId: payload['groupId']?.toString(),
+      groupName: payload['groupName']?.toString(),
+      expenseId: payload['expenseId']?.toString(),
+      isDeveloper: payload['isDeveloper'] == true,
+    );
+    NotificationsScreen.handleNotificationAction(context, notif);
   }
 
   Future<void> _importOfflineInlineReplies() async {
@@ -197,6 +213,12 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
   Future<void> _applyInlineReplyPayload(Map<String, dynamic> payload) async {
     if (!mounted) return;
+    final targetUser = payload['targetUser']?.toString().trim() ?? '';
+    if (targetUser.isNotEmpty &&
+        targetUser != UserAccountService.activeScope) {
+      await OsNotificationService.stashInlineReplyForUser(targetUser, payload);
+      return;
+    }
     final groupId = payload['groupId']?.toString() ?? '';
     final text = payload['text']?.toString().trim() ?? '';
     if (groupId.isEmpty || text.isEmpty) return;

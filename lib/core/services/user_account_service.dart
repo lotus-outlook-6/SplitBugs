@@ -27,6 +27,12 @@ class UserAccountService {
 
   static String scopedKey(String baseKey) => 'acct_${activeScope}__$baseKey';
 
+  static String scopedKeyForEmail(String email, String baseKey) {
+    final normalized = normalizeEmail(email);
+    final scope = normalized.isEmpty ? 'default' : normalized;
+    return 'acct_${scope}__$baseKey';
+  }
+
   static Map<String, Map<String, dynamic>> _loadUsersMap() {
     final raw = StorageService.getString(_usersMapKey);
     if (raw == null || raw.isEmpty) return {};
@@ -146,6 +152,53 @@ class UserAccountService {
     if (legacyNotif != null && StorageService.getString(scopedNotifKey) == null) {
       await StorageService.setString(scopedNotifKey, legacyNotif);
     }
+
+    // One-time migration of legacy global app_lock_* settings into active user scope
+    const boolAppLockKeys = [
+      'app_lock_enabled',
+      'app_lock_biometric_enabled',
+      'app_lock_was_auto_disabled',
+      'app_lock_biometric_locked_out',
+    ];
+    for (final k in boolAppLockKeys) {
+      final legacyVal = StorageService.getBool(k);
+      final target = scopedKey(k);
+      if (legacyVal != null) {
+        if (StorageService.getBool(target) == null) {
+          await StorageService.setBool(target, legacyVal);
+        }
+        await StorageService.remove(k);
+      }
+    }
+    const stringAppLockKeys = [
+      'app_lock_passcode',
+      'app_lock_timer',
+    ];
+    for (final k in stringAppLockKeys) {
+      final legacyVal = StorageService.getString(k);
+      final target = scopedKey(k);
+      if (legacyVal != null) {
+        if (StorageService.getString(target) == null) {
+          await StorageService.setString(target, legacyVal);
+        }
+        await StorageService.remove(k);
+      }
+    }
+    const intAppLockKeys = [
+      'app_lock_paused_timestamp',
+      'app_lock_biometric_lockout_at',
+      'app_lock_biometric_pin_reset_at',
+    ];
+    for (final k in intAppLockKeys) {
+      final legacyVal = StorageService.getInt(k);
+      final target = scopedKey(k);
+      if (legacyVal != null) {
+        if (StorageService.getInt(target) == null) {
+          await StorageService.setInt(target, legacyVal);
+        }
+        await StorageService.remove(k);
+      }
+    }
   }
 
   /// Registers or updates a user account on sign up and switches scope to them.
@@ -260,6 +313,22 @@ class UserAccountService {
     await _saveUsersMap(users);
 
     await resetActiveUserAppData();
+
+    for (final base in [
+      'app_lock_enabled',
+      'app_lock_passcode',
+      'app_lock_biometric_enabled',
+      'app_lock_timer',
+      'app_lock_paused_timestamp',
+      'app_lock_was_auto_disabled',
+      'app_lock_biometric_locked_out',
+      'app_lock_biometric_lockout_at',
+      'app_lock_biometric_pin_reset_at',
+      'overdue_daily_slots_v1',
+      'pending_inline_replies_v1',
+    ]) {
+      await StorageService.remove(scopedKey(base));
+    }
 
     for (final key in [
       _activeEmailKey,

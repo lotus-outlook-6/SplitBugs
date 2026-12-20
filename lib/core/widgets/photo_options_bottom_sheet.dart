@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
-import 'package:splitsbug_app/core/theme/app_theme.dart';
+import 'package:splitsbug_app/core/widgets/photo_crop_screen.dart';
 
 /// Modal bottom sheet offering Camera, Gallery, Change color theme, and optional removal.
 class PhotoOptionsBottomSheet extends StatelessWidget {
@@ -51,63 +50,33 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
     );
   }
 
-  /// Picks an image from [source], crops 1:1 on mobile, validates `< 3MB`, and returns base64.
+  /// Picks an image from [source], validates format, opens the square crop editor,
+  /// enforces `< 3MB`, and returns base64.
   static Future<String?> pickAndCropBase64Image(
     BuildContext context, {
     required ImageSource source,
     required String cropTitle,
   }) async {
-    final theme = Theme.of(context);
-    final scaffoldBg = theme.scaffoldBackgroundColor;
-    final onSurface = theme.colorScheme.onSurface;
     final messenger = ScaffoldMessenger.of(context);
 
     try {
       final picker = ImagePicker();
-      final XFile? image = await picker.pickImage(source: source);
+      AppLockService.beginExternalFlow();
+      final XFile? image;
+      try {
+        image = await picker.pickImage(source: source);
+      } finally {
+        Future.delayed(const Duration(milliseconds: 300), () {
+          AppLockService.endExternalFlow();
+        });
+      }
       if (image == null) return null;
 
-      Uint8List bytes;
-      if (!kIsWeb) {
-        final croppedFile = await ImageCropper().cropImage(
-          sourcePath: image.path,
-          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-          compressFormat: ImageCompressFormat.jpg,
-          compressQuality: 88,
-          uiSettings: [
-            AndroidUiSettings(
-              toolbarTitle: cropTitle,
-              toolbarColor: scaffoldBg,
-              toolbarWidgetColor: onSurface,
-              activeControlsWidgetColor: AppTheme.brandColor,
-              initAspectRatio: CropAspectRatioPreset.square,
-              lockAspectRatio: true,
-            ),
-            IOSUiSettings(
-              title: cropTitle,
-              aspectRatioLockEnabled: true,
-            ),
-          ],
-        );
-        if (croppedFile == null) return null;
-        bytes = await croppedFile.readAsBytes();
-      } else {
-        bytes = await image.readAsBytes();
-      }
-
-      if (bytes.lengthInBytes > 3 * 1024 * 1024) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Image size must be less than 3MB'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return null;
-      }
+      final rawBytes = await image.readAsBytes();
 
       // Validate that the current platform codec can decode the image (e.g. HEIC on web).
       try {
-        final codec = await ui.instantiateImageCodec(bytes);
+        final codec = await ui.instantiateImageCodec(rawBytes);
         codec.dispose();
       } catch (_) {
         messenger.showSnackBar(
@@ -119,7 +88,25 @@ class PhotoOptionsBottomSheet extends StatelessWidget {
         return null;
       }
 
-      return base64Encode(bytes);
+      if (!context.mounted) return null;
+      final croppedBytes = await PhotoCropScreen.open(
+        context,
+        imageBytes: rawBytes,
+        title: cropTitle,
+      );
+      if (croppedBytes == null) return null;
+
+      if (croppedBytes.lengthInBytes > 3 * 1024 * 1024) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Image size must be less than 3MB'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return null;
+      }
+
+      return base64Encode(croppedBytes);
     } catch (_) {
       messenger.showSnackBar(
         SnackBar(

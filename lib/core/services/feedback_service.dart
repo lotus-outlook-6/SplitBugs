@@ -244,13 +244,13 @@ class FeedbackService {
   static DateTime? _lastDecryptTickAt;
   static DateTime? _lastSplashPulseAt;
 
-  /// Motor-safe micro-haptic tick (`short`, `medium`, or `heavy`) synced to
-  /// scrolling cipher text during credential decryption (capped <= ~9 ticks/sec).
+  /// Motor-safe rhythmic micro-haptic tick (`soft`, `short`, `medium`, or `heavy`)
+  /// synced to decryption progress (capped at 85ms minimum interval).
   static void playDecryptTick(String tier) {
     if (!isHapticsEnabled) return;
     final now = DateTime.now();
     if (_lastDecryptTickAt != null &&
-        now.difference(_lastDecryptTickAt!).inMilliseconds < 105) {
+        now.difference(_lastDecryptTickAt!).inMilliseconds < 85) {
       return;
     }
     _lastDecryptTickAt = now;

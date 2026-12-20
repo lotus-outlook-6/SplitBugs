@@ -8,6 +8,7 @@ import 'package:splitsbug_app/core/theme/app_theme.dart';
 import 'package:splitsbug_app/features/settings/screens/about_legal_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/debug_menu_screen.dart';
 import 'package:splitsbug_app/features/settings/screens/sound_haptics_screen.dart';
+import 'package:splitsbug_app/core/services/app_lock_service.dart';
 import 'package:splitsbug_app/core/services/feedback_service.dart';
 import 'package:splitsbug_app/core/services/storage_service.dart';
 import 'package:splitsbug_app/core/widgets/user_avatar.dart';
@@ -582,6 +583,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.pop(dialogContext);
                         await StorageService.setBool('is_logged_in', false);
                         await StorageService.setBool('is_logged_out', true);
+                        AppLockService.reset();
                         MainScreen.hasFinishedInitialSplash = false;
                         MainScreen.showSplashFromLogin = false;
                         if (context.mounted) {

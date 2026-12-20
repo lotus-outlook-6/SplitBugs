@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +50,6 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
   final List<String> _currencies = ['INR (₹)', 'USD (\$)', 'EUR (€)', 'GBP (£)', 'AUD (\$)', 'CAD (\$)'];
 
   Color _avatarColor = Colors.grey.shade100;
-  late String _groupId;
   final LayerLink _currencyLayerLink = LayerLink();
 
   late AnimationController _animationController;
@@ -66,7 +64,6 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
     super.initState();
     
     if (widget.existingGroup != null) {
-      _groupId = widget.existingGroup!.id;
       _groupName = widget.existingGroup!.name;
       _groupNameController.text = _groupName;
       _canSave = _groupName.trim().isNotEmpty;
@@ -86,7 +83,6 @@ class CreateGroupScreenState extends State<CreateGroupScreen> with SingleTickerP
         _endDateController.text = '${_endDate!.day}/${_endDate!.month}/${_endDate!.year}';
       }
     } else {
-      _groupId = DateTime.now().millisecondsSinceEpoch.toString();
       _selectedCurrency = CurrencyFormatter.defaultCurrencyLabelForUser();
       final myName = StorageService.getString('user_name');
       final displayName = (myName != null && myName.trim().isNotEmpty) ? myName : 'Me';

@@ -57,6 +57,12 @@ class ThemeProvider extends ChangeNotifier {
     }
   }
 
+  void resetToDefault() {
+    _splitsbugTimer?.cancel();
+    _currentThemeId = 'system';
+    notifyListeners();
+  }
+
   void _startSplitsbugTimerIfNeeded() {
     _splitsbugTimer?.cancel();
     if (_currentThemeId == 'splitsbug') {

@@ -24,6 +24,7 @@ class NotificationReplyReceiver : BroadcastReceiver() {
         val groupId = intent.getStringExtra("notif_group_id") ?: return
         val groupName = intent.getStringExtra("notif_group_name") ?: "Group"
         val isDeveloper = intent.getBooleanExtra("notif_is_dev", false)
+        val targetUser = intent.getStringExtra("notif_target_user") ?: ""
         val timestampMillis = System.currentTimeMillis()
 
         // 1. Update notification card in Android shade immediately (clears loading spinner)
@@ -33,7 +34,8 @@ class NotificationReplyReceiver : BroadcastReceiver() {
             groupId = groupId,
             groupName = groupName,
             replyText = replyText,
-            isDeveloper = isDeveloper
+            isDeveloper = isDeveloper,
+            targetUser = targetUser
         )
 
         // 2. Dispatch live to MainActivity if running, OR persist to SharedPreferences queue
@@ -41,6 +43,7 @@ class NotificationReplyReceiver : BroadcastReceiver() {
             "groupId" to groupId,
             "groupName" to groupName,
             "text" to replyText,
+            "targetUser" to targetUser,
             "timestampMillis" to timestampMillis
         )
 
@@ -57,6 +60,7 @@ class NotificationReplyReceiver : BroadcastReceiver() {
                 put("groupId", groupId)
                 put("groupName", groupName)
                 put("text", replyText)
+                put("targetUser", targetUser)
                 put("timestampMillis", timestampMillis)
             })
             prefs.edit().putString(KEY_QUEUE, arr.toString()).apply()

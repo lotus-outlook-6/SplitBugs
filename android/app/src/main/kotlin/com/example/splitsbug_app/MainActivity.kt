@@ -453,20 +453,20 @@ class MainActivity : FlutterActivity() {
                     amplitude = 195
                 }
                 "heavy" -> {
-                    durationMs = 30L
-                    amplitude = 155
+                    durationMs = 50L
+                    amplitude = 235
                 }
                 "medium" -> {
-                    durationMs = 20L
-                    amplitude = 125
+                    durationMs = 38L
+                    amplitude = 210
                 }
                 "soft" -> {
-                    durationMs = 13L
-                    amplitude = 82
+                    durationMs = 22L
+                    amplitude = 145
                 }
                 else -> {
-                    durationMs = 16L
-                    amplitude = 105
+                    durationMs = 28L
+                    amplitude = 175
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -700,6 +700,7 @@ class MainActivity : FlutterActivity() {
                             val groupName = args["groupName"]?.toString()
                             val expenseId = args["expenseId"]?.toString()
                             val isDeveloper = args["isDeveloper"] == true
+                            val targetUser = args["targetUser"]?.toString()
 
                             NotificationHelper.showNotificationNow(
                                 context = this,
@@ -710,7 +711,8 @@ class MainActivity : FlutterActivity() {
                                 groupId = groupId,
                                 groupName = groupName,
                                 expenseId = expenseId,
-                                isDeveloper = isDeveloper
+                                isDeveloper = isDeveloper,
+                                targetUser = targetUser
                             )
                         }
                         result.success(true)
@@ -727,6 +729,7 @@ class MainActivity : FlutterActivity() {
                             val groupName = args["groupName"]?.toString()
                             val expenseId = args["expenseId"]?.toString()
                             val isDeveloper = args["isDeveloper"] == true
+                            val targetUser = args["targetUser"]?.toString()
 
                             NotificationHelper.scheduleAlarm(
                                 context = this,
@@ -738,7 +741,8 @@ class MainActivity : FlutterActivity() {
                                 groupId = groupId,
                                 groupName = groupName,
                                 expenseId = expenseId,
-                                isDeveloper = isDeveloper
+                                isDeveloper = isDeveloper,
+                                targetUser = targetUser
                             )
                         }
                         result.success(true)
@@ -769,6 +773,7 @@ class MainActivity : FlutterActivity() {
                                         "groupId" to obj.optString("groupId"),
                                         "groupName" to obj.optString("groupName"),
                                         "text" to obj.optString("text"),
+                                        "targetUser" to obj.optString("targetUser"),
                                         "timestampMillis" to obj.optLong("timestampMillis")
                                     )
                                 )
@@ -818,7 +823,8 @@ class MainActivity : FlutterActivity() {
             "groupId" to intent.getStringExtra("notif_group_id"),
             "groupName" to intent.getStringExtra("notif_group_name"),
             "expenseId" to intent.getStringExtra("notif_expense_id"),
-            "isDeveloper" to intent.getBooleanExtra("notif_is_dev", false)
+            "isDeveloper" to intent.getBooleanExtra("notif_is_dev", false),
+            "targetUser" to intent.getStringExtra("notif_target_user")
         )
     }
 
